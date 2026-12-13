@@ -468,7 +468,7 @@ CREATE TABLE IF NOT EXISTS practice_session (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
   student_id      BIGINT UNSIGNED NOT NULL COMMENT '学员 ID（逻辑关联 student.id）',
   mode            VARCHAR(20)     NOT NULL COMMENT '模式：practice=练习 exam=模拟考试 redo=错题重做',
-  filter_snapshot JSON            DEFAULT NULL COMMENT '筛选条件快照 JSON：{subject_id, stage_id, knowledge_point_ids, difficulty}',
+  filter_snapshot JSON            DEFAULT NULL COMMENT '筛选条件快照 JSON：{order, question_types, subject_id, stage_id, knowledge_point_ids, difficulty, wrong_question_ids}（按模式取用，redo 存 wrong_question_ids；04 C-A4-02 口径）',
   question_count  INT             NOT NULL DEFAULT 0 COMMENT '实际组卷/抽题数（题库不足按实际题量）',
   correct_count   INT             NOT NULL DEFAULT 0 COMMENT '答对题数（单题得分 ≥6 计对，小结/统计用）',
   total_score     DECIMAL(6,1)    DEFAULT NULL COMMENT '总得分（各题得分合计，百分制=total_score/(question_count*10)*100）',
