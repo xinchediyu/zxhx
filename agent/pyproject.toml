@@ -1,0 +1,33 @@
+[project]
+name = "skillroute-agent"
+version = "0.1.0"
+description = "智学航线智能体服务（Python 3.12 + FastAPI + LangChain/LangGraph，02 §2.1 定案）"
+requires-python = ">=3.12"
+# 依赖下限约束；精确小版本由 uv.lock 承载，容器 uv sync --frozen 复现（D22）
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic-settings>=2.6",
+    "langchain>=0.3.20",
+    "langgraph>=0.2.60",
+    "openai>=1.58",
+    "pymilvus>=2.5",
+    "langchain-milvus>=0.1.4",
+]
+
+[dependency-groups]
+# 测试选型（02 §2.1：pytest + httpx TestClient）
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
