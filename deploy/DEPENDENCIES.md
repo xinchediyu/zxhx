@@ -53,7 +53,18 @@
 | Redis | 7（镜像 redis） | 会话/频控/配额/幂等/缓存 |
 | Milvus | 独立部署（版本以服务器容器为准） | Standalone，阶段 2 RAG 启用 |
 
-## 5. 已知环境注记
+## 5. 容器镜像（deploy，阶段 1 收尾 Dockerfile / Compose 落地）
+
+| 用途 | 镜像 | 说明 |
+|---|---|---|
+| server 构建 | `maven:3.9-eclipse-temurin-17` | Maven 多阶段打 jar（02 D13） |
+| server 运行 | `eclipse-temurin:17-jre` | JRE 17 运行时，无 curl（healthcheck 走 bash /dev/tcp） |
+| agent 基础 | `python:3.12-slim` + `ghcr.io/astral-sh/uv:0.11.7` | uv 固定 0.11.7，`uv sync --frozen`（D22） |
+| web 构建 | `node:24` | npm ci + vite build（锁文件 web/package-lock.json） |
+| web 运行 | `nginx:1.27-alpine` | 统一入口：静态托管 + /api、SSE 反代（deploy/nginx/default.conf 经 configs 挂载） |
+| Milvus（profile，默认不启） | `milvusdb/milvus:${MILVUS_IMAGE_TAG:-v2.5}` | 现场已独立部署；阶段 4 与现场版本对齐后锁 tag |
+
+## 6. 已知环境注记
 
 - 本机 npm 缓存已从 `D:\Program Files\NodeJs\node_cache`（无写权限）迁至 `%LOCALAPPDATA%\npm-cache`；
 - uv 下载 Python 3.12 需 `UV_NATIVE_TLS=1`（本机网络对 uv 默认 TLS 后端证书校验失败）；
