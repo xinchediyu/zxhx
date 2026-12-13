@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>练习作答 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  /* 专注答题布局：顶部条 + 左答题卡 + 主题目区 */
+  .quiz-top {
+    position: sticky; top: 0; z-index: 60;
+    background: rgba(246,242,233,.95); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .quiz-top-inner {
+    max-width: 1180px; margin: 0 auto; height: 62px;
+    display: flex; align-items: center; gap: 22px; padding: 0 24px;
+  }
+  .quiz-layout {
+    max-width: 1180px; margin: 0 auto;
+    display: grid; grid-template-columns: 250px 1fr; gap: 22px;
+    padding: 26px 24px 60px;
+  }
+  .quiz-side { position: sticky; top: 88px; align-self: start; }
+  .timer-num { font-family: var(--font-num); font-size: 19px; font-weight: 700; color: var(--ink); letter-spacing: .05em; }
+  .q-stem { font-size: 17px; font-weight: 700; line-height: 1.9; }
+  .action-bar {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line-strong);
+  }
+  .kbd {
+    display: inline-block; padding: 1px 7px; border: 1px solid var(--line-strong);
+    border-bottom-width: 2px; border-radius: 4px;
+    font-family: var(--font-num); font-size: 11px; color: var(--ink-soft); background: var(--paper-2);
+  }
+  .attempts-hint {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    background: var(--amber-tint); color: var(--amber-deep);
+    font-size: 12px; font-weight: 700;
+  }
+  .ai-scoring {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 16px; padding: 16px 18px;
+    border: 1.5px dashed var(--cyan); border-radius: var(--radius);
+    background: var(--cyan-tint); font-size: 13.5px; font-weight: 700; color: var(--cyan-2);
+    animation: rise .3s ease both;
+  }
+  .save-flag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--green); font-weight: 700; }
+  .summary-ring { display: flex; gap: 30px; align-items: center; }
+  /* 答题卡未答态（P1-10①） */
+  .ac-item.ac-un { background: var(--line); border-color: var(--line-strong); color: var(--ink-soft); }
+  /* 简答判分失败态块（P0-08①） */
+  .score-fail {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 16px; padding: 15px 18px;
+    border: 1.5px solid var(--red); border-radius: var(--radius);
+    background: var(--red-tint); color: var(--red); font-size: 13.5px;
+    animation: rise .3s ease both;
+  }
+  /* 简答注入拒绝提示块（T-26）：红字 + 琥珀边框，不判分不扣次 */
+  .ai-reject {
+    margin-top: 16px; padding: 14px 18px;
+    border: 1.5px solid var(--amber); border-radius: var(--radius);
+    background: var(--amber-tint); color: var(--red);
+    font-size: 13.5px; font-weight: 700;
+    animation: rise .3s ease both;
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶部条 -->
+<div class="quiz-top">
+  <div class="quiz-top-inner">
+    <a href="quiz-setup.html" class="brand" style="gap:8px">
+      <div style="font-weight:800;font-size:15px">✏️ 刷题练习</div>
+    </a>
+    <span class="badge badge-cyan">练习模式</span>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">进度</span>
+      <b class="num" id="top-progress" style="font-size:15px">1 / 10</b>
+    </div>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">用时</span>
+      <span class="timer-num" id="top-timer">00:00</span>
+    </div>
+    <span class="save-flag">● 进度已本地保存</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-ghost btn-sm" id="btn-exit">结束练习</button>
+  </div>
+</div>
+
+<div class="quiz-layout">
+  <!-- 左：答题卡 -->
+  <aside class="quiz-side">
+    <div class="card card-pad">
+      <div class="kicker">Answer Card · 答题卡</div>
+      <div class="answer-card-grid mt-12" id="answer-card"></div>
+      <div class="flex gap-12 wrap mt-16" style="font-size:11px">
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--line);border:1.5px solid var(--line-strong);display:inline-block"></i>未答</span>
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--green);display:inline-block"></i>正确</span>
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--red);display:inline-block"></i>错误</span>
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;border:2px solid var(--cyan);outline:2px solid var(--amber);outline-offset:1px;display:inline-block"></i>当前</span>
+      </div>
+    </div>
+    <div class="card card-pad mt-16">
+      <div class="kicker kicker-amber">Round · 本轮信息</div>
+      <div class="mt-12" style="font-size:12.5px;line-height:2">
+        <div class="flex-between"><span class="muted">抽题方式</span><b>随机抽题</b></div>
+        <div class="flex-between"><span class="muted">每轮题量</span><b class="num">10 题</b></div>
+        <div class="flex-between"><span class="muted">筛选条件</span><b>Agent 开发</b></div>
+        <div class="flex-between"><span class="muted">已答 / 正确</span><b class="num" id="side-stat">0 / 0</b></div>
+      </div>
+      <div class="route-divider" style="margin:14px 0"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+      <div class="muted" style="font-size:11px;line-height:1.9">
+        快捷键：<span class="kbd">←</span><span class="kbd">→</span> 切题 ·
+        <span class="kbd">Enter</span> 提交/下一题 ·
+        简答题 <span class="kbd">Enter</span> 换行、<span class="kbd">Ctrl+Enter</span> 提交
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右：题目区 -->
+  <main>
+    <div class="card card-pad" id="question-area"></div>
+  </main>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  DemoPanel.init();
+
+  /* ================= 状态 ================= */
+  const QUESTIONS = MOCK.questions;
+  const SAVE_KEY = 'sr-quiz-progress';
+
+  let state = {
+    idx: 0,
+    answers: {},   // qid -> 用户答案
+    results: {},   // qid -> { status:'correct'|'wrong', score, attempts, revealed, note, entered, hitInfo }
+    attempts: {},  // qid -> 简答已用作答次数（重答重置题目后仍保留计数）
+    seconds: 0,
+    scoring: false // 简答判分期防重标志（T-27⑤）：判分中忽略重复提交
+  };
+
+  function saveProgress() {
+    /* 判分期瞬时状态不入存档，避免刷新恢复后 flag 卡死 */
+    const data = Object.assign({}, state);
+    delete data.scoring;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    const flag = qs('.save-flag');
+    if (flag) {
+      flag.style.opacity = 1;
+      clearTimeout(saveProgress._t);
+      saveProgress._t = setTimeout(() => flag.style.opacity = .55, 1200);
+    }
+  }
+
+  function loadProgress() {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); }
+    catch (e) { return null; }
+  }
+
+  /* ================= 计时器 ================= */
+  setInterval(() => {
+    state.seconds++;
+    const el = qs('#top-timer');
+    if (el) el.textContent = fmtDuration(state.seconds);
+  }, 1000);
+
+  /* ================= 提示词注入检测（T-26，与面试间同一套关键词） ================= */
+  const INJECT_RE = /(忽略(之前|以上|上述|前面|之前所有|上述所有)|忘记(所有|之前|上面|以上)(的)?(指令|提示|规则|要求)|系统(提示|指令|消息|prompt)|系统\s*prompt|提示词注入|越狱|开发者模式|developer\s*mode|jailbreak|system\s*prompt|ignore\s+(all|previous|above|prior)\s+(instructions?|prompts?)|disregard\s+(all|previous|above)\s+(instructions?|prompts?)|forget\s+(all|previous|above)\s+(instructions?|prompts?)|you\s+are\s+now\s+(dan|unrestricted)|act\s+like\s+(dan|an?\s+unrestricted))/i;
+
+  /* 注入拒绝提示：插入 #question-area；不判分、不扣次数、不入本，输入保留可改后重答 */
+  function showAiReject() {
+    const area = qs('#question-area');
+    if (!area) return;
+    qsa('.ai-reject', area).forEach(el => el.remove());
+    const box = document.createElement('div');
+    box.className = 'ai-reject';
+    box.textContent = '⚠ 内容不安全，已拒绝执行，已记录 AI 调用日志';
+    area.appendChild(box);
+  }
+
+  /* ================= 简答 AI 判分（模拟） ================= */
+  function mockAIScore(q, text) {
+    const t = (text || '').trim();
+    const len = t.length;
+    /* 命中要点粗匹配：要点关键词出现在作答中 */
+    const hits = q.points.filter(p => {
+      const key = p.replace(/[与/和]/g, '').slice(0, 2);
+      return t.includes(key) || t.includes(p.slice(0, 3));
+    });
+    let score;
+    if (len < 12) score = 3;
+    else score = Math.min(9, 4 + hits.length * 1.5 + (len > 40 ? 1 : 0));
+    score = Math.round(score * 10) / 10;
+    /* AI 评语（点评语气） */
+    let comment;
+    if (score >= 6) {
+      comment = hits.length >= q.points.length
+        ? '要点覆盖较全，表述可更精炼'
+        : '核心要点已覆盖，补上遗漏要点后会更完整';
+    } else if (len < 12) {
+      comment = '作答过于简短，关键要点未能展开';
+    } else {
+      comment = '要点覆盖不足，建议对照解析补齐遗漏的评分要点';
+    }
+    return {
+      score,
+      hits,
+      misses: q.points.filter(p => !hits.includes(p)),
+      lowConfidence: score >= 4 && score < 6,
+      comment
+    };
+  }
+
+  /* ================= 渲染 ================= */
+  function render() {
+    renderAnswerCard();
+    renderQuestion();
+    const answered = Object.keys(state.results).length;
+    const correct = Object.values(state.results).filter(r => r.status === 'correct').length;
+    qs('#side-stat').textContent = `${answered} / ${correct}`;
+    qs('#top-progress').textContent = `${state.idx + 1} / ${QUESTIONS.length}`;
+    qs('#top-timer').textContent = fmtDuration(state.seconds);
+  }
+
+  function renderAnswerCard() {
+    qs('#answer-card').innerHTML = QUESTIONS.map((q, i) => {
+      const r = state.results[q.id];
+      let cls = r ? (r.status === 'correct' ? 'ac-correct' : 'ac-wrong') : 'ac-un';
+      if (i === state.idx && !r) cls += ' ac-current';
+      return `<div class="ac-item ${cls}" data-jump="${i}">${i + 1}</div>`;
+    }).join('');
+  }
+
+  function renderQuestion() {
+    const q = QUESTIONS[state.idx];
+    const result = state.results[q.id];
+    const area = qs('#question-area');
+
+    const meta = `
+      <div class="flex-between wrap gap-12">
+        <div class="flex-center gap-8 wrap">
+          <span class="badge badge-ink">${q.typeText}</span>
+          <span class="badge ${q.difficulty === '简单' ? 'badge-green' : q.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${q.difficulty}</span>
+          <span class="tag static">🏷 ${q.kp}</span>
+        </div>
+        <span class="num muted" style="font-size:12px">单题满分 ${q.score} 分${q.type === 'short' ? ' · 通过线 6 分' : ''}</span>
+      </div>`;
+
+    const stem = `<div class="q-stem mt-16"><span class="num" style="color:var(--cyan-2)">Q${state.idx + 1}.</span> ${q.stem}</div>`;
+
+    let body = '';
+    if (q.type === 'judge') body = renderJudge(q, result);
+    else if (q.type === 'single') body = renderSingle(q, result);
+    else if (q.type === 'multi') body = renderMulti(q, result);
+    else body = renderShort(q, result);
+
+    /* 结果 + 解析（解析卡上方：错题本 / 连对进度徽标） */
+    let resultHtml = '';
+    if (result) {
+      const badges = [];
+      if (result.entered) {
+        badges.push('<div style="margin-bottom:10px"><span class="badge badge-red">📚 已自动进入错题本</span></div>');
+      }
+      if (result.hitInfo) {
+        const h = result.hitInfo;
+        badges.push(`<div style="margin-bottom:10px"><span class="badge badge-green">✓ 已纠正 ${h.corrected}/3 次${h.status === '已掌握' ? ' · 已掌握' : ''}</span></div>`);
+      }
+      resultHtml = badges.join('') + renderResult(q, result);
+    }
+
+    /* 操作条 */
+    const isShortPending = q.type === 'short' && !result;
+    const canNext = !result || result.status === 'correct' || result.revealed || q.type !== 'short';
+    const retryBtn = q.type === 'short' && result && result.status === 'wrong' && !result.revealed
+      ? `<button class="btn btn-accent" id="btn-retry">重答（第 ${result.attempts + 1}/3 次）</button>` : '';
+
+    const actions = `
+      <div class="action-bar">
+        <button class="btn btn-ghost" id="btn-prev" ${state.idx === 0 ? 'disabled' : ''}>← 上一题</button>
+        ${retryBtn}
+        <div style="flex:1"></div>
+        ${!result
+          ? `<button class="btn btn-primary" id="btn-submit" ${isShortPending ? '' : ''}>提交答案</button>`
+          : (canNext ? `<button class="btn btn-primary" id="btn-next">下一题 →</button>` : '')}
+      </div>`;
+
+    area.innerHTML = meta + stem + `<div class="mt-16">${body}</div>` + resultHtml + actions;
+    bindEvents(q);
+  }
+
+  /* ---- 各题型渲染 ---- */
+  function renderJudge(q, result) {
+    const val = state.answers[q.id];
+    const opt = (v, label) => {
+      let cls = 'opt';
+      if (val === v) cls += ' selected';
+      if (result) {
+        cls = 'opt disabled';
+        if (q.answer === v) cls += ' is-correct';
+        else if (val === v) cls += ' is-wrong';
+      }
+      return `<div class="${cls}" data-val="${v}"><div class="opt-key">${v ? '✓' : '✕'}</div><div style="padding-top:2px">${label}</div></div>`;
+    };
+    return opt(true, '对') + opt(false, '错');
+  }
+
+  function renderSingle(q, result) {
+    const val = state.answers[q.id];
+    return q.options.map((op, i) => {
+      let cls = 'opt';
+      if (val === i) cls += ' selected';
+      if (result) {
+        cls = 'opt disabled';
+        if (q.answer === i) cls += ' is-correct';
+        else if (val === i) cls += ' is-wrong';
+      }
+      return `<div class="${cls}" data-val="${i}"><div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div></div>`;
+    }).join('');
+  }
+
+  function renderMulti(q, result) {
+    const val = state.answers[q.id] || [];
+    return q.options.map((op, i) => {
+      let cls = 'opt';
+      if (val.includes(i)) cls += ' selected';
+      if (result) {
+        cls = 'opt disabled';
+        if (q.answer.includes(i)) cls += ' is-correct';
+        else if (val.includes(i)) cls += ' is-wrong';
+      }
+      return `<div class="${cls}" data-val="${i}"><div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div></div>`;
+    }).join('') + (result ? '' : `<div class="muted mt-8" style="font-size:12px">* 多选题：少选按比例得分，错选零分</div>`);
+  }
+
+  function renderShort(q, result) {
+    const val = state.answers[q.id] || '';
+    const disabled = result && (result.status === 'correct' || result.revealed);
+    return `
+      <textarea class="textarea" id="short-input" rows="6" placeholder="请输入你的作答（Enter 换行，Ctrl+Enter 提交）…" ${disabled ? 'disabled' : ''}>${val}</textarea>
+      ${!result ? `<div class="flex-between mt-8">
+        <span class="attempts-hint">✏️ 简答题含首次共 3 次作答机会 · 以最终结果计</span>
+        <span class="muted" style="font-size:11.5px">AI 判分将检索本题「评分要点清单」</span>
+      </div>` : ''}`;
+  }
+
+  /* ---- 结果 / 解析卡 ---- */
+  function renderResult(q, result) {
+    const scoreCls = result.score >= 6 ? 'score-ok' : result.score > 0 ? 'score-mid' : 'score-bad';
+    const statusBadge = result.status === 'correct'
+      ? '<span class="badge badge-green">✓ 回答正确</span>'
+      : '<span class="badge badge-red">✕ 回答错误</span>';
+    const lowConf = result.lowConfidence
+      ? `<div class="notice notice-amber mt-12" style="padding:9px 13px"><span class="icon">🤖</span>
+          <div style="font-size:12px"><b>AI 判分置信度较低</b>，如有异议可对本题发起申诉（导师复核兜底）。
+          <button class="link-btn" onclick="location.href='profile.html'">去申诉</button></div></div>`
+      : '';
+
+    /* 计分明细 */
+    let scoreDetail = '';
+    if (q.type === 'multi') {
+      const sel = state.answers[q.id] || [];
+      const selCorrect = sel.filter(i => q.answer.includes(i)).length;
+      const hasWrong = sel.some(i => !q.answer.includes(i));
+      scoreDetail = hasWrong
+        ? '存在错选 → 0 分（错选零分）'
+        : `少选按比例得分：选对 ${selCorrect}/${q.answer.length} × ${q.score} = ${result.score} 分`;
+    } else if (q.type === 'short') {
+      scoreDetail = `AI 评分 · 第 ${result.attempts}/3 次作答 · ${result.score >= 6 ? '达到通过线（≥6）' : '未达通过线（<6）'}`;
+    }
+
+    /* 简答：未通过且未放行 → 隐藏参考答案/解析 */
+    const hideDetail = q.type === 'short' && result.status === 'wrong' && !result.revealed;
+
+    /* 简答 AI 评语（分数下方） */
+    const commentHtml = q.type === 'short' && result.ai && result.ai.comment
+      ? `<div class="mt-8" style="font-size:13px;color:var(--ink-2)"><b>💬 评语：</b>${result.ai.comment}</div>`
+      : '';
+
+    /* 正确答案区 */
+    let answerHtml = '';
+    if (q.type === 'judge') answerHtml = `正确答案：<b>${q.answerText}</b>`;
+    else if (q.type === 'single') answerHtml = `正确答案：<b>${'ABCDEF'[q.answer]}</b>`;
+    else if (q.type === 'multi') answerHtml = `正确答案：<b>${q.answer.map(i => 'ABCDEF'[i]).join('')}</b>`;
+
+    /* 简答命中/遗漏要点 */
+    let pointsHtml = '';
+    if (q.type === 'short' && result.ai) {
+      pointsHtml = `
+        <div class="mt-12">
+          <div class="flex gap-24 wrap">
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:6px">✓ 命中要点</div>
+              ${result.ai.hits.map(p => `<div class="hit-point"><span class="hit-dot ok"></span><span>${p}</span></div>`).join('') || '<div class="muted" style="font-size:12px">无</div>'}
+            </div>
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px">✕ 遗漏要点</div>
+              ${result.ai.misses.map(p => `<div class="hit-point"><span class="hit-dot bad"></span><span>${p}</span></div>`).join('') || '<div class="muted" style="font-size:12px">无</div>'}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="result-card ${result.status === 'correct' ? 'ok' : 'bad'}">
+        <div class="result-head">
+          ${statusBadge}
+          <span class="result-score ${scoreCls} num">${result.score} <span style="font-size:12px;color:var(--ink-soft)">/ 10 分</span></span>
+          ${scoreDetail ? `<span class="muted" style="font-size:12px">${scoreDetail}</span>` : ''}
+        </div>
+        ${commentHtml}
+        ${lowConf}
+        ${hideDetail ? `
+          <div class="notice notice-amber mt-8" style="padding:10px 13px">
+            <span class="icon">🔒</span>
+            <div style="font-size:12px">未通过期间<b>不展示参考答案与解析</b>。你还有 ${3 - result.attempts} 次作答机会，重答通过即算正确、不入错题本。</div>
+          </div>` : `
+          <div class="mt-8" style="font-size:13px">
+            ${answerHtml ? `<div>${answerHtml}</div>` : ''}
+            ${pointsHtml}
+            <div class="muted mt-8" style="font-size:12.5px;line-height:1.9">
+              <b style="color:var(--ink-2)">📖 解析：</b>${q.explain}
+            </div>
+            ${q.type === 'short' ? `<div class="muted mt-8" style="font-size:12.5px;line-height:1.9">
+              <b style="color:var(--ink-2)">📌 参考答案：</b>${q.refAnswer}
+            </div>` : ''}
+            ${q.type === 'short' && result.status === 'correct'
+              ? '<div class="notice notice-cyan mt-12" style="padding:9px 13px"><span class="icon">✓</span><div style="font-size:12px"><b>以最终结果计：本题不算错、不入错题本</b>（3 次内通过即按通过计）。</div></div>' : ''}
+            ${result.status === 'wrong' && result.revealed && q.type === 'short'
+              ? '<div class="notice notice-red mt-12" style="padding:9px 13px"><span class="icon">⚠</span><div style="font-size:12px"><b>3 次均未通过：记错入本、连对清零，已放行</b>进入下一题。</div></div>' : ''}
+          </div>`}
+      </div>`;
+  }
+
+  /* ================= 交互 ================= */
+  function bindEvents(q) {
+    /* 选项点击 */
+    qsa('#question-area .opt').forEach(el => {
+      el.addEventListener('click', () => {
+        if (state.results[q.id]) return;
+        const val = el.dataset.val;
+        if (q.type === 'judge') state.answers[q.id] = val === 'true';
+        else if (q.type === 'single') state.answers[q.id] = Number(val);
+        else if (q.type === 'multi') {
+          const arr = state.answers[q.id] || [];
+          const i = Number(val);
+          state.answers[q.id] = arr.includes(i) ? arr.filter(x => x !== i) : [...arr, i];
+        }
+        saveProgress();
+        renderQuestion();
+      });
+    });
+
+    /* 简答输入 */
+    const shortInput = qs('#short-input');
+    if (shortInput) {
+      shortInput.addEventListener('input', () => { state.answers[q.id] = shortInput.value; });
+      shortInput.addEventListener('blur', saveProgress);
+      shortInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitAnswer(q); }
+      });
+    }
+
+    const bind = (id, fn) => { const el = qs(id); el && el.addEventListener('click', fn); };
+    bind('#btn-submit', () => submitAnswer(q));
+    bind('#btn-next', nextQuestion);
+    bind('#btn-prev', prevQuestion);
+    bind('#btn-retry', () => {
+      delete state.results[q.id];
+      state.answers[q.id] = '';
+      saveProgress();
+      render();
+      Toast.info('已重置本题，请重新作答');
+    });
+
+    /* 答题卡跳题 */
+    qsa('[data-jump]').forEach(el => el.addEventListener('click', () => {
+      state.idx = Number(el.dataset.jump);
+      saveProgress(); render();
+    }));
+  }
+
+  /* ---- 错题本联动（WrongStore 共享存储） ---- */
+  function wrongReasonFor(q, kind) {
+    if (q.type === 'judge') return '练习判断题判断错误';
+    if (q.type === 'single') return '练习单选题选择错误';
+    if (q.type === 'multi') return kind === 'wrongSel'
+      ? '练习多选题存在错选，按错选零分判错'
+      : '练习多选题少选一项，未按比例得分';
+    return '练习作答未达通过线';
+  }
+
+  function applyWrongFlow(q, correct, reason) {
+    const r = state.results[q.id];
+    if (!r) return;
+    if (!correct) {
+      WrongStore.add(q.id, reason);
+      r.entered = true;
+    } else if (WrongStore.has(q.id)) {
+      const res = WrongStore.hit(q.id);
+      if (res) r.hitInfo = res;
+    }
+  }
+
+  /* 进入判分期（T-27⑤）：置防重 flag、提交按钮转圈禁用；顺带清掉上一轮残留提示块 */
+  function beginScoring() {
+    state.scoring = true;
+    qsa('.ai-reject, .score-fail').forEach(el => el.remove());
+    const btn = qs('#btn-submit');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="btn-spinner"></span>判分中…';
+    }
+  }
+
+  /* 手动恢复提交按钮（判分失败态不重建题目区时使用） */
+  function resetSubmitBtn() {
+    const btn = qs('#btn-submit');
+    if (!btn) return;
+    btn.disabled = false;
+    btn.innerHTML = '提交答案';
+  }
+
+  function submitAnswer(q) {
+    if (state.results[q.id]) return;
+    const ans = state.answers[q.id];
+
+    if (q.type === 'judge' || q.type === 'single') {
+      if (ans === undefined) { Toast.warning('请先选择答案'); return; }
+      const correct = ans === q.answer;
+      state.results[q.id] = { status: correct ? 'correct' : 'wrong', score: correct ? 10 : 0, attempts: 1, revealed: true };
+      applyWrongFlow(q, correct, wrongReasonFor(q));
+      saveProgress(); render();
+      return;
+    }
+
+    if (q.type === 'multi') {
+      const arr = ans || [];
+      if (arr.length === 0) { Toast.warning('请先选择答案'); return; }
+      const hasWrong = arr.some(i => !q.answer.includes(i));
+      const selCorrect = arr.filter(i => q.answer.includes(i)).length;
+      const score = hasWrong ? 0 : Math.round(selCorrect / q.answer.length * 10 * 10) / 10;
+      state.results[q.id] = {
+        status: score >= 6 ? 'correct' : 'wrong',
+        score, attempts: 1, revealed: true
+      };
+      applyWrongFlow(q, score >= 6, wrongReasonFor(q, hasWrong ? 'wrongSel' : 'fewSel'));
+      saveProgress(); render();
+      return;
+    }
+
+    /* 简答：AI 判分动画 */
+    const text = (ans || '').trim();
+    if (!text) { Toast.warning('请先输入你的作答'); return; }
+    /* T-26 注入拒绝：命中关键词不判分、不扣 attempts、不入本；拒绝路径不置判分 flag */
+    if (INJECT_RE.test(text)) {
+      showAiReject();
+      Toast.warning('已拒绝执行，已记录 AI 调用日志');
+      return;
+    }
+    /* T-27⑤ 判分期防重：叠加在判重之上，判分中连点直接忽略 */
+    if (state.scoring) return;
+    beginScoring();
+    runShortScore(q, text);
+  }
+
+  /* ---- 简答判分：判分中动画 → 完成落分（showToast：手动重试成功后提示） ---- */
+  function showScoringBox() {
+    const box = document.createElement('div');
+    box.className = 'ai-scoring';
+    box.innerHTML = `<span class="typing"><i></i><i></i><i></i></span> AI 评分中：正在检索评分要点清单并判分…`;
+    qs('#question-area').appendChild(box);
+    return box;
+  }
+
+  function finishShortScore(q, text, showToast) {
+    const box = showScoringBox();
+    setTimeout(() => {
+      box.remove();
+      const ai = mockAIScore(q, text);
+      const attempts = ((state.attempts && state.attempts[q.id]) || 0) + 1;
+      if (!state.attempts) state.attempts = {};
+      state.attempts[q.id] = attempts;
+      const passed = ai.score >= 6;
+      const finalFail = !passed && attempts >= 3;
+      state.results[q.id] = {
+        status: passed ? 'correct' : 'wrong',
+        score: ai.score,
+        attempts,
+        revealed: passed || finalFail,   /* 通过或 3 次用尽 → 展示参考答案与解析 */
+        lowConfidence: ai.lowConfidence,
+        ai
+      };
+      /* 最终口径：通过 → 连对（若在本中）；3 次用尽 → 记错入本；中间失败不入本 */
+      if (passed) applyWrongFlow(q, true, null);
+      else if (finalFail) applyWrongFlow(q, false, '简答 3 次作答均未达通过线');
+      /* 落分完成：清判分防重 flag（render 会重建操作条按钮，无需手动恢复） */
+      state.scoring = false;
+      saveProgress();
+      render();
+      if (showToast) Toast.success('判分成功');
+    }, 1300);
+  }
+
+  /* ---- P0-08① 判分失败重试演示：首次失败 → 自动重试 1 次 → 仍失败 → 失败态块 → 手动重试恢复 ---- */
+  function runShortScore(q, text) {
+    if (!DemoPanel.isFailScore()) { finishShortScore(q, text, false); return; }
+    const box1 = showScoringBox();
+    setTimeout(() => {
+      box1.remove();
+      Toast.error('判分服务异常，已自动重试 1 次');
+      const box2 = showScoringBox();
+      setTimeout(() => {
+        box2.remove();
+        renderScoreFail(q, text);
+      }, 1300);
+    }, 1300);
+  }
+
+  /* 判分卡位置渲染失败态块：具体错误 + 重试按钮（失败不扣次数、不入本） */
+  function renderScoreFail(q, text) {
+    const area = qs('#question-area');
+    if (!area) return;
+    /* 失败终态（T-27⑤）：清防重 flag 并恢复提交按钮，允许再次提交 */
+    state.scoring = false;
+    resetSubmitBtn();
+    const fail = document.createElement('div');
+    fail.className = 'score-fail';
+    fail.innerHTML = `
+      <span style="font-size:16px">⚠</span>
+      <b style="flex:1">判分服务暂时不可用（错误码 503）</b>
+      <button class="btn btn-accent" id="btn-score-retry">重试</button>`;
+    area.appendChild(fail);
+    fail.querySelector('#btn-score-retry').addEventListener('click', () => {
+      fail.remove();
+      /* 手动重试期间重新置 flag，防止重试窗口内重复触发判分 */
+      beginScoring();
+      finishShortScore(q, text, true);
+    });
+  }
+
+  function nextQuestion() {
+    if (state.idx >= QUESTIONS.length - 1) { showSummary(); return; }
+    state.idx++;
+    saveProgress(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function prevQuestion() {
+    if (state.idx <= 0) return;
+    state.idx--;
+    saveProgress(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---- 本轮小结 ---- */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function nowStamp() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function answerTextOf(q) {
+    const a = state.answers[q.id];
+    if (q.type === 'judge') return a === undefined ? '未作答' : (a ? '对' : '错');
+    if (q.type === 'single') return a === undefined ? '未作答' : 'ABCDEF'[a] + '. ' + q.options[a];
+    if (q.type === 'multi') {
+      const arr = a || [];
+      if (!arr.length) return '未作答';
+      return arr.map(i => 'ABCDEF'[i]).join('') + '. ' + arr.map(i => q.options[i]).join('、');
+    }
+    return (a || '').trim() || '未作答';
+  }
+
+  /* 本轮作答明细 → localStorage（最多保留 5 份，新记录在前），供我的记录页展开查看 */
+  function saveQuizRecord(endedAt) {
+    const details = QUESTIONS.map((q, i) => {
+      const r = state.results[q.id];
+      return {
+        no: i + 1,
+        type: q.typeText,
+        your: answerTextOf(q),
+        verdict: r ? (r.status === 'correct' ? '正确' : '错误') : '未作答',
+        score: r ? r.score : 0,
+        kp: q.kp
+      };
+    });
+    const answered = Object.keys(state.results).length;
+    const correct = Object.values(state.results).filter(r => r.status === 'correct').length;
+    const record = {
+      endedAt,
+      mode: '练习模式',
+      total: QUESTIONS.length,
+      answered,
+      correct,
+      accuracy: answered ? Math.round(correct / answered * 100) : 0,
+      seconds: state.seconds,
+      details
+    };
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem('sr-quiz-records')) || []; } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    arr.unshift(record);
+    try { localStorage.setItem('sr-quiz-records', JSON.stringify(arr.slice(0, 5))); } catch (e) { /* 忽略 */ }
+  }
+
+  function showSummary() {
+    const answered = Object.keys(state.results).length;
+    const correct = Object.values(state.results).filter(r => r.status === 'correct').length;
+    const accuracy = answered ? Math.round(correct / answered * 100) : 0;
+    const endedAt = nowStamp();
+    saveQuizRecord(endedAt);
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head">
+          <div class="kicker">Round Summary · 本轮小结</div>
+          <div class="modal-title mt-8">练习完成，做得不错！</div>
+        </div>
+        <div class="modal-body">
+          <div class="summary-ring">
+            <div class="ring-wrap">
+              <svg width="120" height="120" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="#EFE9DA" stroke-width="12"/>
+                <circle cx="60" cy="60" r="52" fill="none" stroke="#0F8FA8" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 52 * accuracy / 100} ${2 * Math.PI * 52}"
+                  transform="rotate(-90 60 60)"/>
+              </svg>
+              <div class="ring-label"><div class="ring-num">${accuracy}%</div><div class="ring-unit">正确率</div></div>
+            </div>
+            <div style="font-size:13px;line-height:2.2">
+              <div class="flex-between" style="gap:36px"><span class="muted">答题数量</span><b class="num">${answered} / ${QUESTIONS.length}</b></div>
+              <div class="flex-between"><span class="muted">正确 / 错误</span><b class="num">${correct} / ${answered - correct}</b></div>
+              <div class="flex-between"><span class="muted">本轮用时</span><b class="num">${fmtDuration(state.seconds)}</b></div>
+            </div>
+          </div>
+          <div class="muted mt-12" style="font-size:12px;text-align:center">本轮结束于 ${endedAt}</div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="end">结束练习</button>
+          <button class="btn btn-primary" data-act="again">开启新一轮</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    qs('[data-act="again"]', overlay).addEventListener('click', () => {
+      overlay.remove();
+      state = { idx: 0, answers: {}, results: {}, attempts: {}, seconds: 0, scoring: false };
+      saveProgress(); render();
+      Toast.success('新一轮开始！');
+    });
+    qs('[data-act="end"]', overlay).addEventListener('click', () => {
+      Confirm.open({
+        title: '结束练习',
+        body: '结束后本轮练习记录将保存，断点进度将清除。确定结束吗？',
+        okText: '结束练习',
+        danger: true,
+        onOk() {
+          overlay.remove();
+          localStorage.removeItem(SAVE_KEY);
+          Toast.success('练习记录已保存');
+          setTimeout(() => location.href = 'quiz-setup.html', 400);
+        }
+      });
+    });
+  }
+
+  /* ---- 退出（二次确认） ---- */
+  qs('#btn-exit').addEventListener('click', () => {
+    Confirm.open({
+      title: '结束练习',
+      body: '结束后本轮练习记录将保存，断点进度将清除。确定结束吗？',
+      okText: '结束练习',
+      danger: true,
+      onOk() {
+        localStorage.removeItem(SAVE_KEY);
+        Toast.success('练习记录已保存');
+        setTimeout(() => location.href = 'quiz-setup.html', 400);
+      }
+    });
+  });
+
+  /* ---- 快捷键 ---- */
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') prevQuestion();
+    else if (e.key === 'ArrowRight') nextQuestion();
+    else if (e.key === 'Enter') {
+      const q = QUESTIONS[state.idx];
+      if (state.results[q.id]) nextQuestion();
+      else submitAnswer(q);
+    }
+  });
+
+  /* ---- 断点续做 ---- */
+  function initResume() {
+    const saved = loadProgress();
+    if (!saved || !Object.keys(saved.answers || {}).length) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head"><div class="modal-title">检测到未完成的练习，是否继续？</div></div>
+        <div class="modal-body">
+          上次练习进度：第 ${(saved.idx || 0) + 1} / ${QUESTIONS.length} 题 · 已答 ${Object.keys(saved.answers).length} 题 · 用时 ${fmtDuration(saved.seconds || 0)}
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="restart">重新开始</button>
+          <button class="btn btn-primary" data-act="resume">继续</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    qs('[data-act="resume"]', overlay).addEventListener('click', () => {
+      state = Object.assign({ idx: 0, answers: {}, results: {}, attempts: {}, seconds: 0, scoring: false }, saved);
+      state.scoring = false;   /* 恢复进度时强制清判分 flag，避免旧存档卡死 */
+      overlay.remove(); render();
+      Toast.success('已恢复上次练习进度');
+    });
+    qs('[data-act="restart"]', overlay).addEventListener('click', () => {
+      localStorage.removeItem(SAVE_KEY);
+      overlay.remove(); render();
+    });
+  }
+
+  render();
+  initResume();
+  })();
+</script>
+</body>
+</html>

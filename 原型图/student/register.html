@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>注册 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .auth-visual .kicker { color: var(--amber); }
+  .auth-visual .kicker::before { border-color: var(--amber); }
+  .auth-visual h1 { font-size: 32px; margin-top: 14px; line-height: 1.45; }
+  .auth-visual .slogan { color: rgba(246,242,233,.72); margin-top: 14px; max-width: 420px; font-size: 14.5px; }
+  .voyage-list { margin-top: 30px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+  .voyage-item { display: flex; align-items: center; gap: 13px; font-size: 13.5px; color: rgba(246,242,233,.85); }
+  .voyage-dot {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px dashed var(--amber); color: var(--amber);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-size: 12px; font-weight: 700;
+  }
+  .pw-strength-label.weak { color: var(--red); }
+  .pw-strength-label.medium { color: var(--amber-deep); }
+  .pw-strength-label.strong { color: var(--green); }
+  .form-item .ok-tip { font-size: 12px; color: var(--green); margin-top: 5px; display: none; }
+  .form-item.has-ok .ok-tip { display: block; }
+</style>
+</head>
+<body>
+
+<div class="auth-layout">
+  <!-- 左侧品牌视觉 -->
+  <div class="auth-visual">
+    <div class="kicker">SkillRoute AI · 智学航线</div>
+    <h1>起锚注册，<br>开启属于你的<span style="color:var(--amber)">学习航线</span></h1>
+    <p class="slogan">学习路线 · B 站课程 · 刷题练习 · 错题复盘 · AI 模拟面试 · 面试报告 · 学习推荐，一站式学习闭环。</p>
+    <div class="voyage-list">
+      <div class="voyage-item"><div class="voyage-dot">01</div>注册即为学员角色，注册成功自动登录</div>
+      <div class="voyage-item"><div class="voyage-dot">02</div>加入学习路线，跟随阶段与课程稳步前进</div>
+      <div class="voyage-item"><div class="voyage-dot">03</div>刷题 + AI 面试检验，报告驱动精准提升</div>
+    </div>
+    <svg style="position:absolute;right:-40px;bottom:-30px;opacity:.16" width="380" height="300" viewBox="0 0 380 300" fill="none">
+      <path d="M20 260 C 120 260, 130 120, 230 120 S 350 200, 370 60" stroke="#E39B2D" stroke-width="3" stroke-dasharray="10 8"/>
+      <circle cx="230" cy="120" r="10" fill="#E39B2D"/>
+      <path d="M356 52l10-20 10 20-10 28-10-28z" fill="#E39B2D"/>
+    </svg>
+  </div>
+
+  <!-- 右侧表单 -->
+  <div class="auth-form-side">
+    <div class="auth-form-box">
+      <div class="kicker">Sign Up · 注册</div>
+      <h2 class="mt-12" style="font-size:26px">创建账号</h2>
+      <p class="muted mt-8" style="font-size:13px">注册成功后自动登录，无需再次登录</p>
+
+      <form class="mt-24" id="register-form" autocomplete="off">
+        <div class="form-item" id="fi-account">
+          <label class="form-label">账号<span class="req">*</span></label>
+          <input class="input" id="account" placeholder="4-20 位字母、数字或下划线">
+          <div class="form-hint">登录凭证，注册后不可修改</div>
+          <div class="form-error" id="err-account">请输入账号</div>
+        </div>
+
+        <div class="form-item" id="fi-username">
+          <label class="form-label">用户名<span class="req">*</span></label>
+          <input class="input" id="username" placeholder="展示用昵称，全局唯一">
+          <div class="ok-tip">✓ 该用户名可使用</div>
+          <div class="form-error" id="err-username">请输入用户名</div>
+        </div>
+
+        <div class="form-item" id="fi-password">
+          <label class="form-label">密码<span class="req">*</span></label>
+          <input class="input" id="password" type="password" placeholder="6-20 位密码">
+          <div class="pw-strength" id="pw-strength"><i></i><i></i><i></i></div>
+          <div class="pw-strength-label" id="pw-label">密码强度：未输入</div>
+          <div class="form-error" id="err-password">请输入密码</div>
+        </div>
+
+        <div class="form-item" id="fi-email">
+          <label class="form-label">邮箱（选填）</label>
+          <input class="input" id="email" placeholder="用于找回密码，全局唯一">
+          <div class="ok-tip">✓ 该邮箱可绑定</div>
+          <div class="form-error" id="err-email">邮箱格式不正确</div>
+        </div>
+
+        <label class="checkbox-row" id="agreement-row">
+          <input type="checkbox" id="agreement">
+          <span>我已阅读并同意 <a href="javascript:void(0)" class="link-btn" id="link-terms">《用户协议》</a> 与 <a href="javascript:void(0)" class="link-btn" id="link-privacy">《隐私政策》</a></span>
+        </label>
+
+        <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" id="submit-btn">注 册</button>
+      </form>
+
+      <div class="flex-center gap-8 mt-16" style="font-size:13px">
+        <span class="muted">已有账号？</span>
+        <a class="link-btn" href="login.html">直接登录</a>
+      </div>
+
+      <div class="notice notice-cyan mt-24" style="padding:10px 13px">
+        <span class="icon">💡</span>
+        <div style="font-size:12px">
+          <b>原型演示提示</b>：账号 / 用户名 / 邮箱输入后失焦会模拟查重；
+          已被占用示例：账号 <b>linhang</b>、用户名 <b>林航同学</b>、邮箱 <b>linhang@example.com</b>。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script>
+  /* ---------- 模拟查重库（原型内联数据） ---------- */
+  const TAKEN_ACCOUNTS = ['linhang', 'admin', 'test'];
+  const TAKEN_USERNAMES = ['林航同学', 'admin', '小欣'];
+  const TAKEN_EMAILS = ['linhang@example.com', 'admin@example.com'];
+
+  /* ---------- 工具：设置字段错误 / 可用提示 ---------- */
+  function setError(fiId, msg) {
+    const fi = qs('#' + fiId);
+    fi.classList.remove('has-ok');
+    fi.classList.add('has-error');
+    if (msg) qs('.form-error', fi).textContent = msg;
+  }
+  function setOk(fiId) {
+    const fi = qs('#' + fiId);
+    fi.classList.remove('has-error');
+    fi.classList.add('has-ok');
+  }
+  function clearState(fiId) {
+    qs('#' + fiId).classList.remove('has-error', 'has-ok');
+  }
+
+  /* ---------- 密码强度（长度 / 小写 / 大写 / 数字 / 特殊字符逐项加分） ---------- */
+  function pwLevel(pw) {
+    if (!pw) return { level: '', label: '密码强度：未输入', score: 0 };
+    let score = 0;
+    if (pw.length >= 6) score++;
+    if (pw.length >= 10) score++;
+    if (/[a-z]/.test(pw)) score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^\w\s]/.test(pw)) score++;
+    if (score <= 2) return { level: 'weak', label: '密码强度：弱', score };
+    if (score <= 4) return { level: 'medium', label: '密码强度：中', score };
+    return { level: 'strong', label: '密码强度：强', score };
+  }
+  function renderPwStrength() {
+    const pw = qs('#password').value;
+    const r = pwLevel(pw);
+    const bar = qs('#pw-strength');
+    bar.className = 'pw-strength' + (r.level ? ' ' + r.level : '');
+    const label = qs('#pw-label');
+    label.className = 'pw-strength-label' + (r.level ? ' ' + r.level : '');
+    label.textContent = r.label;
+  }
+
+  /* ---------- 即时校验（失焦） ---------- */
+  qs('#account').addEventListener('blur', () => {
+    const v = qs('#account').value.trim();
+    clearState('fi-account');
+    if (!v) { setError('fi-account', '请输入账号'); return; }
+    if (!/^\w{4,20}$/.test(v)) { setError('fi-account', '账号需为 4-20 位字母、数字或下划线'); return; }
+    if (TAKEN_ACCOUNTS.includes(v)) { setError('fi-account', '该账号已被注册，请更换'); return; }
+    setOk('fi-account');
+    qs('#err-account').textContent = '请输入账号';
+  });
+
+  qs('#username').addEventListener('blur', () => {
+    const v = qs('#username').value.trim();
+    clearState('fi-username');
+    if (!v) { setError('fi-username', '请输入用户名'); return; }
+    if (v.length < 2 || v.length > 20) { setError('fi-username', '用户名需为 2-20 位字符'); return; }
+    if (TAKEN_USERNAMES.includes(v)) { setError('fi-username', '该用户名已被占用，请更换'); return; }
+    setOk('fi-username');
+    qs('#err-username').textContent = '请输入用户名';
+  });
+
+  qs('#password').addEventListener('input', renderPwStrength);
+  qs('#password').addEventListener('blur', () => {
+    const v = qs('#password').value;
+    clearState('fi-password');
+    if (!v) { setError('fi-password', '请输入密码'); return; }
+    if (v.length < 6 || v.length > 20) { setError('fi-password', '密码需为 6-20 位'); return; }
+    qs('#err-password').textContent = '请输入密码';
+  });
+
+  qs('#email').addEventListener('blur', () => {
+    const v = qs('#email').value.trim();
+    clearState('fi-email');
+    if (!v) { qs('#err-email').textContent = '邮箱格式不正确'; return; } /* 选填，留空不报错 */
+    if (!/^\S+@\S+\.\S+$/.test(v)) { setError('fi-email', '邮箱格式不正确'); return; }
+    if (TAKEN_EMAILS.includes(v.toLowerCase())) { setError('fi-email', '该邮箱已被其他账号绑定'); return; }
+    setOk('fi-email');
+    qs('#err-email').textContent = '邮箱格式不正确';
+  });
+
+  /* 协议 / 隐私文案演示 */
+  function showTerms(title, body) {
+    Confirm.open({ title, body, okText: '我已知晓', cancelText: '关闭', onOk() {} });
+  }
+  qs('#link-terms').addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation(); /* 避免冒泡到 checkbox 的 label 连带切换勾选 */
+    showTerms('用户协议', '本原型演示用《用户协议》占位：注册即成为学员角色，可加入学习路线、刷题练习与 AI 模拟面试；请文明使用平台功能。');
+  });
+  qs('#link-privacy').addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    showTerms('隐私政策', '本原型演示用《隐私政策》占位：密码加盐哈希存储不明文保存不回显；邮箱仅用于找回密码；学习与练习数据仅用于个性化学习推荐。');
+  });
+
+  /* ---------- 提交注册（3 秒频控，阈值不外露） ---------- */
+  let lastSubmitAt = 0;
+  let retried = false; /* 请求失败演示：页面级仅首次失败，重试即成功（T-27⑦） */
+  qs('#register-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const now = Date.now();
+    if (now - lastSubmitAt < 3000) { Toast.warning('操作过于频繁，请稍后再试'); return; }
+    lastSubmitAt = now;
+    const account = qs('#account').value.trim();
+    const username = qs('#username').value.trim();
+    const password = qs('#password').value;
+    const email = qs('#email').value.trim();
+    let hasErr = false;
+
+    if (!account) { setError('fi-account', '请输入账号'); hasErr = true; }
+    else if (!/^\w{4,20}$/.test(account)) { setError('fi-account', '账号需为 4-20 位字母、数字或下划线'); hasErr = true; }
+    else if (TAKEN_ACCOUNTS.includes(account)) { setError('fi-account', '该账号已被注册，请更换'); hasErr = true; }
+
+    if (!username) { setError('fi-username', '请输入用户名'); hasErr = true; }
+    else if (TAKEN_USERNAMES.includes(username)) { setError('fi-username', '该用户名已被占用，请更换'); hasErr = true; }
+
+    if (!password) { setError('fi-password', '请输入密码'); hasErr = true; }
+    else if (password.length < 6 || password.length > 20) { setError('fi-password', '密码需为 6-20 位'); hasErr = true; }
+
+    if (email) {
+      if (!/^\S+@\S+\.\S+$/.test(email)) { setError('fi-email', '邮箱格式不正确'); hasErr = true; }
+      else if (TAKEN_EMAILS.includes(email.toLowerCase())) { setError('fi-email', '该邮箱已被其他账号绑定'); hasErr = true; }
+    }
+
+    if (hasErr) { Toast.warning('请修正表单中的错误后再提交'); return; }
+
+    if (!qs('#agreement').checked) {
+      Toast.warning('请先阅读并勾选《用户协议》与《隐私政策》');
+      return;
+    }
+
+    /* 注册请求：接入请求失败演示（T-27⑦），失败可点按钮重试 */
+    btnLoading(qs('#submit-btn'), () => {
+      if (DemoPanel.isLoadFail() && !retried) {
+        retried = true;
+        Toast.error('注册失败，请重试');
+        return;
+      }
+      /* 注册成功 → 自动登录 → 跳首页 */
+      Auth.login(username);
+      Toast.success('注册成功，已自动登录');
+      setTimeout(() => location.href = 'home.html', 600);
+    }, 800);
+  });
+
+  renderPwStrength();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00B894"/>
+      <stop offset="1" stop-color="#01A3A4"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#g)"/>
+  <circle cx="288" cy="28" r="56" fill="rgba(255,255,255,.10)"/>
+  <circle cx="36" cy="156" r="44" fill="rgba(255,255,255,.07)"/>
+  <circle cx="252" cy="142" r="30" fill="rgba(255,255,255,.06)"/>
+  <rect x="226" y="16" width="78" height="26" rx="13" fill="rgba(255,255,255,.92)"/>
+  <text x="265" y="34" text-anchor="middle" font-family="Microsoft YaHei,PingFang SC,sans-serif" font-size="13" font-weight="700" fill="#2D3436">接口实战</text>
+  <text font-family="Microsoft YaHei,PingFang SC,sans-serif" font-size="27" font-weight="700" fill="#FFFFFF" y="78"><tspan x="24" dy="0">RESTful API</tspan><tspan x="24" dy="36">与鉴权</tspan></text>
+  <rect x="0" y="150" width="320" height="30" fill="rgba(0,0,0,.25)"/>
+  <text x="24" y="169" font-family="Microsoft YaHei,PingFang SC,sans-serif" font-size="12" fill="rgba(255,255,255,.9)">智学航线 · 精品课程</text>
+</svg>

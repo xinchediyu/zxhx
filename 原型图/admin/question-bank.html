@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>练习题库 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .filter-bar .input, .filter-bar .select { width: auto; height: 36px; min-width: 128px; }
+  .filter-bar .input { min-width: 210px; }
+  .batch-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 12px 0 0; padding: 10px 16px;
+    border: 1px dashed var(--cyan); border-radius: var(--radius);
+    background: var(--cyan-tint); font-size: 13px;
+  }
+  .batch-bar.hide { display: none; }
+  .ops { display: flex; gap: 4px; flex-wrap: nowrap; }
+  /* 题干：可换行（最多 2 行截断，title 悬停看全文），整行点击看详情 */
+  .stem-cell {
+    max-width: 260px; white-space: normal; word-break: break-word; line-height: 1.55;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    cursor: pointer;
+  }
+  /* 紧凑行：非题干列一律不折行 */
+  .cell-nw { white-space: nowrap; }
+  tr.row-click { cursor: pointer; }
+  tr.row-click:hover td { background: rgba(15, 143, 168, .06); }
+  /* 题目详情弹框 */
+  .q-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; font-size: 12.5px; }
+  .q-meta b { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 600; margin-bottom: 2px; }
+  .q-sec-label { font-size: 11px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin-top: 14px; }
+  .q-opt {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px;
+    border: 1px solid var(--line); border-radius: 6px; margin-top: 8px;
+    font-size: 13px; line-height: 1.6; background: var(--paper-2);
+  }
+  .q-opt .k {
+    flex-shrink: 0; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
+    border-radius: 50%; display: grid; place-items: center;
+    font-size: 11.5px; font-weight: 700; color: var(--ink-2); background: #fff;
+  }
+  .q-opt.right { border-color: var(--green); background: var(--green-tint); }
+  .q-opt.right .k { border-color: var(--green); background: var(--green); color: #fff; }
+  .q-answer {
+    margin-top: 8px; padding: 8px 12px; border-radius: 6px;
+    background: var(--green-tint); color: var(--green); font-size: 13px; font-weight: 700;
+  }
+  .q-explain {
+    margin-top: 8px; padding: 10px 12px; border-left: 3px solid var(--cyan);
+    background: var(--cyan-tint); border-radius: 0 6px 6px 0;
+    font-size: 12.5px; line-height: 1.9; color: var(--ink-2);
+  }
+  .chk { width: 15px; height: 15px; accent-color: var(--cyan); cursor: pointer; }
+  .import-preview {
+    margin-top: 12px; padding: 12px 14px; border-radius: var(--radius);
+    background: var(--paper-3); border: 1px solid var(--line); font-size: 12.5px;
+  }
+  .reject-reason { margin-top: 10px; }
+  /* 导入向导：格式约定折叠说明 */
+  .fmt-details {
+    margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper-3); font-size: 12.5px;
+  }
+  .fmt-details summary {
+    cursor: pointer; padding: 9px 12px; font-weight: 700; user-select: none;
+    color: var(--ink-2); list-style: none;
+  }
+  .fmt-details summary::-webkit-details-marker { display: none; }
+  .fmt-details summary::before { content: "▸ "; color: var(--cyan-2); }
+  .fmt-details[open] summary::before { content: "▾ "; }
+  .fmt-details .fmt-body { padding: 0 14px 11px; line-height: 1.9; color: var(--ink-soft); }
+  .fmt-details .fmt-body b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="flex-between wrap gap-12">
+      <div>
+        <div class="kicker">Practice Bank · 练习题库</div>
+        <h2 class="mt-8">题目审核与上下架</h2>
+      </div>
+      <div class="flex gap-8 wrap">
+        <button class="btn btn-ghost" id="btn-import">导入</button>
+        <button class="btn btn-ghost" id="btn-export">导出</button>
+        <a class="btn btn-primary" href="question-edit.html">+ 新建题目</a>
+      </div>
+    </div>
+
+    <div class="notice notice-cyan mt-16">
+      <span class="icon">ℹ</span>
+      <span>审核与上下架全程留痕（审核员 / 超级管理员可操作）。状态机：草稿 → 待审核 → 已上架；驳回后可重新提交；已上架下架后须<strong>重新走审核</strong>方可再上架。前台练习 / 考试只出「已上架」题目。<strong>口径说明：审核通过即上架（审核 → 上架一步完成），通过后学员端立即可用。</strong></span>
+    </div>
+
+    <div class="stat-grid mt-16" id="stat-grid"></div>
+
+    <div class="card card-pad mt-16">
+      <div class="filter-bar">
+        <input class="input" id="f-kw" placeholder="搜索题干 / 题目 ID">
+        <select class="select" id="f-subject"><option value="">全部学科</option></select>
+        <select class="select" id="f-stage"><option value="">全部阶段</option></select>
+        <select class="select" id="f-kp"><option value="">全部知识点</option></select>
+        <select class="select" id="f-diff">
+          <option value="">全部难度</option><option>简单</option><option>中等</option><option>困难</option>
+        </select>
+        <select class="select" id="f-status">
+          <option value="">全部状态</option><option>草稿</option><option>待审核</option>
+          <option>已驳回</option><option>已上架</option><option>已下架</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-reset">重置</button>
+      </div>
+
+      <div class="batch-bar hide" id="batch-bar">
+        <b>已选 <span class="num" id="sel-count">0</span> 项</b>
+        <button class="btn btn-ghost btn-sm" data-batch="publish">批量上架</button>
+        <button class="btn btn-ghost btn-sm" data-batch="offline">批量下架</button>
+        <button class="btn btn-danger btn-sm" data-batch="delete">批量删除</button>
+        <button class="link-btn" id="btn-uncheck">取消选择</button>
+      </div>
+
+      <div class="table-wrap mt-12">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:34px"><input type="checkbox" class="chk" id="chk-all"></th>
+              <th>ID</th><th>题型</th><th>题目</th><th>学科 / 阶段</th><th>难度</th>
+              <th>知识点</th><th>版本</th><th>状态</th><th>更新时间</th><th style="width:150px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty-box"></div>
+      <div class="flex-between mt-12">
+        <span class="muted" style="font-size:12px" id="total-info"></span>
+        <div class="pagination" id="pager" style="margin-top:0"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('question-bank', '练习题库');
+
+  /* ---------- 归属映射（学科随阶段联动，BR-QB 归属模型） ---------- */
+  const STAGE_SUBJECT = {
+    '基础奠基': 'Agent 开发', '核心能力': 'Agent 开发', '工程落地': 'Agent 开发',
+    '前端基础': 'AI 全栈开发', '后端与 AI': 'AI 全栈开发',
+    '语言核心': 'Java 开发', '进阶': 'Java 开发'
+  };
+
+  /* ---------- 题目元数据（额外数据页面内联） ---------- */
+  const QB_META = {
+    q1:  { subject: 'Agent 开发', stage: '基础奠基', status: '已上架', ver: 3, updated: '2026-11-26 14:20' },
+    q2:  { subject: 'Agent 开发', stage: '基础奠基', status: '已上架', ver: 2, updated: '2026-11-25 09:40' },
+    q3:  { subject: 'Agent 开发', stage: '核心能力', status: '待审核', ver: 1, updated: '2026-11-27 10:05' },
+    q4:  { subject: 'Agent 开发', stage: '基础奠基', status: '已上架', ver: 4, updated: '2026-11-24 16:32' },
+    q5:  { subject: 'Agent 开发', stage: '基础奠基', status: '已上架', ver: 1, updated: '2026-11-20 11:18' },
+    q6:  { subject: 'Agent 开发', stage: '核心能力', status: '待审核', ver: 2, updated: '2026-11-27 09:12' },
+    q7:  { subject: 'Agent 开发', stage: '工程落地', status: '已驳回', ver: 1, updated: '2026-11-23 15:50' },
+    q8:  { subject: 'Agent 开发', stage: '工程落地', status: '草稿', ver: 1, updated: '2026-11-27 08:30' },
+    q9:  { subject: 'Agent 开发', stage: '基础奠基', status: '已下架', ver: 2, updated: '2026-11-19 17:05' },
+    q10: { subject: 'Agent 开发', stage: '工程落地', status: '已驳回', ver: 1, updated: '2026-11-22 14:44' }
+  };
+
+  let rows = MOCK.questions.map(q => Object.assign(
+    { subject: '', stage: '', status: '草稿', ver: 1, updated: '2026-11-01 08:00', deleted: false },
+    q, QB_META[q.id] || {}
+  ));
+  rows.push(
+    {
+      id: 'q11', type: 'multi', typeText: '多选题', difficulty: '中等', kp: '集合', score: 10,
+      stem: '以下哪些方法属于 java.util.Collections 工具类的常用静态方法？',
+      options: ['sort', 'reverse', 'shuffle', 'of'], answer: [0, 1, 2],
+      explain: 'Collections 提供 sort / reverse / shuffle 等集合工具方法；of 属于 List 接口静态方法。',
+      subject: 'Java 开发', stage: '语言核心', status: '待审核', ver: 1, updated: '2026-11-26 10:12', deleted: false
+    },
+    {
+      id: 'q12', type: 'judge', typeText: '判断题', difficulty: '简单', kp: '前端基础', score: 10,
+      stem: '在 CSS 默认的 content-box 盒模型中，width 只包含内容区，不含 padding 与 border。',
+      answer: true, answerText: '对',
+      explain: 'content-box（默认）下 width / height 仅作用于内容区，padding 与 border 额外占据空间。',
+      subject: 'AI 全栈开发', stage: '前端基础', status: '已上架', ver: 1, updated: '2026-11-18 09:26', deleted: false
+    }
+  );
+
+  /* ---------- 视图状态 ---------- */
+  const PAGE_SIZE = 6;
+  let page = 1;
+  const sel = new Set();        /* 跨页保留勾选 */
+  let barShown = false;         /* 批量条勾选后出现，取消选择才隐藏 */
+
+  const TYPE_BADGE = 'badge-cyan';
+  const STATUS_BADGE = {
+    '草稿': 'badge-line', '待审核': 'badge-amber', '已驳回': 'badge-red',
+    '已上架': 'badge-green', '已下架': 'badge-ink'
+  };
+
+  /* ---------- 筛选与统计 ---------- */
+  function aliveRows() { return rows.filter(r => !r.deleted); }
+
+  function filtered() {
+    const kw = qs('#f-kw').value.trim().toLowerCase();
+    const subject = qs('#f-subject').value, stage = qs('#f-stage').value,
+          kp = qs('#f-kp').value, diff = qs('#f-diff').value, status = qs('#f-status').value;
+    return aliveRows().filter(r =>
+      (!kw || r.stem.toLowerCase().indexOf(kw) > -1 || r.id.toLowerCase().indexOf(kw) > -1) &&
+      (!subject || r.subject === subject) &&
+      (!stage || r.stage === stage) &&
+      (!kp || r.kp === kp) &&
+      (!diff || r.difficulty === diff) &&
+      (!status || r.status === status)
+    );
+  }
+
+  function renderStats() {
+    const list = aliveRows();
+    const cnt = s => list.filter(r => r.status === s).length;
+    const cards = [
+      { label: '题目总数', value: list.length, unit: '题', cls: '' },
+      { label: '待审核', value: cnt('待审核'), unit: '题', cls: 'amber' },
+      { label: '已上架', value: cnt('已上架'), unit: '题', cls: 'cyan' },
+      { label: '已驳回', value: cnt('已驳回'), unit: '题', cls: 'red' }
+    ];
+    qs('#stat-grid').innerHTML = cards.map((c, i) => `
+      <div class="card stat-card chart-card rise rise-d${i + 1}">
+        <div class="stat-label">${c.label}</div>
+        <div class="stat-value ${c.cls}">${c.value}<span class="unit">${c.unit}</span></div>
+        <div class="stat-foot">${c.label === '题目总数' ? '含草稿 / 已下架题目' : '实时统计自练习题库'}</div>
+      </div>`).join('');
+  }
+
+  /* ---------- 表格渲染 ---------- */
+  function opsHtml(q) {
+    const arr = [`<button class="link-btn" data-act="edit" data-id="${q.id}">编辑</button>`];
+    if (q.status === '草稿') arr.push(`<button class="link-btn" data-act="submit" data-id="${q.id}">提交审核</button>`);
+    if (q.status === '待审核') arr.push(`<button class="link-btn" data-act="audit" data-id="${q.id}">审核</button>`);
+    if (q.status === '已驳回') arr.push(`<button class="link-btn" data-act="submit" data-id="${q.id}">重新提交</button>`);
+    if (q.status === '已上架') arr.push(`<button class="link-btn" data-act="offline" data-id="${q.id}">下架</button>`);
+    if (q.status === '已下架') arr.push(`<button class="link-btn" data-act="republish" data-id="${q.id}">重新上架</button>`);
+    arr.push(`<button class="link-btn danger" data-act="delete" data-id="${q.id}">删除</button>`);
+    return `<div class="ops">${arr.join('')}</div>`;
+  }
+
+  function renderTable() {
+    const list = filtered();
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const start = (page - 1) * PAGE_SIZE;
+    const slice = list.slice(start, start + PAGE_SIZE);
+    const tbody = qs('#tbody');
+
+    if (!list.length) {
+      tbody.innerHTML = '';
+      renderEmpty(qs('#empty-box'), '未找到匹配题目', '试试调整筛选条件，或清空关键词后重新查询',
+        '<button class="btn btn-ghost btn-sm mt-8" id="btn-clear-filter">清空筛选</button>');
+      const btn = qs('#btn-clear-filter');
+      if (btn) btn.addEventListener('click', () => { resetFilters(); });
+    } else {
+      qs('#empty-box').innerHTML = '';
+      tbody.innerHTML = slice.map(q => `
+        <tr class="row-click" data-id="${q.id}">
+          <td><input type="checkbox" class="chk row-chk" data-id="${q.id}" ${sel.has(q.id) ? 'checked' : ''}></td>
+          <td class="num">${q.id}</td>
+          <td><span class="badge ${TYPE_BADGE}">${q.typeText}</span></td>
+          <td><div class="stem-cell" title="${q.stem}">${q.stem}</div></td>
+          <td class="cell-nw">${q.subject}<span class="muted"> / </span>${q.stage}</td>
+          <td class="cell-nw">${q.difficulty}</td>
+          <td><span class="tag">${q.kp}</span></td>
+          <td class="num">v${q.ver}</td>
+          <td><span class="badge ${STATUS_BADGE[q.status]}">${q.status}</span></td>
+          <td class="num muted cell-nw" style="font-size:12px">${q.updated}</td>
+          <td>${opsHtml(q)}</td>
+        </tr>`).join('');
+    }
+
+    qs('#total-info').textContent = `共 ${list.length} 题 · 第 ${page} / ${pages} 页`;
+    renderPager(qs('#pager'), list.length, page, pages);
+    qs('#chk-all').checked = slice.length > 0 && slice.every(r => sel.has(r.id));
+    updateBatchBar();
+  }
+
+  function renderPager(host, total, pageNow, pages) {
+    let html = `<button class="page-btn" data-p="${pageNow - 1}" ${pageNow <= 1 ? 'disabled' : ''}>‹</button>`;
+    for (let i = 1; i <= pages; i++) {
+      html += `<button class="page-btn ${i === pageNow ? 'active' : ''}" data-p="${i}">${i}</button>`;
+    }
+    html += `<button class="page-btn" data-p="${pageNow + 1}" ${pageNow >= pages ? 'disabled' : ''}>›</button>`;
+    host.innerHTML = html;
+    qsa('.page-btn', host).forEach(b => b.addEventListener('click', () => {
+      const p = +b.dataset.p;
+      if (p >= 1 && p <= pages && p !== pageNow) { page = p; renderTable(); }
+    }));
+  }
+
+  function updateBatchBar() {
+    const bar = qs('#batch-bar');
+    bar.classList.toggle('hide', !barShown);
+    qs('#sel-count').textContent = sel.size;
+  }
+
+  function renderAll() { renderStats(); renderTable(); }
+
+  /* ---------- 状态流转（5.2 题目状态机） ---------- */
+  function findRow(id) { return rows.filter(r => r.id === id)[0]; }
+
+  function submitReview(q) {
+    Confirm.open({
+      title: '提交审核',
+      body: `确认将题目 <b>${q.id}</b> 提交审核？提交后进入「待审核」，审核通过方可上架。`,
+      okText: '提交',
+      onOk() {
+        q.status = '待审核'; q.updated = nowStr();
+        renderAll(); Toast.success('已提交审核');
+      }
+    });
+  }
+
+  function offlineRow(q) {
+    Confirm.open({
+      title: '下架题目',
+      body: `确认下架题目 <b>${q.id}</b>？下架后前台不再出题，重新上架需再次审核。`,
+      okText: '下架',
+      onOk() {
+        q.status = '已下架'; q.updated = nowStr();
+        renderAll(); Toast.success('已下架');
+      }
+    });
+  }
+
+  function republishRow(q) {
+    Confirm.open({
+      title: '重新上架',
+      body: `题目 <b>${q.id}</b> 重新上架需再次审核。确认提交重新上架审核？`,
+      okText: '提交审核',
+      onOk() {
+        q.status = '待审核'; q.updated = nowStr();
+        renderAll(); Toast.success('已提交重新上架审核（重新上架需再审核）');
+      }
+    });
+  }
+
+  function deleteRow(q) {
+    Confirm.open({
+      title: '删除题目',
+      body: `确认删除题目 <b>${q.id}</b>？删除为<strong>逻辑删除</strong>，数据保留可恢复。`,
+      okText: '删除', danger: true,
+      onOk() {
+        q.deleted = true;
+        sel.delete(q.id);
+        renderAll(); Toast.success('已逻辑删除，数据保留可恢复');
+      }
+    });
+  }
+
+  /* ---------- 审核（仅审核员 / 超管）：通过 / 驳回 ---------- */
+  function openAuditModal(q) {
+    const overlay = openModal(`
+      <div class="modal-head"><div class="modal-title">审核题目 · <span class="num">${q.id}</span></div></div>
+      <div class="modal-body">
+        <div class="muted" style="font-size:12px">${q.typeText} · ${q.difficulty} · ${q.subject} / ${q.stage} · v${q.ver}</div>
+        <div class="mt-8" style="color:var(--ink)">${q.stem}</div>
+        <div class="notice notice-amber mt-12"><span class="icon">⚠</span>
+          <span>审核操作全程留痕：「通过」直接上架；「驳回」须填写理由。</span></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-act="cancel">取消</button>
+        <button class="btn btn-danger" data-act="reject">驳回</button>
+        <button class="btn btn-primary" data-act="pass">通过</button>
+      </div>`);
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('[data-act="pass"]', overlay).addEventListener('click', () => {
+      overlay.remove();
+      Confirm.open({
+        title: '审核通过',
+        body: `确认通过审核并上架题目 <b>${q.id}</b>？审核操作将留痕。<br><span class="muted">口径说明：审核通过即上架（审核 → 上架一步完成），通过后学员端立即可用。</span>`,
+        okText: '通过',
+        onOk() {
+          q.status = '已上架'; q.updated = nowStr();
+          renderAll(); Toast.success('审核已留痕');
+        }
+      });
+    });
+    qs('[data-act="reject"]', overlay).addEventListener('click', () => {
+      overlay.remove();
+      openRejectModal(q);
+    });
+  }
+
+  function openRejectModal(q) {
+    const overlay = openModal(`
+      <div class="modal-head"><div class="modal-title">驳回审核 · <span class="num">${q.id}</span></div></div>
+      <div class="modal-body">
+        <div class="form-item" id="reject-item">
+          <label class="form-label">驳回理由<span class="req">*</span></label>
+          <textarea class="textarea" id="reject-reason" rows="4" placeholder="请填写驳回理由，将随审核记录留痕"></textarea>
+          <div class="form-error">请填写驳回理由</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-act="cancel">取消</button>
+        <button class="btn btn-danger" data-act="ok">确认驳回</button>
+      </div>`);
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('[data-act="ok"]', overlay).addEventListener('click', () => {
+      const item = qs('#reject-item', overlay);
+      const reason = qs('#reject-reason', overlay).value.trim();
+      if (!reason) {
+        item.classList.add('has-error');
+        qs('#reject-reason', overlay).classList.add('error');
+        Toast.error('请填写驳回理由');
+        return;
+      }
+      q.status = '已驳回'; q.updated = nowStr(); q.rejectReason = reason;
+      overlay.remove();
+      renderAll(); Toast.success('审核已留痕');
+    });
+  }
+
+  /* ---------- 导入 / 导出（Excel 口径） ---------- */
+  const IMPORT_LIMIT = { count: 500, sizeMB: 5 };
+  function openImportModal() {
+    const overlay = openModal(`
+      <div class="modal" style="width:560px">
+        <div class="modal-head"><div class="modal-title">导入题目（Excel）</div></div>
+        <div class="modal-body">
+          <div class="notice notice-cyan"><span class="icon">ℹ</span>
+            <span><b>回灌覆盖口径：</b>以<strong>题目 ID</strong> 匹配已有题目，ID 留空为新增；覆盖将<strong>生成新版本</strong>并把状态重置为<strong>待审核</strong>，重新走审核方可上架。单张工作表可混排四题型，表头按列名识别（列序可变），校验失败整份拒绝并报行号与原因；单次上限 500 题、文件 ≤5MB，超出请分批导入。</span>
+          </div>
+          <details class="fmt-details" id="fmt-details">
+            <summary>格式约定（Excel 单元格）</summary>
+            <div class="fmt-body">
+              ① 多选题答案填大写字母连写（如 <b>ABC</b>）<br>
+              ② 判断题答案填「<b>对</b>」或「<b>错</b>」<br>
+              ③ 选项为独立列（<b>选项 A ~ 选项 F</b>）<br>
+              ④ 多值字段（知识点标签、评分要点清单）用中文分号「<b>；</b>」分隔
+            </div>
+          </details>
+          <div class="flex gap-8 mt-16 wrap">
+            <button class="btn btn-ghost btn-sm" id="btn-tpl">下载导入模板</button>
+            <button class="btn btn-ghost btn-sm" id="btn-pick">选择文件</button>
+          </div>
+          <div class="form-item mt-12" style="margin-bottom:0">
+            <label class="form-label">模拟读取文件（原型演示）</label>
+            <select class="select" id="imp-sim" style="width:100%">
+              <option value="ok">正常文件：120 题 / 1.2MB</option>
+              <option value="over-count">超题数：520 题 / 2.1MB</option>
+              <option value="over-size">超体积：100 题 / 6.8MB</option>
+            </select>
+            <div class="form-hint">原型不真解析文件：选择文件时按上表模拟读取题数与体积并做超限校验。</div>
+          </div>
+          <div id="import-preview"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">关闭</button>
+          <button class="btn btn-primary" id="btn-do-import" style="display:none">确认导入</button>
+        </div>
+      </div>`);
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('#btn-tpl', overlay).addEventListener('click', () => Toast.success('导入模板已开始下载（原型模拟）'));
+
+    /* 选择文件 → 模拟读取题数 / 体积 → 超限拦截（500 题 / 5MB）→ 中止向导 */
+    qs('#btn-pick', overlay).addEventListener('click', () => {
+      const sim = qs('#imp-sim', overlay).value;
+      const mock = {
+        'ok':         { count: 120, sizeMB: 1.2 },
+        'over-count': { count: 520, sizeMB: 2.1 },
+        'over-size':  { count: 100, sizeMB: 6.8 }
+      }[sim];
+
+      /* 超限：Toast 提示并中止向导（清空预览、隐藏确认导入） */
+      if (mock.count > IMPORT_LIMIT.count || mock.sizeMB > IMPORT_LIMIT.sizeMB) {
+        qs('#import-preview', overlay).innerHTML = '';
+        qs('#btn-do-import', overlay).style.display = 'none';
+        Toast.error('超出单次导入上限（500 题 / 5MB），请分批导入');
+        return;
+      }
+
+      qs('#import-preview', overlay).innerHTML = `
+        <div class="import-preview">
+          <b>导入预览（原型模拟）</b>
+          <div class="muted mt-8" style="font-size:12px">已读取 ${mock.count} 题 · 文件 ${mock.sizeMB}MB（未超限）</div>
+          <div class="mt-8">新增 <b class="num">2</b> 题（ID 留空）· 覆盖 <b class="num">1</b> 题（按题目 ID 匹配，生成新版本并重置为待审核）</div>
+          <div class="mt-8"><span class="badge badge-amber">警告 1</span> 第 5 行「解析」为空（非关键字段，不阻断导入）</div>
+          <div class="muted mt-8" style="font-size:12px">错误级校验（题型 / 题干 / 答案缺失或非法等）将整份拒绝，一行不写入。</div>
+        </div>`;
+      qs('#btn-do-import', overlay).style.display = '';
+    });
+
+    qs('#btn-do-import', overlay).addEventListener('click', () => {
+      overlay.remove();
+      Confirm.open({
+        title: '确认导入',
+        body: '确认写入预览中的题目？覆盖题目将生成新版本并重置为待审核，重复提交已做幂等防重。',
+        okText: '确认导入',
+        onOk() { Toast.success('导入完成：新增 2 题、覆盖 1 题（原型模拟）'); }
+      });
+    });
+  }
+
+  /* ---------- 批量操作 ---------- */
+  function batchOp(kind) {
+    if (!sel.size) { Toast.warning('请先勾选题目'); return; }
+    const picked = aliveRows().filter(r => sel.has(r.id));
+    const n = picked.length;
+    if (kind === 'publish') {
+      Confirm.open({
+        title: '批量上架',
+        body: `已勾选 <b>${n}</b> 题：「待审核」题目将审核通过并上架，其余状态自动跳过。操作留痕。`,
+        okText: '批量上架',
+        onOk() {
+          let done = 0;
+          picked.forEach(r => { if (r.status === '待审核') { r.status = '已上架'; r.updated = nowStr(); done++; } });
+          sel.clear(); renderAll();
+          Toast.success(`批量上架完成：成功 ${done} 题，跳过 ${n - done} 题`);
+        }
+      });
+    } else if (kind === 'offline') {
+      Confirm.open({
+        title: '批量下架',
+        body: `已勾选 <b>${n}</b> 题：「已上架」题目将下架，其余状态自动跳过。重新上架需再次审核。`,
+        okText: '批量下架',
+        onOk() {
+          let done = 0;
+          picked.forEach(r => { if (r.status === '已上架') { r.status = '已下架'; r.updated = nowStr(); done++; } });
+          sel.clear(); renderAll();
+          Toast.success(`批量下架完成：成功 ${done} 题，跳过 ${n - done} 题`);
+        }
+      });
+    } else if (kind === 'delete') {
+      Confirm.open({
+        title: '批量删除',
+        body: `确认删除勾选的 <b>${n}</b> 道题目？删除为<strong>逻辑删除</strong>，数据保留可恢复。`,
+        okText: '批量删除', danger: true,
+        onOk() {
+          picked.forEach(r => { r.deleted = true; });
+          sel.clear(); renderAll();
+          Toast.success(`已逻辑删除 ${n} 题，数据保留可恢复`);
+        }
+      });
+    }
+  }
+
+  /* ---------- 工具 ---------- */
+  function nowStr() {
+    const d = new Date();
+    const p = x => String(x).padStart(2, '0');
+    return `2026-11-27 ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function openModal(inner) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = inner.indexOf('modal-head') > -1 && inner.indexOf('class="modal"') === -1
+      ? `<div class="modal">${inner}</div>` : inner;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    return overlay;
+  }
+
+  function resetFilters() {
+    qs('#f-kw').value = '';
+    ['f-subject', 'f-stage', 'f-kp', 'f-diff', 'f-status'].forEach(id => { qs('#' + id).value = ''; });
+    syncFilters();
+    page = 1;
+    renderTable();
+  }
+
+  /* ---------- 级联筛选：学科 → 阶段 → 知识点（选项随实际题目动态计算） ---------- */
+  function stageListFor(subject) {
+    const set = [];
+    aliveRows().forEach(r => {
+      if (r.stage && (!subject || r.subject === subject) && set.indexOf(r.stage) < 0) set.push(r.stage);
+    });
+    return set;
+  }
+  function kpListFor(subject, stage) {
+    const set = [];
+    aliveRows().forEach(r => {
+      if (r.kp && (!subject || r.subject === subject) && (!stage || r.stage === stage) && set.indexOf(r.kp) < 0) set.push(r.kp);
+    });
+    return set;
+  }
+
+  /* 级联同步：下级选项重算，非法组合自动重置为「全部」 */
+  function syncFilters() {
+    const subjEl = qs('#f-subject'), stageEl = qs('#f-stage'), kpEl = qs('#f-kp');
+    const oldStage = stageEl.value, oldKp = kpEl.value;
+
+    const stages = stageListFor(subjEl.value);
+    stageEl.innerHTML = '<option value="">全部阶段</option>' + stages.map(v => `<option>${v}</option>`).join('');
+    stageEl.value = stages.indexOf(oldStage) >= 0 ? oldStage : '';
+
+    const kps = kpListFor(subjEl.value, stageEl.value);
+    kpEl.innerHTML = '<option value="">全部知识点</option>' + kps.map(v => `<option>${v}</option>`).join('');
+    kpEl.value = kps.indexOf(oldKp) >= 0 ? oldKp : '';
+  }
+
+  /* ---------- 初始化筛选项 ---------- */
+  (function initFilters() {
+    const subjects = [];
+    aliveRows().forEach(r => { if (r.subject && subjects.indexOf(r.subject) < 0) subjects.push(r.subject); });
+    qs('#f-subject').innerHTML = '<option value="">全部学科</option>' + subjects.map(v => `<option>${v}</option>`).join('');
+    syncFilters();
+  })();
+
+  /* ---------- 事件绑定 ---------- */
+  qs('#tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const q = findRow(btn.dataset.id);
+    if (!q) return;
+    const act = btn.dataset.act;
+    if (act === 'edit') { location.href = 'question-edit.html?id=' + q.id; return; }
+    if (act === 'submit') submitReview(q);
+    if (act === 'audit') openAuditModal(q);
+    if (act === 'offline') offlineRow(q);
+    if (act === 'republish') republishRow(q);
+    if (act === 'delete') deleteRow(q);
+  });
+
+  qs('#tbody').addEventListener('change', (e) => {
+    const chk = e.target.closest('.row-chk');
+    if (!chk) return;
+    if (chk.checked) sel.add(chk.dataset.id); else sel.delete(chk.dataset.id);
+    barShown = true;
+    qs('#chk-all').checked = qsa('.row-chk').length > 0 && qsa('.row-chk').every(c => c.checked);
+    updateBatchBar();
+  });
+
+  /* 点击行（避开勾选框与操作按钮）→ 打开题目详情 */
+  qs('#tbody').addEventListener('click', (e) => {
+    if (e.target.closest('input, button, a')) return;
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    const q = rows.find(r => r.id === tr.dataset.id);
+    if (q) openQuestionDetail(q);
+  });
+
+  qs('#chk-all').addEventListener('change', (e) => {
+    qsa('.row-chk').forEach(c => {
+      c.checked = e.target.checked;
+      if (e.target.checked) sel.add(c.dataset.id); else sel.delete(c.dataset.id);
+    });
+    barShown = true;
+    updateBatchBar();
+  });
+
+  qsa('[data-batch]').forEach(b => b.addEventListener('click', () => batchOp(b.dataset.batch)));
+  qs('#btn-uncheck').addEventListener('click', () => {
+    sel.clear(); barShown = false; renderTable();
+  });
+
+  ['f-kw', 'f-kp', 'f-diff', 'f-status'].forEach(id => {
+    const el = qs('#' + id);
+    el.addEventListener(id === 'f-kw' ? 'input' : 'change', () => { page = 1; renderTable(); });
+  });
+  /* 学科 / 阶段变化：先级联重算下级选项，再刷新列表 */
+  ['f-subject', 'f-stage'].forEach(id => {
+    qs('#' + id).addEventListener('change', () => { syncFilters(); page = 1; renderTable(); });
+  });
+  qs('#btn-reset').addEventListener('click', resetFilters);
+  qs('#btn-import').addEventListener('click', openImportModal);
+  qs('#btn-export').addEventListener('click', () => {
+    Toast.success('已按当前筛选导出（含题目 ID 列，可直接回灌）');
+  });
+
+  /* ---------- 题目详情（点击行查看完整信息） ---------- */
+  function openQuestionDetail(q) {
+    const L = i => String.fromCharCode(65 + i);
+    let body = `
+      <div class="q-meta">
+        <div><b>题目 ID</b><span class="num">${q.id}</span></div>
+        <div><b>题型</b>${q.typeText}</div>
+        <div><b>难度 / 分值</b>${q.difficulty} · ${q.score} 分</div>
+        <div><b>学科 / 阶段</b>${q.subject} / ${q.stage}</div>
+        <div><b>知识点</b>${q.kp}</div>
+        <div><b>版本 / 更新</b><span class="num">v${q.ver} · ${q.updated}</span></div>
+        <div><b>状态</b><span class="badge ${STATUS_BADGE[q.status]}">${q.status}</span></div>
+      </div>
+      <div class="q-sec-label">题干</div>
+      <div style="color:var(--ink);line-height:1.9">${q.stem}</div>`;
+
+    if (q.options) {
+      const ans = Array.isArray(q.answer) ? q.answer : [q.answer];
+      body += `<div class="q-sec-label">选项与答案</div>` + q.options.map((o, i) =>
+        `<div class="q-opt ${ans.indexOf(i) > -1 ? 'right' : ''}"><span class="k">${L(i)}</span><span>${o}</span></div>`).join('');
+      body += `<div class="q-answer">正确答案：${ans.map(L).join('、')}</div>`;
+    } else if (q.type === 'judge') {
+      body += `<div class="q-sec-label">参考答案</div><div class="q-answer">${q.answerText || (q.answer ? '对' : '错')}</div>`;
+    } else {
+      body += `<div class="q-sec-label">参考答案</div><div class="q-explain">${q.refAnswer || '—'}</div>`;
+      if (q.points && q.points.length) {
+        body += `<div class="q-sec-label">评分要点</div>` + q.points.map(p =>
+          `<div class="q-opt"><span class="k">✓</span><span>${p}</span></div>`).join('');
+      }
+    }
+    if (q.explain) body += `<div class="q-sec-label">解析</div><div class="q-explain">${q.explain}</div>`;
+    if (q.status === '已驳回' && q.rejectReason) {
+      body += `<div class="q-sec-label">驳回理由</div>
+        <div class="notice notice-red" style="margin-top:6px"><span class="icon">⚠</span><span>${q.rejectReason}</span></div>`;
+    }
+
+    const overlay = openModal(`
+      <div class="modal" style="width:640px;max-width:92vw">
+        <div class="modal-head"><div class="modal-title">题目详情 · <span class="num">${q.id}</span></div></div>
+        <div class="modal-body">${body}</div>
+        <div class="modal-foot"><button class="btn btn-ghost" data-act="cancel">关闭</button></div>
+      </div>`);
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+  }
+
+  /* 首屏初始化（T-27④）：仅列表主 tbody 走骨架 / 失败态；
+     筛选、分页、审核通过/驳回后的重渲染仍经 renderAll → renderTable 直接渲染，不闪骨架 */
+  renderStats();
+  withListLoading(qs('#tbody'), renderTable, 400, { failFirst: true, cols: 11 });
+</script>
+</body>
+</html>

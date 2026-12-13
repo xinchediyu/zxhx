@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>菜单管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .perms-cell {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px; background: var(--paper-3); color: var(--ink-2);
+    padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  }
+  .tree-name { display: inline-flex; align-items: center; gap: 4px; }
+  .tree-branch { color: var(--line-strong); font-family: var(--font-num); }
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-bar .input { width: 260px; height: 36px; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="section-head flex-between wrap gap-12 rise">
+      <div>
+        <div class="kicker">Menus · 菜单管理</div>
+        <h2>菜单与按钮权限维护</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-create">＋ 新建节点</button>
+    </div>
+
+    <div class="notice notice-cyan mb-16">
+      <span class="icon">🗂</span>
+      <div>
+        <div>菜单层级：<b>目录 → 菜单 → 按钮</b>；权限标识（perms）供接口按钮级鉴权使用，如 <code class="perms-cell">question:audit</code>。</div>
+        <div class="muted" style="font-size:12px;margin-top:3px">树形目录结构不适用批量操作，逐行维护。</div>
+      </div>
+    </div>
+
+    <!-- 统计卡（从 mock 树实时计算） -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">目录数</div>
+        <div class="stat-value num" id="stat-dir">0</div>
+        <div class="stat-foot">类型为「目录」的节点</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">菜单数</div>
+        <div class="stat-value num cyan" id="stat-menu">0</div>
+        <div class="stat-foot">类型为「菜单」的节点</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">按钮数</div>
+        <div class="stat-value num amber" id="stat-btn">0</div>
+        <div class="stat-foot">类型为「按钮」的节点</div>
+      </div>
+    </div>
+
+    <!-- 关键词筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input" id="f-kw" placeholder="搜索菜单名称 / 权限标识">
+        <button class="btn btn-ghost btn-sm" id="btn-reset-filter">重置筛选</button>
+        <span class="muted" style="margin-left:auto;font-size:12px">按顶层目录分页 · 每页 5 条</span>
+      </div>
+    </div>
+
+    <!-- 树形表格 -->
+    <div id="menu-list"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>需求口径：BR-SYS-03 菜单管理</span>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('menus', '菜单管理');
+
+  const TYPE_BADGE = { '目录': 'badge-amber', '菜单': 'badge-cyan', '按钮': 'badge-ink' };
+
+  let menuTree = [
+    { id: 'm1', name: '内容管理', type: '目录', perms: '', order: 1, status: '启用', children: [
+      { id: 'm11', name: 'B 站课程库', type: '菜单', perms: 'content:bilibili', order: 1, status: '启用', children: [
+        { id: 'b111', name: '批量导入课程', type: '按钮', perms: 'content:bilibili:import', order: 1, status: '启用', children: [] },
+        { id: 'b112', name: '课程-上下架', type: '按钮', perms: 'content:bilibili:offline', order: 2, status: '启用', children: [] }
+      ]},
+      { id: 'm12', name: '练习题库', type: '菜单', perms: 'question:list', order: 2, status: '启用', children: [
+        { id: 'b121', name: '题目审核-通过', type: '按钮', perms: 'question:audit', order: 1, status: '启用', children: [] },
+        { id: 'b122', name: '题目审核-驳回', type: '按钮', perms: 'question:audit:reject', order: 2, status: '启用', children: [] },
+        { id: 'b123', name: '批量导入题目', type: '按钮', perms: 'question:import', order: 3, status: '启用', children: [] }
+      ]},
+      { id: 'm14', name: '面试题库', type: '菜单', perms: 'interview:question:list', order: 3, status: '启用', children: [
+        { id: 'b141', name: '面试题审核-通过', type: '按钮', perms: 'interview:question:audit', order: 1, status: '启用', children: [] },
+        { id: 'b142', name: '面试题审核-驳回', type: '按钮', perms: 'interview:question:audit:reject', order: 2, status: '启用', children: [] },
+        { id: 'b143', name: '面试题批量导入', type: '按钮', perms: 'interview:question:import', order: 3, status: '启用', children: [] }
+      ]},
+      { id: 'm13', name: '面试模板', type: '菜单', perms: 'interview:template', order: 4, status: '停用', children: [] }
+    ]},
+    { id: 'm2', name: '运营中心', type: '目录', perms: '', order: 2, status: '启用', children: [
+      { id: 'm21', name: '学员管理', type: '菜单', perms: 'students:list', order: 1, status: '启用', children: [
+        { id: 'b211', name: '学员-启用/禁用', type: '按钮', perms: 'students:enable', order: 1, status: '启用', children: [] }
+      ]},
+      { id: 'm22', name: '申诉复核', type: '菜单', perms: 'appeals:list', order: 2, status: '启用', children: [
+        { id: 'b221', name: '申诉-改分', type: '按钮', perms: 'appeals:rescore', order: 1, status: '启用', children: [] }
+      ]}
+    ]},
+    { id: 'm3', name: '系统管理', type: '目录', perms: '', order: 3, status: '启用', children: [
+      { id: 'm31', name: '用户管理', type: '菜单', perms: 'system:user', order: 1, status: '启用', children: [
+        { id: 'b311', name: '用户-重置密码', type: '按钮', perms: 'system:user:reset', order: 1, status: '启用', children: [] }
+      ]},
+      { id: 'm32', name: '角色管理', type: '菜单', perms: 'system:role', order: 2, status: '启用', children: [] },
+      { id: 'm33', name: '操作日志', type: '菜单', perms: 'system:log', order: 3, status: '启用', children: [
+        { id: 'b331', name: '日志-导出', type: '按钮', perms: 'system:log:export', order: 1, status: '启用', children: [] }
+      ]},
+      { id: 'm34', name: 'AI 调用日志', type: '菜单', perms: 'system:log:ai', order: 4, status: '启用', children: [] }
+    ]}
+  ];
+
+  let seq = 100;
+  const PAGE_SIZE = 5; /* 顶层目录级分页，每页 5 条 */
+  let filters = { keyword: '' };
+  let page = 1;
+
+  /* ---------- 树工具 ---------- */
+  function flatten(nodes, depth, parent) {
+    let rows = [];
+    (nodes || menuTree).forEach(n => {
+      rows.push({ node: n, depth: depth || 0, parent: parent || null });
+      if (n.children && n.children.length) rows = rows.concat(flatten(n.children, (depth || 0) + 1, n));
+    });
+    return rows;
+  }
+  /* 关键词过滤树：命中节点保留整支；父级命中但子级未命中时保留父级原样 */
+  function filterTree(nodes, kw) {
+    if (!kw) return nodes;
+    const out = [];
+    (nodes || menuTree).forEach(n => {
+      const hit = n.name.indexOf(kw) >= 0 || (n.perms || '').indexOf(kw) >= 0;
+      if (hit) { out.push(n); return; }
+      const kids = filterTree(n.children, kw);
+      if (kids.length) out.push(Object.assign({}, n, { children: kids }));
+    });
+    return out;
+  }
+  function findNode(id, nodes, parent) {
+    nodes = nodes || menuTree;
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].id === id) return { node: nodes[i], parent: parent || null, list: nodes, index: i };
+      const sub = findNode(id, nodes[i].children, nodes[i]);
+      if (sub) return sub;
+    }
+    return null;
+  }
+  function collectIds(node) {
+    let ids = [node.id];
+    (node.children || []).forEach(c => { ids = ids.concat(collectIds(c)); });
+    return ids;
+  }
+
+  /* ---------- 统计卡（实时统计 mock 树） ---------- */
+  function renderStats() {
+    const count = { '目录': 0, '菜单': 0, '按钮': 0 };
+    flatten().forEach(r => { if (count[r.node.type] != null) count[r.node.type]++; });
+    qs('#stat-dir').textContent = count['目录'];
+    qs('#stat-menu').textContent = count['菜单'];
+    qs('#stat-btn').textContent = count['按钮'];
+  }
+
+  function renderPagination(pages) {
+    let btns = '';
+    for (let i = 1; i <= pages; i++) {
+      btns += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    return `
+      <div class="pagination">
+        <button class="page-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${btns}
+        <button class="page-btn" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+  }
+
+  /* ---------- 树形表格渲染（顶层目录分页） ---------- */
+  function renderTable() {
+    const roots = filterTree(menuTree, filters.keyword);
+    const pages = Math.max(1, Math.ceil(roots.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = roots.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const rows = flatten(slice);
+    const host = qs('#menu-list');
+    if (!rows.length) {
+      renderEmpty(host,
+        filters.keyword ? '没有匹配的菜单节点' : '暂无菜单节点',
+        filters.keyword ? '换个关键词（名称 / 权限标识）试试' : '点击右上角「新建节点」创建目录 / 菜单 / 按钮',
+        filters.keyword
+          ? '<button class="btn btn-ghost btn-sm mt-8" id="menu-reset">重置筛选</button>'
+          : '<button class="btn btn-primary btn-sm mt-8" onclick="openMenuModal()">新建节点</button>');
+      const rb = qs('#menu-reset');
+      if (rb) rb.addEventListener('click', resetFilter);
+      return;
+    }
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>菜单名称</th><th>类型</th><th>权限标识 perms</th><th>排序号</th><th>状态</th><th style="width:220px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td>
+                  <span class="tree-name" style="padding-left:${r.depth * 26}px">
+                    ${r.depth > 0 ? '<span class="tree-branch">└</span>' : ''}
+                    <b style="font-size:13px">${r.node.name}</b>
+                  </span>
+                </td>
+                <td><span class="badge ${TYPE_BADGE[r.node.type]}">${r.node.type}</span></td>
+                <td>${r.node.perms ? `<code class="perms-cell">${r.node.perms}</code>` : '<span class="muted">—</span>'}</td>
+                <td class="num" style="font-weight:700">${r.node.order}</td>
+                <td><span class="badge ${r.node.status === '启用' ? 'badge-green' : 'badge-line'}">${r.node.status}</span></td>
+                <td>
+                  ${r.node.type !== '按钮' ? `<button class="link-btn" data-act="add-child" data-id="${r.node.id}">新增子级</button>` : ''}
+                  <button class="link-btn" data-act="edit" data-id="${r.node.id}">编辑</button>
+                  <button class="link-btn danger" data-act="del" data-id="${r.node.id}">删除</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  function render() { renderStats(); renderTable(); }
+
+  function resetFilter() {
+    filters.keyword = '';
+    qs('#f-kw').value = '';
+    page = 1;
+    render();
+    Toast.success('已重置筛选条件');
+  }
+
+  /* ---------- 筛选 / 分页 / 行内操作 ---------- */
+  qs('#f-kw').addEventListener('input', (e) => {
+    filters.keyword = e.target.value.trim();
+    page = 1;
+    renderTable();
+  });
+  qs('#btn-reset-filter').addEventListener('click', resetFilter);
+
+  qs('#menu-list').addEventListener('click', (e) => {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.disabled) {
+      page = parseInt(pageBtn.dataset.page, 10) || 1;
+      renderTable();
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const hit = findNode(btn.dataset.id);
+    if (!hit) return;
+    const node = hit.node;
+
+    if (btn.dataset.act === 'add-child') {
+      openMenuModal(null, node);
+      return;
+    }
+    if (btn.dataset.act === 'edit') {
+      openMenuModal(node, null);
+      return;
+    }
+    if (btn.dataset.act === 'del') {
+      const count = collectIds(node).length;
+      Confirm.open({
+        title: '删除节点',
+        body: `确定删除「${node.name}」${count > 1 ? '及其下 ' + (count - 1) + ' 个子节点' : ''}吗？删除为逻辑删除，数据保留可恢复。`,
+        okText: '删除',
+        danger: true,
+        onOk() {
+          hit.list.splice(hit.index, 1);
+          render();
+          Toast.success('节点已删除（逻辑删除，可恢复）');
+        }
+      });
+    }
+  });
+
+  /* ---------- 新建 / 编辑弹窗 ---------- */
+  function openMenuModal(node, parentNode) {
+    const isEdit = !!node;
+    const isChild = !!parentNode;
+    const defaultType = isChild ? (parentNode.type === '目录' ? '菜单' : '按钮') : '目录';
+
+    /* 上级候选：编辑时排除自身及下级，防止成环 */
+    const excluded = isEdit ? collectIds(node) : [];
+    const parentOptions = flatten().filter(r => {
+      if (excluded.indexOf(r.node.id) >= 0) return false;
+      return r.node.type !== '按钮';
+    });
+    const currentParentId = isChild ? parentNode.id
+      : (isEdit && findNode(node.id).parent ? findNode(node.id).parent.id : '');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head">
+          <div class="modal-title">${isEdit ? '编辑节点' : (isChild ? '新增子级 · ' + parentNode.name : '新建节点')}</div>
+        </div>
+        <div class="modal-body">
+          <div class="form-item">
+            <label class="form-label">上级</label>
+            <select class="select" id="mm-parent">
+              <option value="">无（根节点）</option>
+              ${parentOptions.map(r => `<option value="${r.node.id}" ${r.node.id === currentParentId ? 'selected' : ''}>${'　'.repeat(r.depth)}${r.node.name}（${r.node.type}）</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-item">
+            <label class="form-label">类型<span class="req">*</span></label>
+            <select class="select" id="mm-type">
+              <option ${(!isEdit && defaultType === '目录') ? 'selected' : ''}>目录</option>
+              <option ${(!isEdit && defaultType === '菜单') || (isEdit && node.type === '菜单') ? 'selected' : ''}>菜单</option>
+              <option ${(!isEdit && defaultType === '按钮') || (isEdit && node.type === '按钮') ? 'selected' : ''}>按钮</option>
+            </select>
+            <div class="form-hint">目录 → 菜单 → 按钮，按钮不再包含下级</div>
+          </div>
+          <div class="form-item" id="mm-name-item">
+            <label class="form-label">名称<span class="req">*</span></label>
+            <input class="input" id="mm-name" placeholder="如：题目审核-通过" value="${isEdit ? node.name : ''}">
+            <div class="form-error">名称不能为空</div>
+          </div>
+          <div class="form-item" id="mm-perms-item">
+            <label class="form-label">权限标识 perms<span class="req" id="mm-perms-req" style="display:none">*</span></label>
+            <input class="input" id="mm-perms" placeholder="如 question:audit（菜单 / 按钮必填）" value="${isEdit ? node.perms : ''}">
+            <div class="form-error">菜单 / 按钮请填写权限标识，如 question:audit</div>
+          </div>
+          <div class="form-item">
+            <label class="form-label">排序号</label>
+            <input class="input" id="mm-order" type="number" min="1" style="width:120px" value="${isEdit ? node.order : 1}">
+          </div>
+          <div class="form-item" style="margin-bottom:0">
+            <label class="form-label">状态</label>
+            <select class="select" id="mm-status">
+              <option ${(!isEdit || node.status === '启用') ? 'selected' : ''}>启用</option>
+              <option ${isEdit && node.status === '停用' ? 'selected' : ''}>停用</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="ok">${isEdit ? '保存' : '创建'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+
+    const nameInput = qs('#mm-name', overlay);
+    const permsInput = qs('#mm-perms', overlay);
+    const typeSelect = qs('#mm-type', overlay);
+
+    /* 权限标识必填随类型联动（目录可留空） */
+    const syncPermsReq = () => {
+      qs('#mm-perms-req', overlay).style.display = typeSelect.value === '目录' ? 'none' : 'inline';
+      if (typeSelect.value === '目录') {
+        qs('#mm-perms-item', overlay).classList.remove('has-error');
+        permsInput.classList.remove('error');
+      }
+    };
+    typeSelect.addEventListener('change', syncPermsReq);
+    syncPermsReq();
+
+    /* 表单即时校验 */
+    const checkName = (show) => {
+      const ok = nameInput.value.trim().length > 0;
+      qs('#mm-name-item', overlay).classList.toggle('has-error', !ok && !!show);
+      nameInput.classList.toggle('error', !ok && !!show);
+      return ok;
+    };
+    const checkPerms = (show) => {
+      if (typeSelect.value === '目录') return true;
+      const ok = permsInput.value.trim().length > 0;
+      qs('#mm-perms-item', overlay).classList.toggle('has-error', !ok && !!show);
+      permsInput.classList.toggle('error', !ok && !!show);
+      return ok;
+    };
+    nameInput.addEventListener('input', () => checkName(false));
+    nameInput.addEventListener('blur', () => checkName(true));
+    permsInput.addEventListener('input', () => checkPerms(false));
+    permsInput.addEventListener('blur', () => checkPerms(true));
+
+    qs('[data-act="ok"]', overlay).addEventListener('click', () => {
+      const okN = checkName(true), okP = checkPerms(true);
+      if (!okN || !okP) {
+        Toast.error('保存失败：请完善必填项');
+        return;
+      }
+      const data = {
+        name: nameInput.value.trim(),
+        type: typeSelect.value,
+        perms: permsInput.value.trim(),
+        order: parseInt(qs('#mm-order', overlay).value, 10) || 1,
+        status: qs('#mm-status', overlay).value
+      };
+
+      if (isEdit) {
+        Object.assign(node, data);
+        Toast.success('节点已更新');
+      } else {
+        const newNode = {
+          id: 'n' + (seq++),
+          name: data.name, type: data.type, perms: data.perms,
+          order: data.order, status: data.status, children: []
+        };
+        const parentId = qs('#mm-parent', overlay).value;
+        const parentHit = parentId ? findNode(parentId) : null;
+        if (parentHit) parentHit.node.children.push(newNode);
+        else menuTree.push(newNode);
+        Toast.success('节点已创建');
+      }
+      close();
+      render();
+    });
+  }
+  window.openMenuModal = openMenuModal;
+
+  qs('#btn-create').addEventListener('click', () => openMenuModal(null, null));
+
+  render();
+</script>
+</body>
+</html>

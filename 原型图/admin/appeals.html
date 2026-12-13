@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>申诉复核 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .apl-wrap .tabs { margin-bottom: 14px; }
+  .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-bar .input { width: 260px; }
+  .digest {
+    max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--ink-soft); font-size: 12.5px;
+  }
+  .reason-cell {
+    max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--amber-deep); font-size: 12.5px;
+  }
+  .review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .review-box {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; background: var(--paper); font-size: 13px; line-height: 1.8;
+  }
+  .review-box .box-label { font-size: 11px; letter-spacing: .12em; color: var(--ink-soft); font-weight: 700; margin-bottom: 6px; }
+  .radio-row { display: flex; gap: 18px; margin: 4px 0 12px; }
+  .radio-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13.5px; font-weight: 600; }
+  .radio-row input { accent-color: var(--cyan); width: 15px; height: 15px; }
+  .textarea.error { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-tint); }
+  .trail-line { font-size: 12px; color: var(--ink-soft); }
+  tr.row-click { cursor: pointer; }
+  tr.row-click:hover td { background: rgba(15, 143, 168, .06); }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .detail-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; font-size: 12.5px; }
+  .detail-meta b { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 600; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="stat-grid rise" id="apl-stats"></div>
+
+    <div class="card card-pad mt-16 rise rise-d1">
+      <div class="flex-between wrap gap-12">
+        <div class="notice notice-cyan" style="max-width:640px">
+          <span class="icon">⚓</span>
+          <div>
+            <b>复核范围：仅支持简答题 AI 判分申诉；面试报告评分不支持人工复核。</b>
+            <div>复核口径：维持原判分 / 修改判分，<b>复核理由必填</b>；改分后联动修正错题本与练习统计，全部留痕可查。</div>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <input class="input" id="apl-kw" type="text" placeholder="搜索学员 / 题目关键词">
+          <button class="btn btn-ghost btn-sm" id="apl-reset">重置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="apl-wrap mt-16 rise rise-d2">
+      <div class="tabs">
+        <div class="tab active" data-tab="pending">待复核 <span class="badge badge-amber" id="tab-pending-count">0</span></div>
+        <div class="tab" data-tab="done">已复核 <span class="badge badge-ink" id="tab-done-count">0</span></div>
+      </div>
+
+      <div class="tab-pane active" data-pane="pending">
+        <div class="table-wrap" id="pending-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>学员</th><th>题目</th><th>学员答案摘要</th><th>AI 判分结果</th><th>申诉理由</th><th>发起时间</th><th style="width:90px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="pending-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card card-pad" id="pending-empty" style="display:none"></div>
+        <div class="pagination" id="pending-pagination"></div>
+      </div>
+
+      <div class="tab-pane" data-pane="done">
+        <div class="table-wrap" id="done-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>学员</th><th>题目</th><th>原判分</th><th>改判分</th><th>复核人</th><th>复核理由</th><th>复核时间</th>
+              </tr>
+            </thead>
+            <tbody id="done-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card card-pad" id="done-empty" style="display:none"></div>
+        <div class="pagination" id="done-pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+renderAdminShell('appeals', '申诉复核');
+
+/* ---------- 页面内联模拟数据（BR-APL-01~04） ---------- */
+let APPEALS = [
+  { id:'a1', student:'林航同学', type:'简答题', stem:'RAG 文档切块的关键因素与影响',
+    digest:'切块要考虑大小与重叠、语义完整性；过大会稀释向量表示',
+    aiScore:4, hit:['切块大小与重叠','语义完整性'], miss:['过大导致向量稀释','过小导致语义割裂'],
+    reason:'我的答案覆盖了语义完整性与 overlap 两点，应得 6 分以上', time:'2026-11-27 09:20', status:'pending' },
+  { id:'a2', student:'苏晓桐', type:'简答题', stem:'AI 面试工作流失败可控性设计',
+    digest:'每步设置失败重试与超时，失败分支有兜底提示与手动重发',
+    aiScore:5, hit:['失败重试与超时','失败分支兜底'], miss:['状态持久化/断点恢复','幂等防重'],
+    reason:'我提到了状态持久化与断点恢复，判分未计入', time:'2026-11-26 21:05', status:'pending' },
+  { id:'a3', student:'陈默', type:'简答题', stem:'提示词注入与防护',
+    digest:'输入检测过滤、指令与数据分层隔离、检测到注入拒绝执行并留日志',
+    aiScore:7, hit:['注入定义','输入检测过滤','指令数据隔离'], miss:['输出校验审计'],
+    reason:'漏计了「输出侧校验与审计」要点，请复核补分', time:'2026-11-26 15:40', status:'pending' },
+  { id:'a4', student:'周雨菲', type:'简答题', stem:'多选题少选比例如何计分',
+    digest:'少选按选对数/正确数 × 满分比例得分，错选零分',
+    aiScore:3, hit:['少选按比例得分'], miss:['错选零分','单题满分 10 分口径'],
+    reason:'比例计分与错选零分我都答了，判分偏低', time:'2026-11-25 22:12', status:'pending' },
+  { id:'a5', student:'李承泽', type:'简答题', stem:'简答题通过线与重答规则',
+    digest:'满分 10 分，≥6 通过；练习模式含首次共 3 次机会，以最终结果计',
+    aiScore:6, hit:['通过线 6 分','3 次作答机会'], miss:['以最终结果计'],
+    reason:'「以最终结果计」我写在后半段，未被识别', time:'2026-11-25 10:08', status:'pending' },
+  { id:'a6', student:'叶知秋', type:'简答题', stem:'向量检索为什么常用余弦相似度',
+    digest:'衡量语义方向一致性，与向量模长无关，适合高维文本向量',
+    aiScore:2, hit:['语义方向一致性'], miss:['与模长无关','高维适用性'],
+    reason:'三条要点我答出两条，建议复核得分', time:'2026-11-24 19:30', status:'pending' },
+
+  { id:'a7', student:'吴桐', type:'简答题', stem:'Function Calling 必要环节',
+    digest:'Schema 定义 → 模型决策 → 参数校验 → 执行 → 结果回传',
+    aiScore:5, hit:['Schema 定义','参数校验'], miss:['工具执行结果回传'],
+    reason:'执行环节我写了但表述不同', time:'2026-11-24 09:15', status:'done',
+    origScore:5, newScore:7, reviewer:'导师 · admin',
+    reviewReason:'补充计入命中要点「工具执行结果回传」，改判 7 分', reviewTime:'2026-11-25 18:30' },
+  { id:'a8', student:'何思远', type:'简答题', stem:'Few-shot 示例的作用',
+    digest:'隐式定义输出格式与推理模式，提升格式稳定性',
+    aiScore:6, hit:['隐式定义输出格式','推理模式','格式稳定性'], miss:['减少示例 token 开销'],
+    reason:'格式稳定性与推理模式我都提到了', time:'2026-11-23 16:42', status:'done',
+    origScore:6, newScore:null, reviewer:'导师 · admin',
+    reviewReason:'核对评分要点清单，原判分合理，维持原判', reviewTime:'2026-11-24 10:12' },
+  { id:'a9', student:'罗清月', type:'简答题', stem:'提示词注入防护手段',
+    digest:'输入过滤、指令数据隔离、敏感操作二次确认',
+    aiScore:4, hit:['输入过滤','指令数据隔离'], miss:['拒绝执行并留日志','敏感操作二次确认'],
+    reason:'我写了拒绝执行并记录日志', time:'2026-11-22 14:05', status:'done',
+    origScore:4, newScore:6, reviewer:'导师 · admin',
+    reviewReason:'命中要点「拒绝执行并留日志」表述等价，改判 6 分（过通过线）', reviewTime:'2026-11-23 09:50' }
+];
+
+const PAGE_SIZE = 5;
+const state = { kw: '', page: 1, tab: 'pending' };
+
+function scoreBadge(v) {
+  return v >= 6
+    ? `<span class="badge badge-green num">得分 ${v}</span>`
+    : `<span class="badge badge-red num">得分 ${v}</span>`;
+}
+
+function filtered() {
+  return APPEALS.filter(a =>
+    !state.kw || (a.student + a.stem + a.reason).toLowerCase().includes(state.kw.toLowerCase()));
+}
+
+/* ---------- 统计卡 ---------- */
+function renderStats() {
+  const pending = APPEALS.filter(a => a.status === 'pending').length;
+  const done = APPEALS.filter(a => a.status === 'done').length;
+  const changed = APPEALS.filter(a => a.status === 'done' && a.newScore !== null).length;
+  const rate = done ? Math.round(changed / done * 100) : 0;
+  qs('#apl-stats').innerHTML = `
+    <div class="card stat-card chart-card"><div class="stat-label">待复核数</div><div class="stat-value num amber">${pending}</div><div class="stat-foot">导师待处理申诉工单</div></div>
+    <div class="card stat-card chart-card"><div class="stat-label">已复核数</div><div class="stat-value num cyan">${done}</div><div class="stat-foot">全部留痕可查</div></div>
+    <div class="card stat-card chart-card"><div class="stat-label">改分率</div><div class="stat-value num">${rate}<span class="unit">%</span></div><div class="stat-foot">改分工单 / 已复核工单</div></div>`;
+  qs('#tab-pending-count').textContent = pending;
+  qs('#tab-done-count').textContent = done;
+}
+
+/* ---------- 列表渲染 ---------- */
+function renderList(key) {
+  const isPending = key === 'pending';
+  const list = filtered().filter(a => a.status === key);
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (state.page > pages) state.page = pages;
+  const pageList = list.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+  const wrap = qs('#' + key + '-wrap');
+  const emptyBox = qs('#' + key + '-empty');
+  if (total === 0) {
+    wrap.style.display = 'none';
+    emptyBox.style.display = 'block';
+    renderEmpty(emptyBox,
+      isPending ? '暂无待复核申诉' : '暂无已复核记录',
+      isPending ? '学员发起的申诉会出现在这里，等待导师复核' : '完成复核的工单会在此展示改分留痕',
+      state.kw ? '<button class="btn btn-ghost btn-sm mt-8" id="apl-reset-2">重置筛选</button>' : '');
+    const rb = qs('#apl-reset-2');
+    if (rb) rb.addEventListener('click', resetFilter);
+    qs('#' + key + '-pagination').innerHTML = '';
+    return;
+  }
+  wrap.style.display = 'block';
+  emptyBox.style.display = 'none';
+
+  qs('#' + key + '-tbody').innerHTML = isPending
+    ? pageList.map(a => `
+      <tr class="row-click" data-id="${a.id}">
+        <td><b>${a.student}</b></td>
+        <td><div style="max-width:180px"><span class="badge badge-ink">${a.type}</span><div class="mt-8" style="font-size:12.5px">${a.stem}</div></div></td>
+        <td><div class="digest" title="${a.digest}">${a.digest}</div></td>
+        <td>${scoreBadge(a.aiScore)}</td>
+        <td><div class="reason-cell" title="${a.reason}">${a.reason}</div></td>
+        <td class="num muted">${a.time}</td>
+        <td><button class="btn btn-primary btn-sm" data-act="review" data-id="${a.id}">复核</button></td>
+      </tr>`).join('')
+    : pageList.map(a => `
+      <tr class="row-click" data-id="${a.id}">
+        <td><b>${a.student}</b></td>
+        <td><div style="max-width:180px"><span class="badge badge-ink">${a.type}</span><div class="mt-8" style="font-size:12.5px">${a.stem}</div></div></td>
+        <td class="num">${scoreBadge(a.origScore)}</td>
+        <td>${a.newScore === null
+          ? '<span class="badge badge-line">维持原判</span>'
+          : `<span class="badge badge-green num">改判 ${a.newScore}</span>`}</td>
+        <td>${a.reviewer}</td>
+        <td><div class="reason-cell" title="${a.reviewReason}">${a.reviewReason}</div></td>
+        <td class="num muted">${a.reviewTime}</td>
+      </tr>`).join('');
+
+  let pg = `<button class="page-btn" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>上一页</button>`;
+  for (let i = 1; i <= pages; i++) {
+    pg += `<button class="page-btn ${i === state.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+  }
+  pg += `<button class="page-btn" data-page="${state.page + 1}" ${state.page >= pages ? 'disabled' : ''}>下一页</button>`;
+  pg += `<span class="muted" style="margin-left:8px;font-size:12px">共 ${total} 条</span>`;
+  qs('#' + key + '-pagination').innerHTML = pg;
+}
+
+function render() {
+  renderStats();
+  renderList('pending');
+  renderList('done');
+}
+
+function resetFilter() {
+  state.kw = ''; state.page = 1;
+  qs('#apl-kw').value = '';
+  render();
+}
+
+/* ---------- 筛选 / Tab / 分页事件 ---------- */
+qs('#apl-kw').addEventListener('input', (e) => {
+  state.kw = e.target.value.trim(); state.page = 1; render();
+});
+qs('#apl-reset').addEventListener('click', resetFilter);
+
+qs('.apl-wrap').addEventListener('click', (e) => {
+  const pageBtn = e.target.closest('.page-btn');
+  if (pageBtn && !pageBtn.disabled) {
+    state.page = Number(pageBtn.dataset.page);
+    renderList(state.tab);
+    return;
+  }
+  const reviewBtn = e.target.closest('[data-act="review"]');
+  if (reviewBtn) {
+    const a = APPEALS.find(x => x.id === reviewBtn.dataset.id);
+    if (a) openReview(a);
+    return;
+  }
+  /* 整行可点：待复核 → 复核弹框；已复核 → 复核详情弹框 */
+  const row = e.target.closest('tr.row-click');
+  if (row) {
+    const a = APPEALS.find(x => x.id === row.dataset.id);
+    if (a) (a.status === 'pending' ? openReview : openDetail)(a);
+  }
+});
+
+/* Tab 状态跟踪（initTabs 处理显隐，这里同步页码状态） */
+qsa('.apl-wrap .tab').forEach(t => t.addEventListener('click', () => {
+  state.tab = t.dataset.tab;
+  state.page = 1;
+  renderList(state.tab);
+}));
+
+initTabs(qs('.apl-wrap'));
+
+/* ---------- 复核弹窗（BR-APL-02） ---------- */
+function openReview(a) {
+  const hitHtml = a.hit.map(h => `<div class="hit-point"><span class="hit-dot ok"></span><span>${h}（命中）</span></div>`).join('');
+  const missHtml = a.miss.map(m => `<div class="hit-point"><span class="hit-dot bad"></span><span>${m}（遗漏）</span></div>`).join('');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div class="flex-between">
+          <div class="modal-title">申诉复核 · ${a.student}</div>
+          <button class="link-btn" data-close>关闭</button>
+        </div>
+        <div class="muted" style="font-size:12px">工单 ${a.id} · ${a.type} · 发起时间 ${a.time}</div>
+      </div>
+      <div class="modal-body" style="color:var(--ink)">
+        <div class="review-box">
+          <div class="box-label">题目</div>
+          <b>${a.stem}</b>
+        </div>
+        <div class="review-grid mt-12">
+          <div class="review-box">
+            <div class="box-label">学员答案</div>
+            ${a.digest}
+            <div class="mt-8 trail-line">学员申诉理由：${a.reason}</div>
+          </div>
+          <div class="review-box">
+            <div class="box-label">AI 判分结果</div>
+            <div class="flex-center gap-12" style="justify-content:flex-start">
+              <span class="result-score ${a.aiScore >= 6 ? 'score-ok' : 'score-bad'}">${a.aiScore} / 10</span>
+              ${scoreBadge(a.aiScore)}
+            </div>
+            <div class="mt-8">${hitHtml}${missHtml}</div>
+          </div>
+        </div>
+
+        <div class="mt-18">
+          <label class="form-label">复核结论<span class="req">*</span></label>
+          <div class="radio-row">
+            <label><input type="radio" name="review-op" value="keep" checked>维持原判分</label>
+            <label><input type="radio" name="review-op" value="fix">修改判分</label>
+          </div>
+          <div class="form-item" id="score-item" style="display:none">
+            <label class="form-label">新分数（0-10）<span class="req">*</span></label>
+            <input class="input" id="new-score" type="number" min="0" max="10" step="1" placeholder="请输入 0-10 的整数" style="width:220px">
+            <div class="form-error" id="score-error">新分数需为 0-10 之间的整数</div>
+          </div>
+        </div>
+
+        <div class="form-item" id="reason-item">
+          <label class="form-label">复核理由<span class="req">*</span></label>
+          <textarea class="textarea" id="review-reason" rows="3" placeholder="请填写复核理由（必填），将完整留痕"></textarea>
+          <div class="form-error">复核理由必填，请填写后再提交</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close>取消</button>
+        <button class="btn btn-primary" id="submit-review">提交复核</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) return;
+    if (e.target.hasAttribute('data-close')) close();
+  });
+
+  /* 修改判分 → 显示新分数输入 */
+  qsa('input[name="review-op"]', overlay).forEach(r => r.addEventListener('change', () => {
+    const fix = qs('input[name="review-op"]:checked', overlay).value === 'fix';
+    qs('#score-item', overlay).style.display = fix ? 'block' : 'none';
+    if (!fix) qs('#score-item', overlay).classList.remove('has-error');
+  }));
+
+  qs('#submit-review', overlay).addEventListener('click', (e) => {
+    const reasonEl = qs('#review-reason', overlay);
+    const reasonItem = qs('#reason-item', overlay);
+    const op = qs('input[name="review-op"]:checked', overlay).value;
+
+    /* 复核理由必填校验 */
+    if (!reasonEl.value.trim()) {
+      reasonItem.classList.add('has-error');
+      reasonEl.classList.add('error');
+      reasonEl.focus();
+      Toast.error('复核理由必填');
+      return;
+    }
+    reasonItem.classList.remove('has-error');
+    reasonEl.classList.remove('error');
+
+    /* 修改判分 → 新分数 0-10 校验 */
+    let newScore = null;
+    if (op === 'fix') {
+      const scoreItem = qs('#score-item', overlay);
+      const raw = qs('#new-score', overlay).value.trim();
+      const v = Number(raw);
+      if (raw === '' || !Number.isInteger(v) || v < 0 || v > 10) {
+        scoreItem.classList.add('has-error');
+        qs('#new-score', overlay).classList.add('error');
+        qs('#new-score', overlay).focus();
+        Toast.error('新分数需为 0-10 之间的整数');
+        return;
+      }
+      scoreItem.classList.remove('has-error');
+      newScore = v;
+    }
+
+    /* 校验通过 → 提交分支走 loading，再弹二次确认 */
+    btnLoading(e.currentTarget, () => {
+      Confirm.open({
+        title: '确认提交复核',
+        body: op === 'fix'
+          ? `复核结论：修改判分（${a.aiScore} 分 → ${newScore} 分）。<br>提交后工单流转为已复核，改分将联动修正错题本与练习统计，并完整留痕。`
+          : '复核结论：维持原判分。<br>提交后工单流转为已复核并完整留痕。',
+        okText: '提交复核',
+        danger: op === 'fix',
+        onOk() {
+          a.status = 'done';
+          a.origScore = a.aiScore;
+          a.newScore = newScore;
+          a.reviewer = '导师 · admin';
+          a.reviewReason = reasonEl.value.trim();
+          a.reviewTime = '2026-11-27 刚刚';
+          close();
+          if (op === 'fix') Toast.success('复核完成，改分已联动修正错题本与练习统计');
+          else Toast.success('复核完成，维持原判分，工单已流转为已复核');
+          /* 状态流转：待复核 → 已复核，切换到已复核 Tab 展示留痕 */
+          state.tab = 'done';
+          state.page = 1;
+          qsa('.apl-wrap .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'done'));
+          qsa('.apl-wrap .tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === 'done'));
+          render();
+        }
+      });
+    });
+  });
+}
+
+/* ---------- 已复核详情弹框（点击行查看完整复核信息） ---------- */
+function openDetail(a) {
+  const hitHtml = (a.hit || []).map(h => `<div class="hit-point"><span class="hit-dot ok"></span><span>${h}（命中）</span></div>`).join('');
+  const missHtml = (a.miss || []).map(m => `<div class="hit-point"><span class="hit-dot bad"></span><span>${m}（遗漏）</span></div>`).join('');
+  const verdict = a.newScore === null
+    ? '<span class="badge badge-line">维持原判</span>'
+    : `<span class="badge badge-green num">改判 ${a.newScore}</span>`;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div class="flex-between">
+          <div class="modal-title">复核详情 · ${a.student}</div>
+          <button class="link-btn" data-close>关闭</button>
+        </div>
+        <div class="muted" style="font-size:12px">工单 ${a.id} · ${a.type} · 发起时间 ${a.time}</div>
+      </div>
+      <div class="modal-body" style="color:var(--ink)">
+        <div class="review-box">
+          <div class="box-label">题目</div>
+          <b>${a.stem}</b>
+        </div>
+        <div class="detail-grid mt-12">
+          <div class="review-box">
+            <div class="box-label">学员答案</div>
+            ${a.digest}
+            <div class="mt-8 trail-line">学员申诉理由：${a.reason}</div>
+          </div>
+          <div class="review-box">
+            <div class="box-label">AI 判分结果</div>
+            <div class="flex-center gap-12" style="justify-content:flex-start">
+              <span class="result-score ${a.aiScore >= 6 ? 'score-ok' : 'score-bad'}">${a.aiScore} / 10</span>
+              ${scoreBadge(a.aiScore)}
+            </div>
+            <div class="mt-8">${hitHtml}${missHtml}</div>
+          </div>
+        </div>
+        <div class="review-box mt-12">
+          <div class="box-label">复核结论</div>
+          <div class="detail-meta">
+            <div><b>原判分</b><span class="num">${scoreBadge(a.origScore)}</span></div>
+            <div><b>改判分</b>${verdict}</div>
+            <div><b>复核人</b>${a.reviewer}</div>
+            <div><b>复核时间</b><span class="num">${a.reviewTime}</span></div>
+          </div>
+          <div class="mt-8 trail-line">复核理由：${a.reviewReason}</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close>关闭</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay || e.target.hasAttribute('data-close')) overlay.remove();
+  });
+}
+
+render();
+</script>
+</body>
+</html>

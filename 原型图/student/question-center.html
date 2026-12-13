@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>题库中心 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .qc-layout { display: grid; grid-template-columns: 190px 1fr; gap: 18px; margin-top: 18px; }
+  .stage-side { position: sticky; top: 88px; align-self: start; }
+  .stage-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    border: 1.5px solid transparent; transition: all .15s; user-select: none;
+  }
+  .stage-item:hover { background: var(--cyan-tint); color: var(--ink); }
+  .stage-item.active {
+    background: var(--paper-2); border-color: var(--line);
+    color: var(--ink); box-shadow: inset 3px 0 0 var(--amber);
+  }
+  .stage-item .cnt { font-family: var(--font-num); font-size: 11px; color: var(--cyan-2); }
+  .q-card { padding: 18px 20px; margin-bottom: 12px; }
+  .q-card .stem { font-size: 13.5px; font-weight: 700; line-height: 1.8; }
+  .rate-line { display: flex; align-items: center; gap: 10px; }
+  .rate-line .progress-track { flex: 1; height: 6px; }
+  .q-explain {
+    display: none; margin-top: 12px; padding: 12px 14px;
+    border: 1px dashed var(--line-strong); border-radius: var(--radius);
+    background: rgba(255, 253, 248, .7);
+    font-size: 12.5px; color: var(--ink-soft); line-height: 1.9;
+  }
+  .q-explain.open { display: block; animation: rise .25s ease both; }
+  .guest-box {
+    max-width: 520px; margin: 60px auto; text-align: center;
+    padding: 46px 34px; background: var(--paper-2);
+    border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="qc-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  renderTopNav('question-center');
+
+  /* ================= 题库数据（学科 → 阶段 → 题目，页面内联自定义） ================= */
+  const QMAP = {}; MOCK.questions.forEach(q => QMAP[q.id] = q);
+
+  const QB = [
+    {
+      subject: '人工智能',
+      stages: [
+        { name: '基础奠基', items: [ { qid: 'q1', rate: 78 }, { qid: 'q2', rate: 65 }, { qid: 'q5', rate: 82 }, { qid: 'q9', rate: 74 } ] },
+        { name: '核心能力', items: [ { qid: 'q3', rate: 58 }, { qid: 'q6', rate: 69 } ] },
+        { name: '工程落地', items: [ { qid: 'q7', rate: 63 }, { qid: 'q8', rate: 47 }, { qid: 'q10', rate: 52 } ] }
+      ]
+    },
+    {
+      subject: 'Java 开发',
+      stages: [
+        { name: '语言核心', items: [ { qid: 'q1', rate: 80 }, { qid: 'q6', rate: 66 } ] },
+        { name: '进阶', items: [ { qid: 'q8', rate: 44 }, { qid: 'q7', rate: 59 } ] }
+      ]
+    },
+    {
+      subject: '前端开发',
+      stages: [
+        { name: '基础', items: [ { qid: 'q2', rate: 71 }, { qid: 'q5', rate: 85 }, { qid: 'q9', rate: 79 } ] }
+      ]
+    }
+  ];
+
+  const ui = { subject: QB[0].subject, stage: QB[0].stages[0].name, opened: {} };
+
+  /* ================= 渲染 ================= */
+  function render() {
+    const root = qs('#qc-root');
+
+    /* 访客：整页替换为引导登录视图（FR-AUTH-05） */
+    if (!Auth.isLogged()) {
+      root.innerHTML = `
+        <div class="guest-box rise">
+          <div style="font-size:34px">🔒</div>
+          <h2 class="mt-12">题库中心仅登录学员可用</h2>
+          <div class="muted mt-12" style="font-size:13px;line-height:1.9">
+            题库中心提供「学科 → 阶段 → 题目」三级浏览、解析查看与练习入口。<br>
+            注册 / 登录后即可浏览全部题目。
+          </div>
+          <div class="flex-center gap-12 mt-24">
+            <a class="btn btn-ghost" href="login.html">去登录</a>
+            <a class="btn btn-primary" href="register.html">立即注册</a>
+          </div>
+          <div class="muted mt-24" style="font-size:11px">登录后可回原意图页面 · FR-AUTH-05 访客不开放</div>
+        </div>`;
+      return;
+    }
+
+    const empty = DemoPanel.isEmpty();
+    const subject = QB.find(s => s.subject === ui.subject) || QB[0];
+    const stageNames = subject.stages.map(s => s.name);
+    if (!stageNames.includes(ui.stage)) ui.stage = stageNames[0];
+    const stage = subject.stages.find(s => s.name === ui.stage);
+    const items = empty ? [] : stage.items;
+
+    const tabs = `
+      <div class="tabs">
+        ${QB.map(s => `<div class="tab ${s.subject === ui.subject ? 'active' : ''}" data-subject="${s.subject}">${s.subject}</div>`).join('')}
+      </div>`;
+
+    const sidebar = `
+      <aside class="stage-side">
+        <div class="card card-pad" style="padding:14px">
+          <div class="kicker" style="margin-bottom:10px">Stages · 阶段</div>
+          ${subject.stages.map(s => `
+            <div class="stage-item ${s.name === ui.stage ? 'active' : ''}" data-stage="${s.name}">
+              <span>${s.name}</span><span class="cnt">${s.items.length} 题</span>
+            </div>`).join('')}
+        </div>
+      </aside>`;
+
+    const list = items.length === 0
+      ? `<div class="card card-pad">${renderEmptyCardInner(
+          empty ? '题库暂无题目' : '该阶段暂无题目',
+          empty ? '题目上架后会展示在这里' : '换个阶段看看吧',
+          '<a class="btn btn-primary btn-sm mt-8" href="quiz-setup.html">去刷题</a>')}</div>`
+      : items.map((it, idx) => {
+          const q = QMAP[it.qid];
+          const opened = ui.opened[ui.subject + '-' + ui.stage + '-' + it.qid];
+          return `
+            <div class="card q-card">
+              <div class="flex-between wrap gap-12">
+                <div class="flex-center gap-8 wrap">
+                  <span class="badge badge-ink">${q.typeText}</span>
+                  <span class="badge ${q.difficulty === '简单' ? 'badge-green' : q.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${q.difficulty}</span>
+                  <span class="tag static">🏷 ${q.kp}</span>
+                </div>
+                <div class="flex-center gap-12">
+                  <button class="link-btn" data-explain="${idx}">${opened ? '收起解析 ▴' : '查看解析 ▾'}</button>
+                  <a class="btn btn-primary btn-sm" href="quiz-setup.html">开始练习</a>
+                </div>
+              </div>
+              <div class="stem mt-12"><span class="num" style="color:var(--cyan-2)">Q${idx + 1}.</span> ${q.stem}</div>
+              <div class="rate-line mt-12">
+                <span class="muted" style="font-size:11.5px">全站正确率</span>
+                <div class="progress-track"><div class="progress-fill ${it.rate < 60 ? 'amber' : ''}" style="width:${it.rate}%"></div></div>
+                <b class="num" style="font-size:13px;color:${it.rate < 60 ? 'var(--amber-deep)' : 'var(--cyan-2)'}">${it.rate}%</b>
+              </div>
+              <div class="q-explain ${opened ? 'open' : ''}" id="qc-explain-${idx}">
+                <b style="color:var(--ink-2)">📖 解析：</b>${q.explain}
+                ${q.type === 'short' ? `<div class="mt-8"><b style="color:var(--ink-2)">📌 参考答案：</b>${q.refAnswer}</div>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+
+    root.innerHTML = `
+      <div class="section-head rise">
+        <div class="kicker">Question Center · 题库中心</div>
+        <h2>学科 → 阶段 → 题目，三级浏览</h2>
+      </div>
+
+      <div class="notice notice-cyan rise rise-d1">
+        <span class="icon">ℹ</span>
+        <div>题库中心<b>仅登录学员可用</b>（访客不开放）。题目卡展示题型 / 难度 / 知识点 / 正确率，可查看解析、开始练习。</div>
+      </div>
+
+      ${tabs}
+      <div class="qc-layout">
+        ${sidebar}
+        <main>
+          ${list}
+          <div class="flex-between mt-16">
+            <span class="muted" style="font-size:11.5px">* 正确率为演示数据；解析来自题目级「评分要点清单」</span>
+            <a class="btn btn-accent" href="quiz-setup.html">开始练习 →</a>
+          </div>
+        </main>
+      </div>
+
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+
+    bindEvents();
+  }
+
+  function renderEmptyCardInner(title, desc, action = '') {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ================= 交互 ================= */
+  function bindEvents() {
+    qsa('[data-subject]').forEach(tab => tab.addEventListener('click', () => {
+      ui.subject = tab.dataset.subject;
+      ui.stage = (QB.find(s => s.subject === ui.subject) || QB[0]).stages[0].name;
+      render();
+    }));
+
+    qsa('[data-stage]').forEach(el => el.addEventListener('click', () => {
+      ui.stage = el.dataset.stage;
+      render();
+    }));
+
+    qsa('[data-explain]').forEach(btn => btn.addEventListener('click', () => {
+      const box = qs('#qc-explain-' + btn.dataset.explain);
+      const open = box.classList.toggle('open');
+      /* 记住展开状态 */
+      const idx = btn.dataset.explain;
+      const stage = (QB.find(s => s.subject === ui.subject) || QB[0]).stages.find(s => s.name === ui.stage);
+      const item = stage.items[idx];
+      ui.opened[ui.subject + '-' + ui.stage + '-' + item.qid] = open;
+      btn.textContent = open ? '收起解析 ▴' : '查看解析 ▾';
+    }));
+  }
+
+  /* ================= 空态 / 刷新 ================= */
+  window.SRRefresh = () => {
+    renderTopNav('question-center');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  render();
+  DemoPanel.init();
+  })();
+</script>
+</body>
+</html>

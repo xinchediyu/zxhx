@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习路线 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .route-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .route-cover {
+    width: 58px; height: 58px; border-radius: 12px;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+  }
+  .route-card { display: flex; flex-direction: column; }
+  .route-card .desc {
+    color: var(--ink-soft); font-size: 12.5px; line-height: 1.7;
+    margin-top: 10px; min-height: 62px;
+  }
+  .route-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .route-actions { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .route-actions .btn { width: 100%; }
+  @media (max-width: 960px) { .route-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="routes-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderTopNav('routes');
+
+  /* ---------- 在学路线状态（localStorage 模拟，跨页共享） ---------- */
+  const JOIN_KEY = 'sr-joined';
+  function getJoined() {
+    try {
+      const s = JSON.parse(localStorage.getItem(JOIN_KEY));
+      if (Array.isArray(s)) return s;
+    } catch (e) {}
+    const init = ['r1', 'r2']; /* 演示默认：已加入两条路线 */
+    localStorage.setItem(JOIN_KEY, JSON.stringify(init));
+    return init;
+  }
+  function setJoined(list) { localStorage.setItem(JOIN_KEY, JSON.stringify(list)); }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    const logged = Auth.isLogged();
+    const empty = DemoPanel.isEmpty();
+    const joined = getJoined();
+    const root = qs('#routes-root');
+
+    const grid = empty
+      ? `<div class="card card-pad">${renderEmptyInner('暂无学习路线', '路线发布后会展示在这里，敬请期待', '<a class="btn btn-primary btn-sm mt-8" href="home.html">回首页</a>')}</div>`
+      : `<div class="route-grid">
+          ${MOCK.routes.map((r, idx) => {
+            const joinedNow = joined.includes(r.id);
+            const action = !logged
+              ? `<button class="btn btn-primary" data-act="login-join">加入路线</button>`
+              : joinedNow
+                ? `<div class="flex-between">
+                     <span class="badge badge-green">✓ 在学中</span>
+                     <a class="btn btn-accent btn-sm" href="route-detail.html?id=${r.id}">继续学习 →</a>
+                   </div>`
+                : `<button class="btn btn-primary" data-act="join" data-id="${r.id}">加入路线</button>`;
+            return `
+            <div class="card card-pad card-hover route-card rise rise-d${idx + 1}">
+              <div class="flex-between">
+                <div class="route-cover">${r.cover}</div>
+                <span class="badge badge-green">已发布</span>
+              </div>
+              <h3 class="mt-12">${r.name}</h3>
+              <div class="desc">${r.desc}</div>
+              <div class="route-meta">
+                <span class="badge badge-cyan num">${r.stages.length} 个阶段</span>
+                <span class="badge badge-ink num">${r.stages.reduce((n, s) => n + s.courses.length, 0)} 门课程</span>
+                <span class="badge badge-line num">${r.students} 人在学</span>
+              </div>
+              <div class="route-actions">${action}</div>
+              <a class="link-btn mt-8" style="text-align:center;display:block" href="route-detail.html?id=${r.id}">查看路线详情 →</a>
+            </div>`;
+          }).join('')}
+        </div>`;
+
+    root.innerHTML = `
+      <section>
+        <div class="section-head flex-between">
+          <div>
+            <div class="kicker">Routes · 学习路线</div>
+            <h2 class="mt-8">选择一条航线，开始你的学习旅程</h2>
+            <p class="muted mt-8" style="font-size:13px">路线 = 阶段 + 课程的有序编排。加入即生效、无需审核，可同时在学多条路线。</p>
+          </div>
+          ${logged ? `<div class="badge badge-cyan num" style="height:28px">在学 ${getJoined().length} 条路线</div>` : ''}
+        </div>
+
+        ${logged ? '' : `
+        <div class="notice notice-amber mb-24">
+          <span class="icon">🔒</span>
+          <div>当前为 <b>访客只读</b> 模式：可浏览路线与课程内容；<b>加入路线</b> 需要登录，点击按钮将引导你前往登录页。</div>
+        </div>`}
+
+        ${grid}
+      </section>
+
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+  }
+
+  function renderEmptyInner(title, desc, action) {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ---------- 交互事件（事件委托） ---------- */
+  qs('#routes-root').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+
+    if (act === 'login-join') {
+      /* 访客：提示 + 跳登录页 */
+      Toast.warning('登录后可加入路线');
+      setTimeout(() => location.href = 'login.html?redirect=routes.html', 600);
+      return;
+    }
+
+    if (act === 'join') {
+      const id = btn.dataset.id;
+      const route = MOCK.routes.find(r => r.id === id);
+      const joined = getJoined();
+      if (!joined.includes(id)) {
+        joined.push(id);
+        setJoined(joined);
+      }
+      Toast.success('已加入路线「' + route.name + '」，无需审核');
+      render();
+    }
+  });
+
+  /* ---------- 供演示面板调用的刷新 ---------- */
+  window.SRRefresh = () => {
+    renderTopNav('routes');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  /* 首屏：骨架 + 失败重试（T-27①）；筛选 / 加入路线 / SRRefresh 仍直接 render */
+  withListLoading(qs('#routes-root'), render, 400, { failFirst: true });
+  DemoPanel.init();
+</script>
+</body>
+</html>

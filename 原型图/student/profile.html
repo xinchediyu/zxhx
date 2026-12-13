@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人中心 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .two-col { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-top: 18px; }
+  .avatar-upload { display: flex; align-items: center; gap: 18px; }
+  .avatar-big {
+    width: 76px; height: 76px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+    background: var(--ink); color: var(--paper);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-weight: 700; font-size: 28px;
+    border: 2.5px solid var(--amber);
+  }
+  .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
+  .dim-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .dim-row:last-child { border-bottom: none; }
+  .dim-name { width: 120px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); flex-shrink: 0; }
+  .resume-box {
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius);
+    padding: 22px; text-align: center; background: rgba(255, 253, 248, .6);
+  }
+  .appeal-form .select, .appeal-form .textarea { max-width: 100%; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+  /* 学习偏好可编辑标签（FR-P1-01） */
+  .pref-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin: 0 6px 6px 0; cursor: pointer; user-select: none;
+    transition: all .15s;
+  }
+  .pref-tag:hover { border-color: var(--cyan); }
+  .pref-tag.selected {
+    background: var(--amber-tint); border-color: var(--amber);
+    color: var(--amber-deep); box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  .pref-del {
+    border: none; background: none; cursor: pointer;
+    color: inherit; font-size: 14px; line-height: 1;
+    padding: 0 2px; opacity: .55;
+  }
+  .pref-del:hover { opacity: 1; color: var(--red); }
+  /* 快捷操作大卡（2×2 栅格，卡片更大气） */
+  .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 14px; }
+  .action-card {
+    display: flex; align-items: center; gap: 14px;
+    padding: 18px 20px; text-align: left;
+    background: var(--paper-2); border: 1.5px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    font-family: inherit; cursor: pointer; transition: all .18s;
+  }
+  .action-card:hover {
+    border-color: var(--cyan); transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+  }
+  .action-icon {
+    width: 50px; height: 50px; border-radius: 10px; flex-shrink: 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 23px;
+  }
+  .action-card:nth-child(2) .action-icon { background: var(--amber-tint); border-color: var(--amber); }
+  .action-card:nth-child(3) .action-icon { background: var(--red-tint); border-color: var(--red); }
+  .action-card:nth-child(4) .action-icon { background: var(--paper-3); border-color: var(--line-strong); }
+  .action-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .action-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+  .action-desc {
+    font-size: 12px; color: var(--ink-soft);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .action-arrow { color: var(--ink-soft); font-size: 16px; flex-shrink: 0; transition: transform .15s, color .15s; }
+  .action-card:hover .action-arrow { transform: translateX(4px); color: var(--cyan-2); }
+  @media (max-width: 960px) { .action-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="profile-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  /* 登录守卫：未登录跳 login.html?redirect=profile.html（P0-02） */
+  if (!requireLogin()) return;
+  renderTopNav('profile');
+
+  /* ================= 模拟数据（页面内联自定义） ================= */
+  const TAKEN_NAMES = ['admin', 'linhang', 'test', 'root'];
+  const TAKEN_EMAILS = ['admin@skillroute.ai', 'test@skillroute.ai'];
+
+  const profile = {
+    name: Auth.get().name || '林航同学',
+    email: 'linhang@skillroute.ai',
+    gender: '男',
+    avatar: ''     /* dataURL */
+  };
+
+  const stats = { quiz: 128, interview: 3, wrong: 9 };
+
+  /* 可申诉的简答判分记录 */
+  const shortRecords = [
+    { id: 'sr1', label: '11-26 21:15 · RAG 文档切块的关键因素与影响 · AI 判分 5.5 / 10' },
+    { id: 'sr2', label: '11-25 20:52 · AI 面试工作流失败可控性设计 · AI 判分 4.0 / 10' },
+    { id: 'sr3', label: '11-24 19:30 · 提示词注入与防护 · AI 判分 5.0 / 10' }
+  ];
+
+  /* 申诉记录（含导师复核意见；按发起时间倒序） */
+  let appeals = [
+    { id: 'ap2', time: '2026-11-26 21:30', question: 'AI 面试工作流失败可控性设计', reason: '作答中提到状态持久化与断点恢复，可能未被识别，申请复核。', score0: 4.0, status: '待复核', changed: false, finalScore: null, reply: '', reviewTime: '' },
+    { id: 'ap1', time: '2026-11-25 21:10', question: 'RAG 文档切块的关键因素与影响', reason: '我认为我的作答覆盖了切块大小与语义完整性，评分偏低，申请复核。', score0: 5.5, status: '已复核', changed: true, finalScore: 7, reply: '考生确实覆盖了「切块大小」与「语义完整性」两个关键维度，并给出了量化取值建议，原 AI 评分未识别该要点，复核后上调至 7 分。', reviewTime: '2026-11-26 10:24' },
+    { id: 'ap13', time: '2026-11-25 15:02', question: '提示词注入与防护的常见手段', reason: '答案列举了输入过滤、权限隔离与输出检测三层防护，疑似漏判，申请复核。', score0: 5.0, status: '已复核', changed: false, finalScore: 5.0, reply: '作答罗列了防护手段但未说明各层如何协同生效，缺少「输入过滤 → 执行隔离 → 输出检测」的链路论述，判分依据充分，维持原分。', reviewTime: '2026-11-25 19:40' },
+    { id: 'ap4', time: '2026-11-24 22:41', question: '向量数据库索引类型对比', reason: '对 HNSW 与 IVF 的适用场景都做了对比并给出选型建议，申请复核。', score0: 5.0, status: '已复核', changed: true, finalScore: 7.5, reply: '答案完整对比了 HNSW 与 IVF 的召回率、内存开销与构建成本，并结合数据规模给出选型建议，超出原判分预期，上调至 7.5 分。', reviewTime: '2026-11-25 09:15' },
+    { id: 'ap5', time: '2026-11-24 10:18', question: 'Spring Bean 生命周期', reason: '回答覆盖了实例化、属性填充与初始化回调，认为评分偏低。', score0: 4.5, status: '已复核', changed: false, finalScore: 4.5, reply: '作答仅覆盖主干流程，未提及三级缓存循环依赖处理与销毁阶段回调，覆盖度不足，维持原分。', reviewTime: '2026-11-24 16:02' },
+    { id: 'ap6', time: '2026-11-23 21:55', question: 'React Hooks 依赖数组原理', reason: '说明了闭包捕获与比较机制，并举了 stale closure 的例子，申请复核。', score0: 6.0, status: '已复核', changed: true, finalScore: 8, reply: '考生准确解释了闭包捕获与 Object.is 比较机制，且用 stale closure 实例说明了常见陷阱，论述完整，上调至 8 分。', reviewTime: '2026-11-24 11:30' },
+    { id: 'ap7', time: '2026-11-23 09:30', question: '事务隔离级别与脏读', reason: '四个隔离级别与其解决的问题均已列举，认为判分偏严。', score0: 5.5, status: '已复核', changed: false, finalScore: 5.5, reply: '作答正确列举了四个隔离级别，但未结合 InnoDB 默认的 RR 级别说明实际影响，论述停留在背诵层面，维持原分。', reviewTime: '2026-11-23 14:18' },
+    { id: 'ap8', time: '2026-11-22 20:12', question: 'Agent 记忆机制设计', reason: '区分了短期与长期记忆并给出摘要压缩方案，申请复核。', score0: 4.5, status: '已复核', changed: true, finalScore: 7, reply: '答案提出了短期上下文 + 长期向量库的分层设计与摘要压缩策略，思路清晰且可落地，原评分低估，上调至 7 分。', reviewTime: '2026-11-23 10:05' },
+    { id: 'ap9', time: '2026-11-22 11:47', question: 'CSS 盒模型与 BFC', reason: 'box-sizing 两种模式与 BFC 触发条件均已作答，申请复核。', score0: 6.0, status: '已复核', changed: false, finalScore: 6.0, reply: '作答对基础概念表述准确，但未说明 BFC 在布局中的典型应用场景（如清除浮动、防止外边距折叠），维持原分。', reviewTime: '2026-11-22 17:22' },
+    { id: 'ap10', time: '2026-11-21 19:08', question: '消息队列削峰填谷', reason: '说明了异步解耦与流量缓冲，并提到消费端限流，申请复核。', score0: 5.0, status: '已复核', changed: true, finalScore: 7.5, reply: '考生从削峰、解耦、异步三方面论述，并给出消费端限流与积压监控的具体做法，论述充分，上调至 7.5 分。', reviewTime: '2026-11-22 09:48' },
+    { id: 'ap11', time: '2026-11-21 08:55', question: 'TCP 三次握手与四次挥手', reason: '握手与挥手流程均已画出，认为评分偏低。', score0: 5.0, status: '已复核', changed: false, finalScore: 5.0, reply: '流程描述正确，但未解释为何挥手需要四次（半关闭状态）以及 TIME_WAIT 的作用，关键点缺失，维持原分。', reviewTime: '2026-11-21 15:36' },
+    { id: 'ap12', time: '2026-11-20 21:33', question: '提示词工程中的角色设定', reason: '给出了角色、目标、约束、示例四段式模板并附案例，申请复核。', score0: 5.5, status: '已复核', changed: true, finalScore: 8, reply: '四段式模板结构完整，案例覆盖正反对照，具备直接复用价值，原 AI 未识别模板结构，上调至 8 分。', reviewTime: '2026-11-21 10:12' },
+    { id: 'ap14', time: '2026-11-20 14:20', question: 'Docker 镜像分层原理', reason: '解释了分层存储与写时复制，认为可以给更高分。', score0: 4.5, status: '已复核', changed: false, finalScore: 4.5, reply: '作答对分层与写时复制的解释较简略，未说明层缓存对构建速度的影响与最佳实践，维持原分。', reviewTime: '2026-11-20 18:50' }
+  ];
+
+  /* 申诉列表分页状态 */
+  const APPEAL_PAGE_SIZE = 5;
+  let appealPage = 1;
+
+  /* 学习画像（P1） */
+  const portrait = {
+    progress: [
+      { name: 'Agent 开发', pct: 25 },
+      { name: 'AI 全栈开发', pct: 12 }
+    ],
+    mastery: [
+      { name: 'RAG', pct: 62 }, { name: '工具调用', pct: 78 },
+      { name: '安全防护', pct: 45 }, { name: '向量检索', pct: 70 }
+    ],
+    weakKps: ['安全防护', '工作流编排', 'RAG'],
+    memoryOn: true
+  };
+
+  let resume = null;   /* { name, size } */
+
+  /* 学习偏好（FR-P1-01，localStorage sr-prefs 持久化） */
+  const PREF_KEY = 'sr-prefs';
+  const PREF_MAX = 8;
+  const DEFAULT_PREFS = ['晚间学习', '先练后测', '重解析'];
+  let prefs = loadPrefs();
+
+  function loadPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PREF_KEY));
+      if (Array.isArray(raw)) return { items: raw.slice(0, PREF_MAX), selected: [] };
+      if (raw && Array.isArray(raw.items)) {
+        return {
+          items: raw.items.slice(0, PREF_MAX),
+          selected: Array.isArray(raw.selected) ? raw.selected : []
+        };
+      }
+    } catch (e) {}
+    return { items: DEFAULT_PREFS.slice(), selected: [] };
+  }
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ================= 渲染 ================= */
+  function render() {
+    const root = qs('#profile-root');
+
+    /* 资料卡 */
+    const profileCard = `
+      <div class="card card-pad">
+        <div class="kicker">Profile · 基本资料</div>
+        <div class="avatar-upload mt-16">
+          <div class="avatar-big" id="avatar-box">${profile.avatar ? `<img src="${profile.avatar}" alt="头像">` : profile.name.slice(0, 1)}</div>
+          <div>
+            <button class="btn btn-ghost btn-sm" id="btn-avatar">上传头像</button>
+            <input type="file" id="avatar-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none">
+            <div class="form-hint">支持 JPG / PNG，不超过 2MB</div>
+          </div>
+        </div>
+
+        <div class="form-item mt-18" id="wrap-name">
+          <label class="form-label">用户名<span class="req">*</span></label>
+          <input class="input" id="f-name" value="${profile.name}" placeholder="必填 · 全局唯一">
+          <div class="form-error" id="err-name">该用户名已被占用，请更换</div>
+        </div>
+
+        <div class="form-item" id="wrap-email">
+          <label class="form-label">邮箱</label>
+          <input class="input" id="f-email" value="${profile.email}" placeholder="选填 · 全局唯一，未绑定可通过管理员重置密码">
+          <div class="form-error" id="err-email">邮箱格式不正确或已被占用</div>
+        </div>
+
+        <div class="form-item">
+          <label class="form-label">性别</label>
+          <select class="select" id="f-gender">
+            ${['男', '女', '保密'].map(g => `<option ${profile.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="flex-between">
+          <span class="muted" style="font-size:11.5px">用户名必填且全局唯一；邮箱选填，未绑定邮箱可通过管理员重置密码</span>
+          <button class="btn btn-primary" id="btn-save-profile">保存资料</button>
+        </div>
+      </div>`;
+
+    /* 统计卡 */
+    const statsHtml = `
+      <div class="stat-grid mt-18">
+        <div class="card chart-card stat-card"><div class="stat-label">做题数</div><div class="stat-value cyan">${stats.quiz}<span class="unit">题</span></div><div class="stat-foot">练习 + 考试累计</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">面试数</div><div class="stat-value">${stats.interview}<span class="unit">场</span></div><div class="stat-foot">AI 模拟面试场次</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">错题数</div><div class="stat-value amber">${stats.wrong}<span class="unit">题</span></div><div class="stat-foot">当前错题本存量</div></div>
+      </div>`;
+
+    /* 学习画像与偏好（P1） */
+    const portraitCard = `
+      <div class="card card-pad">
+        <div class="flex-between">
+          <div class="kicker">Portrait · 学习画像与偏好</div>
+          <span class="badge badge-amber">P1</span>
+        </div>
+
+        <div class="mt-16">
+          <div class="dim-row">
+            <div class="dim-name">学习进度</div>
+            <div style="flex:1">
+              ${portrait.progress.map(p => `
+                <div class="flex-between" style="font-size:12px"><span>${p.name}</span><b class="num" style="color:var(--cyan-2)">${p.pct}%</b></div>
+                <div class="progress-track mt-8" style="height:6px"><div class="progress-fill" style="width:${p.pct}%"></div></div>`).join('')}
+            </div>
+          </div>
+          <div class="dim-row">
+            <div class="dim-name">知识点掌握度</div>
+            <div style="flex:1">
+              ${portrait.mastery.map(m => `
+                <div class="flex-between" style="font-size:12px"><span>${m.name}</span><b class="num" style="color:${m.pct >= 60 ? 'var(--cyan-2)' : 'var(--red)'}">${m.pct}%</b></div>
+                <div class="progress-track mt-8" style="height:6px"><div class="progress-fill ${m.pct >= 60 ? '' : 'amber'}" style="width:${m.pct}%"></div></div>`).join('')}
+            </div>
+          </div>
+          <div class="dim-row">
+            <div class="dim-name">错题薄弱点</div>
+            <div>${portrait.weakKps.map(t => `<span class="tag static">🏷 ${t}</span>`).join('')}</div>
+          </div>
+          <div class="dim-row">
+            <div class="dim-name">历史面试</div>
+            <div style="flex:1;font-size:12px">
+              ${MOCK.interviews.map(i => `<div class="flex-between"><span>${i.date} · ${i.direction} · ${i.count} 题</span><b class="num">${i.score} 分</b></div>`).join('')}
+            </div>
+          </div>
+          <div class="dim-row">
+            <div class="dim-name">学习偏好</div>
+            <div style="flex:1">
+              <div id="pref-tags"></div>
+              <div class="flex gap-8 mt-8" style="flex-wrap:wrap">
+                <input class="input" id="f-pref" placeholder="输入新偏好，回车添加（最多 8 个）" style="flex:1;min-width:170px;max-width:280px">
+                <button class="btn btn-ghost btn-sm" id="btn-pref-add">添加</button>
+                <button class="btn btn-primary btn-sm" id="btn-pref-save">保存</button>
+              </div>
+              <div class="form-hint">单击标签切换选中态，点 × 删除；回车或点「添加」新增，保存后写入本地用于学习推荐</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="switch-row mt-12" style="border-top:1px dashed var(--line);padding-top:14px">
+          <div>
+            <b style="font-size:13px">跨会话记忆</b>
+            <div class="muted" style="font-size:11.5px">开启后 AI 可跨会话记住你的学习偏好与薄弱点</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="memory-switch" ${portrait.memoryOn ? 'checked' : ''}>
+            <span class="track"></span>
+          </label>
+        </div>
+
+        <div class="notice notice-amber mt-12" style="padding:10px 13px">
+          <span class="icon">🗂</span>
+          <div style="font-size:12px">画像数据仅供学习推荐使用；<b>删除画像数据请联系管理员</b>处理。</div>
+        </div>
+      </div>`;
+
+    root.innerHTML = `
+      <div class="section-head rise">
+        <div class="kicker">Profile · 个人中心</div>
+        <h2>${profile.name} 的航海日志</h2>
+        <div class="muted mt-8" style="font-size:13px">资料维护与学习画像在这里；密码、简历、申诉与列表通过按钮打开。</div>
+      </div>
+
+      ${statsHtml}
+
+      <div class="action-grid rise rise-d1" id="profile-actions">
+        <button class="action-card" data-panel="password">
+          <span class="action-icon">🔑</span>
+          <span class="action-body">
+            <span class="action-title">修改密码</span>
+            <span class="action-desc">定期更换密码，保护账号安全</span>
+          </span>
+          <span class="action-arrow">→</span>
+        </button>
+        <button class="action-card" data-panel="resume">
+          <span class="action-icon">📄</span>
+          <span class="action-body">
+            <span class="action-title">简历管理</span>
+            <span class="action-desc">${resume ? resume.name + ' · 已解析' : '上传简历，用于面试生成与岗位推荐'}</span>
+          </span>
+          ${resume ? '<span class="badge badge-green">已上传</span>' : ''}
+          <span class="action-arrow">→</span>
+        </button>
+        <button class="action-card" data-panel="appeal">
+          <span class="action-icon">⚖️</span>
+          <span class="action-body">
+            <span class="action-title">我的申诉</span>
+            <span class="action-desc">对 AI 判分有异议？发起申诉复核</span>
+          </span>
+          <span class="action-arrow">→</span>
+        </button>
+        <button class="action-card" data-panel="appeals">
+          <span class="action-icon">📋</span>
+          <span class="action-body">
+            <span class="action-title">申诉列表</span>
+            <span class="action-desc">共 ${appeals.length} 条记录 · 查看复核进度与导师意见</span>
+          </span>
+          ${appeals.some(a => a.status === '待复核') ? '<span class="badge badge-amber">待复核</span>' : ''}
+          <span class="action-arrow">→</span>
+        </button>
+      </div>
+
+      <div class="two-col">
+        <div>${profileCard}</div>
+        <div>${portraitCard}</div>
+      </div>
+
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+
+    bindEvents();
+  }
+
+  function renderEmptyCardInner(title, desc, action = '') {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ================= 按钮 + 弹框（非主要信息收纳） ================= */
+  function closeModal() {
+    const m = qs('#profile-modal');
+    if (m) m.remove();
+  }
+
+  function openModal(title, bodyHtml, wide) {
+    closeModal();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'profile-modal';
+    overlay.innerHTML = `
+      <div class="modal${wide ? ' modal-wide' : ''}">
+        <div class="modal-head">
+          <div class="flex-between">
+            <div class="modal-title">${title}</div>
+            <button class="link-btn" data-close>关闭 ×</button>
+          </div>
+        </div>
+        <div class="modal-body">${bodyHtml}</div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+    qs('[data-close]', overlay).addEventListener('click', closeModal);
+    return overlay;
+  }
+
+  function passwordBody() {
+    return `
+      <div class="kicker kicker-amber">Password · 修改密码</div>
+      <div class="form-item mt-16">
+        <label class="form-label">原密码<span class="req">*</span></label>
+        <input class="input" type="password" id="f-old-pw" placeholder="请输入原密码" autocomplete="off">
+      </div>
+      <div class="form-item" id="wrap-new-pw">
+        <label class="form-label">新密码<span class="req">*</span></label>
+        <input class="input" type="password" id="f-new-pw" placeholder="6-20 位" autocomplete="off">
+        <div class="form-error" id="err-new-pw">新密码长度需为 6-20 位</div>
+      </div>
+      <div class="form-item" id="wrap-re-pw">
+        <label class="form-label">确认新密码<span class="req">*</span></label>
+        <input class="input" type="password" id="f-re-pw" placeholder="再次输入新密码" autocomplete="off">
+        <div class="form-error" id="err-re-pw">两次输入的新密码不一致</div>
+      </div>
+      <div class="flex-between">
+        <span class="muted" style="font-size:11.5px">* 密码不回显，长度统一 6-20 位</span>
+        <button class="btn btn-primary" id="btn-save-pw">修改密码</button>
+      </div>`;
+  }
+
+  function resumeBody() {
+    return `
+      <div class="flex-between">
+        <div class="kicker kicker-amber">Resume · 简历上传解析</div>
+        <span class="badge badge-amber">P1</span>
+      </div>
+      <div class="mt-16">
+        ${resume ? `
+          <div class="flex-between wrap gap-12" style="padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius)">
+            <div>
+              <b style="font-size:13px">📄 ${resume.name}</b>
+              <div class="muted num" style="font-size:11px;margin-top:3px">${resume.size} · 已解析 12 个脱敏字段</div>
+              <div class="mt-8">
+                <span class="tag static">教育经历*</span><span class="tag static">工作年限*</span><span class="tag static">技能栈*</span><span class="tag static">项目经历*</span>
+              </div>
+            </div>
+            <button class="btn btn-danger btn-sm" id="btn-del-resume">删除简历数据</button>
+          </div>
+          <div class="notice notice-cyan mt-12" style="padding:10px 13px">
+            <span class="icon">🔒</span>
+            <div style="font-size:12px"><b>已脱敏存储，仅用于面试生成，不留原文</b>。面试仅使用脱敏后内容。</div>
+          </div>`
+        : `
+          <div class="resume-box">
+            <div style="font-size:26px">📃</div>
+            <div class="mt-8" style="font-weight:700;font-size:13.5px">上传你的简历</div>
+            <div class="muted mt-8" style="font-size:12px">支持 PDF / Word / 图片，解析后自动脱敏存储，不留原文</div>
+            <button class="btn btn-primary btn-sm mt-12" id="btn-upload-resume">上传简历</button>
+            <input type="file" id="resume-file" style="display:none">
+          </div>`}
+      </div>`;
+  }
+
+  function appealBody() {
+    return `
+      <div class="kicker">Appeal · 我的申诉</div>
+      <div class="muted mt-8" style="font-size:12px">对简答题 AI 判分结果有异议？发起申诉，由导师复核兜底（FR-APL-01~03）。</div>
+
+      <div class="form-item mt-16" id="wrap-appeal-q">
+        <label class="form-label">简答判分记录<span class="req">*</span></label>
+        <select class="select" id="f-appeal-q">
+          <option value="">请选择一条简答判分记录</option>
+          ${shortRecords.map(r => `<option value="${r.id}">${r.label}</option>`).join('')}
+        </select>
+        <div class="form-error" id="err-appeal-q">请选择要申诉的判分记录</div>
+      </div>
+
+      <div class="form-item" id="wrap-appeal-reason">
+        <label class="form-label">申诉理由<span class="req">*</span></label>
+        <textarea class="textarea" id="f-appeal-reason" rows="3" placeholder="请具体说明你认为判分不当的原因（必填）"></textarea>
+        <div class="form-error" id="err-appeal-reason">请填写申诉理由</div>
+      </div>
+
+      <div class="flex-between">
+        <span class="muted" style="font-size:11.5px">* 每条判分记录仅可发起一次申诉</span>
+        <button class="btn btn-accent" id="btn-submit-appeal">发起申诉</button>
+      </div>
+
+      <div class="notice notice-cyan mt-16" style="padding:10px 13px">
+        <span class="icon">💡</span>
+        <div style="font-size:12px">提交后可在 <b>「申诉列表」</b> 查看复核进度、最终得分与<b>导师复核意见</b>。</div>
+      </div>`;
+  }
+
+  /* ================= 申诉列表（分页） ================= */
+  function appealStatusBadge(a) {
+    return a.status === '已复核' ? '<span class="badge badge-green">已复核</span>' : '<span class="badge badge-amber">待复核</span>';
+  }
+  function appealResultCell(a) {
+    if (a.status !== '已复核') return '<span class="muted">—</span>';
+    return `${a.changed ? '<span class="badge badge-cyan">已改分</span>' : '<span class="badge badge-line">未改分</span>'} <b class="num">最终 ${a.finalScore} / 10</b>`;
+  }
+
+  function appealsBody() {
+    return `
+      <div class="kicker">Appeals · 申诉列表</div>
+      <div class="muted mt-8" style="font-size:12px">共 ${appeals.length} 条申诉记录，点击任意一行查看复核详情与导师意见。</div>
+      <div class="table-wrap mt-12">
+        <table class="tbl">
+          <thead>
+            <tr><th style="width:130px">发起时间</th><th>题目</th><th style="width:86px">状态</th><th style="width:172px">复核结果</th></tr>
+          </thead>
+          <tbody id="appeal-rows"></tbody>
+        </table>
+      </div>
+      <div class="muted mt-10" id="appeal-pginfo" style="font-size:11.5px;text-align:right"></div>
+      <div class="pagination" id="appeal-pagination"></div>`;
+  }
+
+  function renderAppealPage(page) {
+    const ov = qs('#profile-modal');
+    if (!ov) return;
+    const rowsHost = qs('#appeal-rows', ov);
+    const pgHost = qs('#appeal-pagination', ov);
+    const infoEl = qs('#appeal-pginfo', ov);
+    if (!rowsHost || !pgHost) return;
+
+    if (!appeals.length) {
+      rowsHost.innerHTML = `<tr><td colspan="4">${renderEmptyCardInner('暂无申诉记录', '发起申诉后可在这里跟踪复核进度')}</td></tr>`;
+      pgHost.innerHTML = '';
+      if (infoEl) infoEl.textContent = '';
+      return;
+    }
+
+    const totalPages = Math.ceil(appeals.length / APPEAL_PAGE_SIZE);
+    appealPage = Math.min(Math.max(1, page || 1), totalPages);
+    const start = (appealPage - 1) * APPEAL_PAGE_SIZE;
+    const rows = appeals.slice(start, start + APPEAL_PAGE_SIZE);
+
+    rowsHost.innerHTML = rows.map(a => `
+      <tr data-aid="${a.id}" style="cursor:pointer" title="点击查看申诉详情">
+        <td class="num" style="font-size:12px">${a.time}</td>
+        <td style="font-size:12.5px">${escHtml(a.question)}</td>
+        <td>${appealStatusBadge(a)}</td>
+        <td style="font-size:12px">${appealResultCell(a)}</td>
+      </tr>`).join('');
+
+    let pg = `<button class="page-btn" data-p="${appealPage - 1}" ${appealPage <= 1 ? 'disabled' : ''}>‹</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      pg += `<button class="page-btn ${i === appealPage ? 'active' : ''}" data-p="${i}">${i}</button>`;
+    }
+    pg += `<button class="page-btn" data-p="${appealPage + 1}" ${appealPage >= totalPages ? 'disabled' : ''}>›</button>`;
+    pgHost.innerHTML = pg;
+    if (infoEl) infoEl.textContent = `共 ${appeals.length} 条 · 第 ${appealPage} / ${totalPages} 页 · 每页 ${APPEAL_PAGE_SIZE} 条`;
+  }
+
+  /* ================= 申诉详情（含导师复核意见） ================= */
+  function openAppealDetail(id) {
+    const a = appeals.find(x => x.id === id);
+    if (!a) return;
+    const ok = a.status === '已复核';
+
+    const replyBlock = ok
+      ? `<div class="notice ${a.changed ? 'notice-cyan' : 'notice-amber'} mt-14" style="padding:12px 14px">
+           <span class="icon">${a.changed ? '✅' : '☑️'}</span>
+           <div style="font-size:12.5px;line-height:1.7">
+             <b>导师复核意见（${a.changed ? '申诉成功 · 已改分' : '申诉未通过 · 维持原分'}）</b><br>
+             ${escHtml(a.reply)}
+           </div>
+         </div>`
+      : `<div class="notice notice-amber mt-14" style="padding:12px 14px">
+           <span class="icon">⏳</span>
+           <div style="font-size:12.5px;line-height:1.7">
+             <b>导师复核中</b><br>
+             已提交至导师队列，复核结果与意见将在处理后展示在此处。
+           </div>
+         </div>`;
+
+    openModal('申诉详情', `
+      <div class="kicker">Appeal Detail · 申诉详情</div>
+      <div class="mt-14">
+        <div class="dim-row"><div class="dim-name">申诉单号</div><div class="num" style="font-size:13px">${a.id.toUpperCase()}</div></div>
+        <div class="dim-row"><div class="dim-name">发起时间</div><div class="num" style="font-size:13px">${a.time}</div></div>
+        <div class="dim-row"><div class="dim-name">题目</div><div style="font-size:13px;font-weight:600">${escHtml(a.question)}</div></div>
+        <div class="dim-row"><div class="dim-name">原 AI 判分</div><div class="num" style="font-size:13px"><b style="color:var(--red)">${a.score0 != null ? a.score0 : '—'} / 10</b></div></div>
+        <div class="dim-row"><div class="dim-name">我的申诉理由</div><div style="font-size:12.5px;line-height:1.7">${escHtml(a.reason)}</div></div>
+        <div class="dim-row"><div class="dim-name">复核状态</div><div>${appealStatusBadge(a)}</div></div>
+        <div class="dim-row"><div class="dim-name">最终得分</div><div style="font-size:13px">${
+          ok
+            ? `<b class="num" style="color:${a.changed ? 'var(--cyan-2)' : 'var(--ink)'}">${a.finalScore} / 10</b> ${a.changed ? '<span class="badge badge-cyan">已改分</span>' : '<span class="badge badge-line">维持原分</span>'}`
+            : '<span class="muted">—</span>'
+        }</div></div>
+        ${ok ? `<div class="dim-row"><div class="dim-name">复核时间</div><div class="num" style="font-size:13px">${a.reviewTime}</div></div>` : ''}
+      </div>
+      ${replyBlock}
+      <div class="flex-between mt-16">
+        <span class="muted" style="font-size:11.5px">* 对复核结果有异议可联系导师再次沟通</span>
+        <button class="btn btn-ghost btn-sm" id="btn-back-appeals">← 返回申诉列表</button>
+      </div>`, true);
+
+    qs('#btn-back-appeals').addEventListener('click', () => openPanel('appeals'));
+  }
+
+  function openPanel(key) {
+    if (key === 'password') {
+      openModal('修改密码', passwordBody());
+      qs('#btn-save-pw').addEventListener('click', () => {
+        const oldPw = qs('#f-old-pw').value;
+        const newPw = qs('#f-new-pw').value;
+        const rePw = qs('#f-re-pw').value;
+        if (!oldPw) { Toast.warning('请输入原密码'); return; }
+        const okLen = newPw.length >= 6 && newPw.length <= 20;
+        setErr('#wrap-new-pw', '#err-new-pw', '新密码长度需为 6-20 位', !okLen);
+        if (!okLen) { Toast.warning('新密码长度需为 6-20 位'); return; }
+        const okMatch = newPw === rePw;
+        setErr('#wrap-re-pw', '#err-re-pw', '两次输入的新密码不一致', !okMatch);
+        if (!okMatch) { Toast.warning('两次输入的新密码不一致'); return; }
+        closeModal();
+        Toast.success('密码修改成功');
+      });
+      return;
+    }
+
+    if (key === 'resume') {
+      openModal('简历管理', resumeBody());
+      const up = qs('#btn-upload-resume');
+      up && up.addEventListener('click', () => qs('#resume-file').click());
+      const fileEl = qs('#resume-file');
+      fileEl && fileEl.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        resume = {
+          name: file.name,
+          size: file.size > 1024 * 1024 ? (file.size / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB'
+        };
+        render();
+        openPanel('resume');
+        Toast.success('简历解析完成');
+      });
+      const del = qs('#btn-del-resume');
+      del && del.addEventListener('click', () => {
+        Confirm.open({
+          title: '删除简历数据',
+          body: '删除后简历脱敏数据将被移除，面试将不再引用你的简历。确定删除吗？',
+          okText: '删除',
+          danger: true,
+          onOk() {
+            resume = null;
+            render();
+            closeModal();
+            Toast.success('简历数据已删除');
+          }
+        });
+      });
+      return;
+    }
+
+    if (key === 'appeal') {
+      openModal('我的申诉', appealBody(), true);
+      qs('#btn-submit-appeal').addEventListener('click', () => {
+        const qSel = qs('#f-appeal-q');
+        const reasonEl = qs('#f-appeal-reason');
+        const okQ = setErr('#wrap-appeal-q', '#err-appeal-q', '请选择要申诉的判分记录', !qSel.value);
+        const reason = reasonEl.value.trim();
+        const okR = setErr('#wrap-appeal-reason', '#err-appeal-reason', '请填写申诉理由', !reason);
+        if (!okQ || !okR) {
+          Toast.warning('请完善申诉信息后再提交');
+          return;
+        }
+        const rec = shortRecords.find(r => r.id === qSel.value);
+        const scoreMatch = rec.label.match(/([\d.]+)\s*\/\s*10/);
+        appeals.unshift({
+          id: 'ap' + (appeals.length + 1),
+          time: '2026-11-27 11:00',
+          question: rec.label.split(' · ')[1],
+          reason,
+          score0: scoreMatch ? parseFloat(scoreMatch[1]) : null,
+          status: '待复核',
+          changed: false,
+          finalScore: null,
+          reply: '',
+          reviewTime: ''
+        });
+        render();
+        openPanel('appeal');
+        Toast.success('申诉已提交，可在「申诉列表」跟踪复核进度');
+      });
+      return;
+    }
+
+    if (key === 'appeals') {
+      openModal('申诉列表', appealsBody(), true);
+      renderAppealPage(appealPage);
+      qs('#profile-modal').addEventListener('click', (e) => {
+        const pgBtn = e.target.closest('.page-btn');
+        if (pgBtn && !pgBtn.disabled) { renderAppealPage(Number(pgBtn.dataset.p)); return; }
+        const row = e.target.closest('tr[data-aid]');
+        if (row) openAppealDetail(row.dataset.aid);
+      });
+    }
+  }
+
+  /* ================= 表单校验 ================= */
+  function setErr(wrapId, errId, msg, bad) {
+    const wrap = qs(wrapId);
+    const err = qs(errId);
+    if (wrap) wrap.classList.toggle('has-error', !!bad);
+    if (err && msg) err.textContent = msg;
+    return !bad;
+  }
+
+  function validateName() {
+    const v = qs('#f-name').value.trim();
+    if (!v) return setErr('#wrap-name', '#err-name', '用户名必填', true);
+    if (TAKEN_NAMES.includes(v.toLowerCase())) return setErr('#wrap-name', '#err-name', '该用户名已被占用，请更换', true);
+    return setErr('#wrap-name', '#err-name', '', false);
+  }
+
+  function validateEmail() {
+    const v = qs('#f-email').value.trim();
+    if (!v) return setErr('#wrap-email', '#err-email', '', false); /* 邮箱选填：空值直接放行 */
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return setErr('#wrap-email', '#err-email', '邮箱格式不正确', true);
+    if (TAKEN_EMAILS.includes(v.toLowerCase())) return setErr('#wrap-email', '#err-email', '该邮箱已被占用', true);
+    return setErr('#wrap-email', '#err-email', '', false);
+  }
+
+  /* ================= 学习偏好渲染与交互（FR-P1-01） ================= */
+  function renderPrefs() {
+    const host = qs('#pref-tags');
+    if (!host) return;
+    host.innerHTML = prefs.items.length
+      ? prefs.items.map((p, i) => `
+          <span class="tag pref-tag ${prefs.selected.includes(p) ? 'selected' : ''}" data-pref="${i}" title="单击切换选中态">
+            ${escHtml(p)}<button class="pref-del" data-del="${i}" title="删除">×</button>
+          </span>`).join('')
+      : '<span class="muted" style="font-size:12px">暂无偏好，输入后回车添加</span>';
+
+    qsa('[data-pref]', host).forEach(el => el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del]')) return;
+      const p = prefs.items[Number(el.dataset.pref)];
+      const idx = prefs.selected.indexOf(p);
+      if (idx >= 0) prefs.selected.splice(idx, 1);
+      else prefs.selected.push(p);
+      renderPrefs();
+    }));
+    qsa('[data-del]', host).forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const i = Number(el.dataset.del);
+      const p = prefs.items[i];
+      prefs.items.splice(i, 1);
+      const si = prefs.selected.indexOf(p);
+      if (si >= 0) prefs.selected.splice(si, 1);
+      renderPrefs();
+      Toast.success('已删除，点击「保存」生效');
+    }));
+  }
+
+  function addPref() {
+    const el = qs('#f-pref');
+    const v = el.value.trim();
+    if (!v) { Toast.warning('请输入偏好内容'); return; }
+    if (prefs.items.includes(v)) { Toast.warning('该偏好已存在'); el.value = ''; return; }
+    if (prefs.items.length >= PREF_MAX) { Toast.warning(`学习偏好最多 ${PREF_MAX} 个`); return; }
+    prefs.items.push(v);
+    el.value = '';
+    renderPrefs();
+    Toast.success('已添加，点击「保存」生效');
+  }
+
+  /* ================= 交互 ================= */
+  function bindEvents() {
+    /* 学习偏好：渲染 + 添加 / 保存 */
+    renderPrefs();
+    qs('#btn-pref-add').addEventListener('click', addPref);
+    qs('#f-pref').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addPref(); }
+    });
+    qs('#btn-pref-save').addEventListener('click', () => {
+      try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {}
+      renderPrefs();
+      Toast.success('学习偏好已保存');
+    });
+
+    /* 即时校验 */
+    const nameEl = qs('#f-name'), emailEl = qs('#f-email');
+    nameEl.addEventListener('blur', validateName);
+    nameEl.addEventListener('input', () => { if (qs('#wrap-name').classList.contains('has-error')) validateName(); });
+    emailEl.addEventListener('blur', validateEmail);
+    emailEl.addEventListener('input', () => { if (qs('#wrap-email').classList.contains('has-error')) validateEmail(); });
+
+    /* 头像上传（模拟：JPG/PNG ≤2MB） */
+    qs('#btn-avatar').addEventListener('click', () => qs('#avatar-file').click());
+    qs('#avatar-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const okType = /image\/(jpeg|png)/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
+      if (!okType) { Toast.error('头像仅支持 JPG / PNG 格式'); return; }
+      if (file.size > 2 * 1024 * 1024) { Toast.error('头像大小不能超过 2MB'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        profile.avatar = reader.result;
+        const box = qs('#avatar-box');
+        box.innerHTML = `<img src="${profile.avatar}" alt="头像">`;
+        Toast.success('头像已更新（演示：仅本地预览）');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    /* 保存资料（校验通过后按钮 loading，再执行原成功逻辑） */
+    qs('#btn-save-profile').addEventListener('click', (e) => {
+      const okName = validateName();
+      const okEmail = validateEmail();
+      if (!okName || !okEmail) {
+        Toast.warning('表单校验未通过，请检查标红项');
+        return;
+      }
+      btnLoading(e.currentTarget, () => {
+        profile.name = qs('#f-name').value.trim();
+        profile.email = qs('#f-email').value.trim();
+        profile.gender = qs('#f-gender').value;
+        Auth.login(profile.name);
+        renderTopNav('profile');
+        render();
+        Toast.success('资料已保存');
+      });
+    });
+
+    /* 跨会话记忆开关 */
+    qs('#memory-switch').addEventListener('change', (e) => {
+      portrait.memoryOn = e.target.checked;
+      Toast.success(portrait.memoryOn ? '跨会话记忆已开启' : '跨会话记忆已关闭');
+    });
+
+    /* 非主要信息：按钮 + 弹框（修改密码 / 简历管理 / 我的申诉） */
+    qsa('[data-panel]').forEach(btn => btn.addEventListener('click', () => openPanel(btn.dataset.panel)));
+  }
+
+  /* ================= 空态 / 刷新 ================= */
+  window.SRRefresh = () => {
+    renderTopNav('profile');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  render();
+  DemoPanel.init();
+
+  /* 面试报告「去申诉」跳转衔接：#appeal 自动打开我的申诉弹框 */
+  if (location.hash === '#appeal') {
+    setTimeout(() => openPanel('appeal'), 200);
+  }
+  })();
+</script>
+</body>
+</html>

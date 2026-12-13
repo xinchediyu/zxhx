@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据看板 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .ai-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
+  .ai-sub .row { display: flex; justify-content: space-between; font-size: 11.5px; border-bottom: 1px dashed var(--line); padding-bottom: 3px; }
+  .ai-sub .row b { font-family: var(--font-num); color: var(--cyan-2); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .hbar-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+  .hbar-label { width: 110px; flex-shrink: 0; font-size: 12.5px; text-align: right; color: var(--ink-2); }
+  .hbar-track { flex: 1; height: 12px; background: var(--paper-3); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--cyan-2)); }
+  .hbar-fill.amber { background: linear-gradient(90deg, var(--amber), var(--amber-deep)); }
+  .hbar-val { width: 42px; font-family: var(--font-num); font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .drill-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .drill-head .select { width: 220px; }
+  .drill-rate { font-family: var(--font-num); font-size: 40px; font-weight: 700; color: var(--cyan-2); line-height: 1.1; }
+  .chart-note { font-size: 11.5px; color: var(--ink-soft); margin-top: 10px; }
+
+  /* 活跃趋势区间切换（近 7 / 15 / 30 日） */
+  .seg { display: flex; gap: 6px; flex-shrink: 0; }
+  .seg-btn {
+    height: 30px; padding: 0 12px; font-size: 12.5px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--paper-2); color: var(--ink-2); cursor: pointer;
+    transition: all .15s ease;
+  }
+  .seg-btn:hover { border-color: var(--cyan); color: var(--cyan-2); }
+  .seg-btn.active { background: var(--cyan); border-color: var(--cyan); color: #fff; font-weight: 700; }
+
+  /* ---------- KPI 指标大卡：两行三列 ---------- */
+  #dash-stats { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kpi { display: flex; flex-direction: column; padding: 22px 24px; transition: transform .2s ease, box-shadow .2s ease; }
+  .kpi:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--line-strong); }
+  .kpi-head { display: flex; align-items: center; gap: 10px; }
+  .kpi-bar { width: 4px; height: 26px; border-radius: 2px; background: var(--cyan); flex-shrink: 0; }
+  .kpi.tone-green .kpi-bar { background: var(--green); }
+  .kpi.tone-amber .kpi-bar { background: var(--amber); }
+  .kpi.tone-red .kpi-bar { background: var(--red); }
+  .kpi-label { font-size: 15px; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
+  .kpi-en { margin-left: auto; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); }
+  .kpi-value { font-size: 46px; line-height: 1.1; margin-top: 18px; }
+  .kpi .ai-sub { margin-top: 14px; }
+  .kpi-foot { margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12.5px; line-height: 1.7; }
+  /* KPI 脚注深链（AI 调用日志入口）：整行可点 */
+  .kpi .kpi-foot-link { color: var(--cyan); text-decoration: none; }
+  .kpi .kpi-foot-link:hover { color: var(--amber-deep); text-decoration: underline; }
+  @media (max-width: 760px) { #dash-stats { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="notice notice-cyan rise">
+      <span class="icon">◷</span>
+      <span>看板每日刷新 1 次（数据截至今日 00:00）。指标口径见需求 5.6：行为记录携带时间戳 + 知识点标签，AI 调用留存调用日志。</span>
+    </div>
+
+    <div class="stat-grid mt-16 rise rise-d1" id="dash-stats"></div>
+
+    <div class="two-col">
+      <div class="card card-pad chart-card">
+        <div class="kicker">Weak Points · 薄弱知识点</div>
+        <h3 class="mt-8">薄弱知识点 TOP10</h3>
+        <div class="muted mt-8" style="font-size:12px">口径：错题按知识点聚合排序，取前 10（错题数）</div>
+        <div class="mt-16" id="weak-chart"></div>
+      </div>
+      <div class="card card-pad chart-card">
+        <div class="flex-between wrap gap-8">
+          <div>
+            <div class="kicker">Trend · 活跃趋势</div>
+            <h3 class="mt-8" id="trend-title">近 7 日活跃学员趋势</h3>
+          </div>
+          <div class="seg" id="trend-seg">
+            <button class="seg-btn active" data-days="7">近 7 日</button>
+            <button class="seg-btn" data-days="15">近 15 日</button>
+            <button class="seg-btn" data-days="30">近 30 日</button>
+          </div>
+        </div>
+        <div class="muted mt-8" style="font-size:12px" id="trend-sub">口径：当日有任意学习行为的学员数（按日）</div>
+        <div class="mt-16" id="trend-chart"></div>
+      </div>
+    </div>
+
+    <div class="card card-pad chart-card mt-16">
+      <div class="drill-head">
+        <div>
+          <div class="kicker">Drill Down · 刷题正确率</div>
+          <h3 class="mt-8">刷题正确率（按学科 / 知识点下钻）</h3>
+        </div>
+        <select class="select" id="drill-sel" style="margin-left:auto">
+          <option value="all">全部题目</option>
+          <option value="sub-agent">学科：Agent 开发</option>
+          <option value="sub-full">学科：AI 全栈开发</option>
+          <option value="sub-java">学科：Java 开发</option>
+          <option value="kp-rag">知识点：RAG</option>
+          <option value="kp-tool">知识点：工具调用</option>
+          <option value="kp-prompt">知识点：提示词工程</option>
+        </select>
+      </div>
+      <div class="flex gap-24 wrap mt-16" style="align-items:flex-end">
+        <div>
+          <div class="stat-label">当前口径正确率</div>
+          <div class="drill-rate" id="drill-rate">72.4%</div>
+          <div class="muted" style="font-size:12px" id="drill-sub">答对 3620 题 / 交卷 5000 题</div>
+        </div>
+        <div style="flex:1;min-width:280px">
+          <div class="stat-label mb-8">按题型拆解（正确率）</div>
+          <div id="drill-bars"></div>
+        </div>
+      </div>
+      <div class="chart-note">口径：刷题正确率 = 答对题数 / 交卷题数；下钻维度取自题目归属学科与知识点标签。</div>
+    </div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台数据看板（P1）</span>
+      <span class="num">数据截至 2026-11-27 00:00</span>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+renderAdminShell('dashboard', '数据看板');
+
+/* ---------- 页面内联模拟数据（5.6 指标口径） ---------- */
+const DASH = {
+  active: 1024,
+  routeRate: 18.6,
+  quizRate: 72.4,
+  itvRate: 83.1,
+  ai: { success: 96.2, cost: 1.8, retry: 3.4, appealFix: 1.2 },
+  weakKps: [
+    { name: 'RAG', wrong: 46 }, { name: '工作流编排', wrong: 38 },
+    { name: '安全防护', wrong: 33 }, { name: '并发', wrong: 29 },
+    { name: '向量检索', wrong: 24 }, { name: '提示词工程', wrong: 21 },
+    { name: '工具调用', wrong: 18 }, { name: '记忆', wrong: 15 },
+    { name: '集合', wrong: 12 }, { name: '可观测性', wrong: 9 }
+  ],
+  /* 活跃趋势（按日）：7 / 15 / 30 日共用末段 7 天，保证口径一致 */
+  trend: {
+    7:  [812, 865, 902, 878, 946, 991, 1024],
+    15: [648, 661, 655, 679, 702, 694, 731, 762,
+         812, 865, 902, 878, 946, 991, 1024],
+    30: [432, 448, 441, 465, 489, 476, 503, 521, 514, 538, 556, 547, 572, 594, 623,
+         648, 661, 655, 679, 702, 694, 731, 762,
+         812, 865, 902, 878, 946, 991, 1024]
+  }
+};
+
+const DRILL = {
+  'all':       { rate: 72.4, right: 3620, total: 5000, rows: [['判断题', 81.2], ['单选题', 76.5], ['多选题', 68.3], ['简答题', 63.9]] },
+  'sub-agent': { rate: 69.8, right: 1396, total: 2000, rows: [['判断题', 78.4], ['单选题', 73.1], ['多选题', 65.0], ['简答题', 60.2]] },
+  'sub-full':  { rate: 75.2, right: 1128, total: 1500, rows: [['判断题', 84.0], ['单选题', 79.6], ['多选题', 71.2], ['简答题', 66.5]] },
+  'sub-java':  { rate: 73.6, right: 1096, total: 1500, rows: [['判断题', 82.1], ['单选题', 77.4], ['多选题', 69.9], ['简答题', 64.1]] },
+  'kp-rag':    { rate: 61.5, right: 308, total: 500, rows: [['判断题', 72.3], ['单选题', 64.8], ['多选题', 57.2], ['简答题', 51.6]] },
+  'kp-tool':   { rate: 70.9, right: 355, total: 500, rows: [['判断题', 80.5], ['单选题', 74.2], ['多选题', 66.8], ['简答题', 62.0]] },
+  'kp-prompt': { rate: 78.3, right: 392, total: 500, rows: [['判断题', 86.7], ['单选题', 81.0], ['多选题', 74.6], ['简答题', 70.9]] }
+};
+
+/* ---------- 六指标卡（两行三列 KPI 大卡） ---------- */
+qs('#dash-stats').innerHTML = `
+  <div class="card stat-card chart-card kpi">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">活跃学员</div>
+      <div class="kpi-en">Active Learners</div>
+    </div>
+    <div class="stat-value num kpi-value cyan">${DASH.active}</div>
+    <div class="stat-foot kpi-foot">近 7 日有任意学习行为的学员数</div>
+  </div>
+  <div class="card stat-card chart-card kpi tone-green">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">路线完成率</div>
+      <div class="kpi-en">Route Completion</div>
+    </div>
+    <div class="stat-value num kpi-value">${DASH.routeRate}<span class="unit">%</span></div>
+    <div class="stat-foot kpi-foot">完成全部课程学员 / 选择该路线学员</div>
+  </div>
+  <div class="card stat-card chart-card kpi tone-amber">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">刷题正确率</div>
+      <div class="kpi-en">Quiz Accuracy</div>
+    </div>
+    <div class="stat-value num kpi-value">${DASH.quizRate}<span class="unit">%</span></div>
+    <div class="stat-foot kpi-foot">答对题数 / 交卷题数 · 支持按学科 / 知识点下钻</div>
+  </div>
+  <div class="card stat-card chart-card kpi">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">面试完成率</div>
+      <div class="kpi-en">Interview Completion</div>
+    </div>
+    <div class="stat-value num kpi-value">${DASH.itvRate}<span class="unit">%</span></div>
+    <div class="stat-foot kpi-foot">完成面试数 / 发起面试数</div>
+  </div>
+  <div class="card stat-card chart-card kpi tone-amber">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">AI 调用质量</div>
+      <div class="kpi-en">AI Quality</div>
+    </div>
+    <div class="stat-value num kpi-value amber">${DASH.ai.success}<span class="unit">%</span></div>
+    <div class="ai-sub">
+      <div class="row"><span>成功率</span><b>${DASH.ai.success}%</b></div>
+      <div class="row"><span>平均耗时</span><b>${DASH.ai.cost}s</b></div>
+      <div class="row"><span>重试率</span><b>${DASH.ai.retry}%</b></div>
+      <div class="row"><span>申诉改分率</span><b>${DASH.ai.appealFix}%</b></div>
+    </div>
+    <a href="logs.html#ai" class="stat-foot kpi-foot kpi-foot-link">AI 调用日志留存：功能点 · 耗时 · 重试（见需求 5.6）→</a>
+  </div>
+  <div class="card stat-card chart-card kpi tone-red">
+    <div class="kpi-head">
+      <span class="kpi-bar"></span>
+      <div class="kpi-label">薄弱知识点 TOP10</div>
+      <div class="kpi-en">Weak Points</div>
+    </div>
+    <div class="stat-value num kpi-value red">${DASH.weakKps[0].name}<span class="unit">错题 ${DASH.weakKps[0].wrong}</span></div>
+    <div class="stat-foot kpi-foot">错题按知识点聚合排序取前 10 · 完整榜单见下方图表</div>
+  </div>`;
+
+/* ---------- 薄弱知识点 TOP10（纯 CSS 条形） ---------- */
+const weakMax = DASH.weakKps[0].wrong;
+qs('#weak-chart').innerHTML = DASH.weakKps.map((k, i) => `
+  <div class="hbar-row">
+    <div class="hbar-label">${i + 1}. ${k.name}</div>
+    <div class="hbar-track"><div class="hbar-fill ${i < 3 ? 'amber' : ''}" style="width:${Math.round(k.wrong / weakMax * 100)}%"></div></div>
+    <div class="hbar-val">${k.wrong}</div>
+  </div>`).join('');
+
+/* ---------- 活跃趋势（近 7 / 15 / 30 日，内联 SVG 折线） ---------- */
+function trendDates(n) {
+  const out = [];
+  const base = new Date(2026, 10, 27);            /* 数据截至 2026-11-27 */
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(base.getTime() - i * 86400000);
+    out.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+  }
+  return out;
+}
+
+function renderTrend(days) {
+  const vals = DASH.trend[days];
+  const data = trendDates(days).map((d, i) => ({ d: d, v: vals[i] }));
+  const w = 560, h = 240, padL = 52, padR = 16, padT = 22, padB = 34;
+  const max = Math.max.apply(null, vals) * 1.06;
+  const min = Math.min.apply(null, vals) * 0.92;
+  const X = i => padL + i * (w - padL - padR) / (data.length - 1);
+  const Y = v => padT + (h - padT - padB) * (1 - (v - min) / (max - min));
+  const pts = data.map((d, i) => X(i).toFixed(1) + ',' + Y(d.v).toFixed(1)).join(' ');
+  const area = 'M' + X(0).toFixed(1) + ',' + (h - padB) + ' L' +
+    data.map((d, i) => X(i).toFixed(1) + ',' + Y(d.v).toFixed(1)).join(' L') +
+    ' L' + X(data.length - 1).toFixed(1) + ',' + (h - padB) + ' Z';
+
+  const grid = [0, 1, 2, 3].map(g => {
+    const y = padT + g * (h - padT - padB) / 3;
+    const label = Math.round(max - g * (max - min) / 3);
+    return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#DCD5C2" stroke-width="1" stroke-dasharray="4 4"/>
+            <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#5A6E80" font-family="sans-serif">${label}</text>`;
+  }).join('');
+
+  /* 日期抽稀：7 日全标 / 15 日隔 2 天 / 30 日隔 5 天（末点必标）；
+     数值标签：7 日全标，15 / 30 日仅标首末，避免拥挤 */
+  const dStep = days <= 7 ? 1 : days <= 15 ? 2 : 5;
+  const dots = data.map((d, i) => {
+    const showV = days <= 7 || i === 0 || i === data.length - 1;
+    const showD = i % dStep === 0 || i === data.length - 1;
+    return `
+    <circle cx="${X(i).toFixed(1)}" cy="${Y(d.v).toFixed(1)}" r="4" fill="#F6F2E9" stroke="#0F8FA8" stroke-width="2"/>
+    ${showV ? `<text x="${X(i).toFixed(1)}" y="${(Y(d.v) - 12).toFixed(1)}" text-anchor="middle" font-size="10" fill="#12283F" font-family="sans-serif" font-weight="700">${d.v}</text>` : ''}
+    ${showD ? `<text x="${X(i).toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="#5A6E80" font-family="sans-serif">${d.d}</text>` : ''}`;
+  }).join('');
+
+  qs('#trend-title').textContent = `近 ${days} 日活跃学员趋势`;
+  qs('#trend-sub').textContent = '口径：当日有任意学习行为的学员数（按日）';
+  qs('#trend-chart').innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">
+      ${grid}
+      <path d="${area}" fill="rgba(15,143,168,.12)"/>
+      <polyline points="${pts}" fill="none" stroke="#0F8FA8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dots}
+    </svg>
+    <div class="chart-note">近 ${days} 日活跃学员由 ${vals[0]} 增至 ${vals[vals.length - 1]}，整体震荡上行，个别日小幅回落属正常波动。</div>`;
+}
+
+renderTrend(7);
+qsa('#trend-seg .seg-btn').forEach(b => b.addEventListener('click', () => {
+  qsa('#trend-seg .seg-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  renderTrend(+b.dataset.days);
+}));
+
+/* ---------- 刷题正确率下钻 ---------- */
+function renderDrill(key) {
+  const d = DRILL[key] || DRILL['all'];
+  qs('#drill-rate').textContent = d.rate + '%';
+  qs('#drill-sub').textContent = '答对 ' + d.right + ' 题 / 交卷 ' + d.total + ' 题';
+  qs('#drill-bars').innerHTML = d.rows.map(r => `
+    <div class="hbar-row">
+      <div class="hbar-label">${r[0]}</div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${r[1]}%"></div></div>
+      <div class="hbar-val">${r[1]}%</div>
+    </div>`).join('');
+}
+qs('#drill-sel').addEventListener('change', (e) => {
+  renderDrill(e.target.value);
+  Toast.success('已切换下钻口径：' + e.target.options[e.target.selectedIndex].text);
+});
+renderDrill('all');
+</script>
+</body>
+</html>

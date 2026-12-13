@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刷题配置 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .chip-group { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { position: relative; cursor: pointer; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chip span {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 38px; padding: 0 18px;
+    border: 1.5px solid var(--line-strong); border-radius: 6px;
+    background: var(--paper-2); font-size: 13.5px; font-weight: 600;
+    color: var(--ink-soft); transition: all .15s; user-select: none;
+  }
+  .chip:hover span { border-color: var(--cyan); color: var(--ink); }
+  .chip input:checked + span {
+    background: var(--cyan-tint); border-color: var(--cyan);
+    color: var(--cyan-2); box-shadow: inset 0 0 0 1px var(--cyan);
+  }
+  .chip .tag-default {
+    font-family: var(--font-num); font-size: 9.5px; letter-spacing: .1em;
+    background: var(--amber-tint); color: var(--amber-deep);
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .filter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .mode-desc {
+    display: flex; gap: 12px; padding: 14px 16px;
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius);
+    background: rgba(255, 253, 248, .6); font-size: 12.5px; line-height: 1.9; color: var(--ink-soft);
+  }
+  @media (max-width: 960px) { .filter-grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page">
+  <div class="section-head rise">
+    <div class="kicker">Quiz Setup · 刷题配置</div>
+    <h2>配置你的这一轮练习</h2>
+    <div class="muted mt-8" style="font-size:13px">选择作答模式与抽题条件，随时可以开始。练习模式逐题即时判分，模拟考试交卷统批。</div>
+  </div>
+
+  <div class="tabs rise rise-d1">
+    <div class="tab active" data-tab="practice">练习模式</div>
+    <div class="tab" data-tab="exam">模拟考试模式</div>
+  </div>
+
+  <!-- 练习模式 -->
+  <div class="tab-pane active" data-pane="practice">
+    <div class="card card-pad rise rise-d2">
+      <div class="kicker">Practice · 练习模式</div>
+      <div class="mode-desc mt-12">
+        <span class="icon">✏️</span>
+        <div>逐题作答、逐题即时判分、即时展示解析。简答题含首次共 <b>3 次</b>作答机会（得分 ≥6 通过），答完出本轮小结，可随时结束。</div>
+      </div>
+
+      <div class="form-item mt-18">
+        <label class="form-label">抽题方式</label>
+        <div class="chip-group" id="p-order">
+          <label class="chip"><input type="radio" name="p-order" value="seq" checked><span>📋 顺序练习</span></label>
+          <label class="chip"><input type="radio" name="p-order" value="random"><span>🎲 随机抽题</span></label>
+        </div>
+      </div>
+
+      <div class="form-item">
+        <label class="form-label">每轮题量</label>
+        <div class="chip-group" id="p-count">
+          <label class="chip"><input type="radio" name="p-count" value="5"><span>5 题</span></label>
+          <label class="chip"><input type="radio" name="p-count" value="10" checked><span>10 题 <i class="tag-default">默认</i></span></label>
+          <label class="chip"><input type="radio" name="p-count" value="20"><span>20 题</span></label>
+          <label class="chip"><input type="radio" name="p-count" value="all"><span>全部</span></label>
+        </div>
+      </div>
+
+      <div class="form-item">
+        <label class="form-label">筛选条件</label>
+        <div class="filter-grid">
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">学科</div>
+            <select class="select" id="p-subject"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">阶段</div>
+            <select class="select" id="p-stage"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">知识点</div>
+            <select class="select" id="p-kp"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">难度</div>
+            <select class="select" id="p-diff"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-between wrap gap-12 mt-24">
+        <div class="muted" style="font-size:12px">* 三级级联：选择学科联动阶段与知识点，非法组合自动重置为「全部」</div>
+        <button class="btn btn-primary btn-lg" id="btn-start-practice">开始练习 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模拟考试模式 -->
+  <div class="tab-pane" data-pane="exam">
+    <div class="card card-pad">
+      <div class="kicker kicker-amber">Exam · 模拟考试模式</div>
+      <div class="mode-desc mt-12">
+        <span class="icon">📝</span>
+        <div>按条件随机组卷、<b>不强制题型配比</b>；交卷后统一批改，输出百分制总分与答卷回顾。简答题无重答，<b>得分 &lt;6 直接记错并进入错题本</b>。</div>
+      </div>
+
+      <div class="notice notice-cyan mt-18">
+        <span class="icon">⏱</span>
+        <div><b>限时 = 实际组卷题量 × 3 分钟</b>，到时自动交卷；不强制题型配比（按筛选随机抽题）。</div>
+      </div>
+
+      <div class="form-item mt-18">
+        <label class="form-label">题量</label>
+        <div class="chip-group" id="e-count">
+          <label class="chip"><input type="radio" name="e-count" value="10" checked><span>10 题</span></label>
+          <label class="chip"><input type="radio" name="e-count" value="20"><span>20 题</span></label>
+          <label class="chip"><input type="radio" name="e-count" value="30"><span>30 题</span></label>
+        </div>
+        <div class="notice notice-amber mt-12" id="exam-shortage-notice" style="display:none;padding:10px 14px">
+          <span class="icon">⚠</span>
+          <div style="font-size:12.5px">题库不足时将<b>按实际题量组卷并提示</b>，限时按实际组卷题量计算。</div>
+        </div>
+      </div>
+
+      <div class="form-item">
+        <label class="form-label">筛选条件</label>
+        <div class="filter-grid">
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">学科</div>
+            <select class="select" id="e-subject"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">阶段</div>
+            <select class="select" id="e-stage"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">知识点</div>
+            <select class="select" id="e-kp"></select>
+          </div>
+          <div>
+            <div class="form-hint" style="margin:0 0 5px">难度</div>
+            <select class="select" id="e-diff"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-between wrap gap-12 mt-24">
+        <div class="muted" style="font-size:12px">* 考试过程不判分，交卷后统一批改</div>
+        <button class="btn btn-accent btn-lg" id="btn-start-exam">开始考试 →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot-note">
+    <span>智学航线 SkillRoute AI · 交互原型</span>
+    <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  renderTopNav('quiz');
+
+  /* ---------- 级联筛选：知识树（学科 → 阶段 → 知识点） ---------- */
+  const SUBJECT_TREE = [
+    { name: '人工智能', stages: [
+        { name: '基础奠基', kps: ['LLM 基础', 'RAG', '提示词工程', '向量检索'] },
+        { name: '核心能力', kps: ['工具调用', '记忆'] },
+        { name: '工程落地', kps: ['可观测性', '工作流编排', '安全防护'] }
+      ] },
+    { name: 'Java 开发', stages: [
+        { name: '语言核心', kps: ['集合', '泛型', '异常处理'] },
+        { name: '进阶', kps: ['并发编程', 'JVM 调优', 'Spring 框架'] }
+      ] },
+    { name: '前端开发', stages: [
+        { name: '前端基础', kps: ['前端基础', '盒模型', 'Flex 布局'] },
+        { name: '工程化', kps: ['构建工具', '性能优化', '组件封装'] }
+      ] }
+  ];
+  const DIFF_OPTIONS = ['全部难度', '简单', '中等', '困难'];
+
+  function fillSelect(id, options) {
+    const el = qs('#' + id);
+    if (!el) return;
+    el.innerHTML = options.map(o => `<option value="${o}">${o}</option>`).join('');
+  }
+
+  /* 按当前学科 / 阶段计算下级可选项（去重） */
+  function stageOptions(subject) {
+    if (!subject || subject === '全部学科') {
+      return Array.from(new Set([].concat(...SUBJECT_TREE.map(s => s.stages.map(st => st.name)))));
+    }
+    const node = SUBJECT_TREE.find(s => s.name === subject);
+    return node ? node.stages.map(st => st.name) : [];
+  }
+  function kpOptions(subject, stage) {
+    const kps = [];
+    SUBJECT_TREE.forEach(s => {
+      if (subject && subject !== '全部学科' && s.name !== subject) return;
+      s.stages.forEach(st => {
+        if (stage && stage !== '全部阶段' && st.name !== stage) return;
+        st.kps.forEach(k => { if (kps.indexOf(k) < 0) kps.push(k); });
+      });
+    });
+    return kps;
+  }
+
+  /* 级联同步：下级选项重算，非法组合自动重置为「全部」 */
+  function syncFilter(prefix) {
+    const subjEl = qs('#' + prefix + '-subject');
+    const stageEl = qs('#' + prefix + '-stage');
+    const kpEl = qs('#' + prefix + '-kp');
+    const oldStage = stageEl.value, oldKp = kpEl.value;
+
+    const stages = stageOptions(subjEl.value);
+    fillSelect(prefix + '-stage', ['全部阶段'].concat(stages));
+    stageEl.value = stages.indexOf(oldStage) >= 0 ? oldStage : '全部阶段';
+
+    const kps = kpOptions(subjEl.value, stageEl.value);
+    fillSelect(prefix + '-kp', ['全部知识点'].concat(kps));
+    kpEl.value = kps.indexOf(oldKp) >= 0 ? oldKp : '全部知识点';
+  }
+
+  /* 初始化：练习 / 考试两套筛选各自独立级联 */
+  ['p', 'e'].forEach(prefix => {
+    fillSelect(prefix + '-subject', ['全部学科'].concat(SUBJECT_TREE.map(s => s.name)));
+    fillSelect(prefix + '-diff', DIFF_OPTIONS);
+    syncFilter(prefix);
+    qs('#' + prefix + '-subject').addEventListener('change', () => syncFilter(prefix));
+    qs('#' + prefix + '-stage').addEventListener('change', () => syncFilter(prefix));
+  });
+
+  /* ---------- Tab 切换 ---------- */
+  initTabs();
+
+  /* ---------- 练习：开始 ---------- */
+  function getRadio(name) {
+    const el = qs(`input[name="${name}"]:checked`);
+    return el ? el.value : '';
+  }
+
+  /* T-27③ 组卷请求失败演示：页面级重试标志（练习 / 考试共用，失败一次后重试即成功） */
+  let retried = false;
+
+  qs('#btn-start-practice').addEventListener('click', (e) => {
+    /* 空态检查：组卷前拦截，不跳转 */
+    if (DemoPanel.isEmpty()) {
+      Toast.warning('当前筛选条件下暂无可用题目，请调整筛选条件');
+      return;
+    }
+    const btn = e.currentTarget;
+    btn.dataset.loadingText = '组卷中…';
+    btnLoading(btn, () => {
+      /* 请求失败演示开关开着且未重试过 → 失败；否则走成功路径 */
+      if (DemoPanel.isLoadFail() && !retried) {
+        retried = true;
+        Toast.error('组卷失败，请重试');
+        return;
+      }
+      const config = {
+        order: getRadio('p-order'),
+        count: getRadio('p-count'),
+        subject: qs('#p-subject').value,
+        stage: qs('#p-stage').value,
+        kp: qs('#p-kp').value,
+        diff: qs('#p-diff').value
+      };
+      localStorage.setItem('sr-quiz-config', JSON.stringify(config));
+      Toast.success(`已生成练习：${config.order === 'random' ? '随机抽题' : '顺序练习'} · ${config.count === 'all' ? '全部题目' : config.count + ' 题'}`);
+      setTimeout(() => location.href = 'quiz-practice.html', 400);
+    }, 800);
+  });
+
+  /* ---------- 考试：题量提示 + 开始 ---------- */
+  const shortageNotice = qs('#exam-shortage-notice');
+  qsa('input[name="e-count"]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      shortageNotice.style.display = getRadio('e-count') === '10' ? 'none' : 'flex';
+    });
+  });
+
+  qs('#btn-start-exam').addEventListener('click', (e) => {
+    /* 空态检查：组卷前拦截，不跳转 */
+    if (DemoPanel.isEmpty()) {
+      Toast.warning('当前筛选条件下暂无可用题目，请调整筛选条件');
+      return;
+    }
+    const btn = e.currentTarget;
+    btn.dataset.loadingText = '组卷中…';
+    btnLoading(btn, () => {
+      /* 请求失败演示开关开着且未重试过 → 失败；否则走成功路径 */
+      if (DemoPanel.isLoadFail() && !retried) {
+        retried = true;
+        Toast.error('组卷失败，请重试');
+        return;
+      }
+      const config = {
+        count: Number(getRadio('e-count')),
+        subject: qs('#e-subject').value,
+        stage: qs('#e-stage').value,
+        kp: qs('#e-kp').value,
+        diff: qs('#e-diff').value
+      };
+      localStorage.setItem('sr-exam-config', JSON.stringify(config));
+      Toast.success(`正在按 ${config.count} 题组卷，即将进入模拟考试`);
+      setTimeout(() => location.href = 'quiz-exam.html', 400);
+    }, 800);
+  });
+
+  DemoPanel.init();
+  })();
+</script>
+</body>
+</html>

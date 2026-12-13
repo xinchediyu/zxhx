@@ -1,0 +1,72 @@
+# =====================================================================
+# 智学航线 —— 基础设施一键部署（MySQL + Redis）
+# 部署位置：虚拟机 Linux 192.168.100.128（Docker 已就绪；Milvus 已独立部署，不在本文件）
+# 依据：02 §2.1 选型（MySQL 8.0 / Redis 7）
+#       02 D21：全容器 TZ=Asia/Shanghai；MySQL 例外——存储时区固定 UTC（time_zone='+00:00'）
+#       02 §5 规则 7：配置与密钥分离（本目录 .env.example → 复制为 .env，.env 不入仓）
+#       database-rules：utf8mb4 / InnoDB（镜像默认）
+#
+# 使用：
+#   1. cp .env.example .env    # 按需修改密码
+#   2. docker compose up -d
+#   3. docker compose ps       # 等待 mysql/redis 均为 healthy
+#   4. （开发启动时）导入 schema 与种子数据 —— 见 05 §5.2 执行清单第 1~2 步
+#
+# 后续扩展：
+#   - server/agent 服务部署时加入本文件 networks.zhx-net 即可互通；
+#   - agent 连接已部署的 Milvus 时，需按 Milvus 容器所在网络名建 external 网络（届时提供网络名）。
+# =====================================================================
+
+services:
+  # ---------------- MySQL 8.0（业务唯一数据库） ----------------
+  mysql:
+    image: mysql:8                      # 02 §2.3 大版本锁定 8.0，小版本随镜像浮动
+    container_name: zxhx-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai                   # D21：容器时区（仅影响进程/cron，存储时区由下方 command 固定 UTC）
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先复制 .env.example 为 .env 并设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-zxhx}   # 库名与 verify.sql 口径一致
+
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"        # 映射宿主机，供开发调试与后续 server 连接
+    volumes:
+      - "/root/zxhx/zxhx-mysql/data:/var/lib/mysql" # 命名卷持久化，重启/重建容器数据不丢
+      - "/root/zxhx/zxhx-mysql/conf:/etc/mysql/conf.d"
+      - "/root/zxhx/zxhx-mysql/init:/docker-entrypoint-initdb.d"
+    networks:
+      - zxhx-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s                   # 首次启动初始化库较慢，放宽起始宽限
+
+  # ---------------- Redis 7（会话/频控/配额/幂等/缓存） ----------------
+  redis:
+    image: redis                        # 02 §2.3 大版本锁定 7
+    container_name: zxhx-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai                   # D21：容器时区（日志时间戳等）
+    # 密码经 sh -c 展开容器环境变量（redis 镜像 entrypoint 不会展开，必须走 shell）
+    # appendonly：会话/配额等状态数据落盘，容器重启不丢登录态
+    command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec'
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - "/root/zxhx/zxhx-redis/data:/data"
+    networks:
+      - zxhx-net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  zxhx-net:
+    name: zxhx-net                              # 自定义网络：后续 server/agent 加入即与本组互通
+    driver: bridge

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试报告 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .report-head { display: flex; gap: 34px; align-items: center; flex-wrap: wrap; }
+  .level-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 16px; border-radius: 999px;
+    font-size: 15px; font-weight: 800;
+  }
+  .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+  .detail-cell {
+    padding: 12px 16px; border: 1px dashed var(--line-strong);
+    border-radius: var(--radius); background: var(--paper-2);
+  }
+  .detail-cell .v { font-family: var(--font-num); font-size: 24px; font-weight: 700; }
+  .detail-cell .l { font-size: 12px; color: var(--ink-soft); }
+  .dim-card { padding: 18px 20px; }
+  .dim-card .dim-name { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .dim-card .dim-score { font-family: var(--font-num); font-size: 30px; font-weight: 700; line-height: 1.3; }
+  .dim-green .dim-score { color: var(--green); }
+  .dim-amber .dim-score { color: var(--amber-deep); }
+  .dim-red .dim-score { color: var(--red); }
+  .dim-none .dim-score { color: var(--ink-soft); }
+  .trend-row { display: flex; align-items: center; gap: 14px; }
+  .session-chip {
+    flex: 1; padding: 12px 16px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--paper-2); font-size: 12.5px;
+  }
+  .session-chip b.num { font-size: 20px; }
+  .fb-item { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); margin-bottom: 12px; animation: rise .35s ease both; }
+  .adv-list .adv-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .adv-list .adv-item:last-child { border-bottom: none; }
+  .rec-card {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--radius);
+    background: var(--paper-2); margin-bottom: 12px; transition: all .18s;
+  }
+  .rec-card:hover { border-color: var(--cyan); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .rec-reason {
+    font-size: 12px; color: var(--amber-deep); font-weight: 700;
+    background: var(--amber-tint); border-radius: 4px; padding: 3px 10px; display: inline-block;
+  }
+  .route-icon {
+    width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .hole-tag { font-size: 13px; }
+  .fix-list { counter-reset: fix; }
+  .fix-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 13px; }
+  .fix-item .n {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: var(--cyan-tint); color: var(--cyan-2);
+    font-family: var(--font-num); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; margin-top: 3px;
+  }
+  .score-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 1px 9px; border-radius: 999px; font-family: var(--font-num);
+    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  }
+  .score-green { background: var(--green-tint); color: var(--green); }
+  .score-amber { background: var(--amber-tint); color: var(--amber-deep); }
+  .score-red { background: var(--red-tint); color: var(--red); }
+  /* 低置信度判分提示（P0-05，与练习页琥珀调对齐） */
+  .fb-lowconf {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    margin-top: 8px; padding: 9px 13px;
+    border: 1px solid rgba(227, 155, 45, .35);
+    background: var(--amber-tint); border-radius: var(--radius);
+    color: var(--amber-deep); font-size: 12px; line-height: 1.7;
+  }
+  .fb-lowconf .lc-badge {
+    flex-shrink: 0; padding: 2px 10px; border-radius: 999px;
+    background: #fff; border: 1.5px solid var(--amber);
+    color: var(--amber-deep); font-size: 11.5px; font-weight: 800;
+    letter-spacing: .04em;
+  }
+  .fb-lowconf .link-btn { color: var(--amber-deep); font-weight: 700; }
+  /* T-27② 报告生成中态：居中 + 加载动画 */
+  .report-generating {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 96px 20px; margin-top: 18px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper-2); animation: rise .3s ease both;
+  }
+  .report-generating .gen-spinner {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 4px solid var(--line-strong); border-top-color: var(--cyan);
+    animation: gen-spin .8s linear infinite;
+  }
+  @keyframes gen-spin { to { transform: rotate(360deg); } }
+  .report-generating .gen-text { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+  /* T-27② 报告生成失败态：提示 + 重试按钮 */
+  .report-fail {
+    display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+    padding: 64px 20px; margin-top: 18px;
+    border: 1.5px solid rgba(206, 75, 52, .4); border-radius: var(--radius);
+    background: var(--red-tint); color: var(--red);
+    font-size: 14.5px; font-weight: 700; animation: rise .3s ease both;
+  }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="report-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  /* 登录守卫：未登录跳 login.html?redirect=（requireLogin 由 common.js 提供） */
+  if (typeof requireLogin === 'function' && !requireLogin()) return;
+
+  renderTopNav('interview');
+  DemoPanel.init();
+
+  const R = MOCK.report;
+
+  /* 本场会话元信息（与 MOCK.interviews 最近一场对应） */
+  const SESSION_META = {
+    date: '2026-11-26 20:15',
+    direction: 'Agent 开发',
+    difficulty: '中等',
+    count: 10
+  };
+
+  /* 分项维度（追加一个无作答维度，演示"—"口径） */
+  const DIMS = R.dims.concat([{ name: '沟通协作', score: null }]);
+
+  /* 逐题反馈（原型内联模拟，得分合计 82 = 综合评分；含 1 条低分 + 低置信度判分演示） */
+  const FEEDBACK = [
+    { no: 1, brief: '自我介绍', score: 10, answer: '介绍了 2 年 Agent 项目经验，选择方向原因清晰。', eval: '开场自信，结构完整，亮点明确。', advice: '可补充一个量化成果（如上线后调用量 / 延迟优化幅度）。' },
+    { no: 2, brief: 'RAG 检索原理', score: 10, answer: '讲清向量检索原理与余弦 / 内积的归一化差异。', eval: '原理准确，权衡分析到位，是本场最佳回答。', advice: '保持，可延伸到混合检索（BM25 + 向量）。' },
+    { no: 3, brief: 'Chunking 策略', score: 5, lowConf: true, answer: '覆盖切块大小、重叠、语义完整性。', eval: '切块要点基本提到，但对"过大稀释向量"等关键权衡展开不足，得分偏低。', advice: '补充不同语料（代码 / 文档）的切块差异。' },
+    { no: 4, brief: 'Function Calling', score: 10, answer: '链路描述完整，含 Schema、决策、校验、回传。', eval: '链路清晰，失败处理有工程意识。', advice: '可补充幂等与重试上限的设计。' },
+    { no: 5, brief: 'Agent 记忆', score: 9, answer: '区分长期记忆与会话上下文，提及向量检索与摘要压缩。', eval: '概念准确，方案举例恰当。', advice: '补充记忆淘汰与成本控制策略。' },
+    { no: 6, brief: '多智能体协作', score: 8, answer: '举例主从模式与共享黑板。', eval: '模式理解正确，例子偏理论。', advice: '结合一个真实项目场景说明分工与冲突解决。' },
+    { no: 7, brief: '工作流容错', score: 10, answer: '提到重试、状态持久化、断点恢复、幂等防重。', eval: '工程化视角完整，超出预期。', advice: '保持，可补充链路日志与告警设计。' },
+    { no: 8, brief: '模型评测', score: 10, answer: '给出任务成功率、延迟、成本与人工评分一致性。', eval: '指标体系合理。', advice: '补充评测集构建与回归测试机制。' },
+    { no: 9, brief: '安全防护', score: 10, answer: '提示词注入定义准确，防护覆盖检测 / 隔离 / 留痕。', eval: '安全意识强，闭环完整。', advice: '保持。' },
+    { no: 10, brief: '项目深挖', score: 0, answer: '未作答（超时）。', eval: '本题超时按未作答计 0 分，计入均值。', advice: '提前准备一个"难点 + 解法 + 结果"的三段式项目故事。' }
+  ];
+
+  /* 知识漏洞改进建议（编号式） */
+  const HOLE_FIX = [
+    '精读《Embedding 与向量数据库》中向量索引章节，对比 HNSW / IVF 的构建成本与召回率权衡，并完成 5 道相关练习。',
+    '学习《多智能体协作模式》课程，梳理共享黑板 / 消息队列两种通信方式并各写一个最小示例。',
+    '结合《模型评测与安全防护》设计一份 Agent 评测指标表（任务成功率 / 延迟 / 成本 / 人工一致性）。'
+  ];
+
+  const levelOf = (s) => s >= 85 ? '优秀' : s >= 70 ? '良好' : s >= 60 ? '合格' : '待提升';
+  const levelBadge = (s) => {
+    const lv = levelOf(s);
+    const cls = lv === '优秀' ? 'badge-green' : lv === '良好' ? 'badge-cyan' : lv === '合格' ? 'badge-amber' : 'badge-red';
+    return `<span class="level-badge ${cls}" style="background:var(--${lv === '优秀' ? 'green' : lv === '良好' ? 'cyan' : lv === '合格' ? 'amber' : 'red'}-tint);color:var(--${lv === '优秀' ? 'green' : lv === '良好' ? 'cyan-2' : lv === '合格' ? 'amber-deep' : 'red'})">${lv}</span>`;
+  };
+  const dimCls = (s) => s === null || s === undefined ? 'dim-none' : s >= 85 ? 'dim-green' : s >= 70 ? 'dim-amber' : 'dim-red';
+
+  function render() {
+    const root = qs('#report-root');
+
+    if (DemoPanel.isEmpty()) {
+      root.innerHTML = `
+        <div class="card card-pad rise">
+          <div class="kicker">Report · 面试报告</div>
+          <h1 class="mt-12">面试报告</h1>
+          <div id="empty-host"></div>
+        </div>`;
+      renderEmpty(qs('#empty-host'), '暂无面试报告', '完成一次 AI 模拟面试后，报告将在这里生成', '<a class="btn btn-primary btn-sm mt-8" href="interview-create.html">去创建面试</a>');
+      return;
+    }
+
+    /* ---- 综合评分 ---- */
+    const ringColor = R.score >= 85 ? 'var(--green)' : R.score >= 70 ? 'var(--cyan)' : R.score >= 60 ? 'var(--amber)' : 'var(--red)';
+    const circumference = 2 * Math.PI * 52;
+    const head = `
+      <section class="card card-pad chart-card rise">
+        <div class="flex-between wrap gap-12">
+          <div class="kicker">Report · 面试报告</div>
+          <div class="muted" style="font-size:12px">${SESSION_META.date} · ${SESSION_META.direction} · ${SESSION_META.difficulty} · ${SESSION_META.count} 题</div>
+        </div>
+        <div class="report-head mt-16">
+          <div class="ring-wrap">
+            <svg width="120" height="120" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#EFE9DA" stroke-width="12"/>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="${ringColor}" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="${circumference * R.score / 100} ${circumference}"
+                transform="rotate(-90 60 60)"/>
+            </svg>
+            <div class="ring-label"><div class="ring-num">${R.score}</div><div class="ring-unit">综合评分</div></div>
+          </div>
+          <div style="flex:1;min-width:260px">
+            <div class="flex-center gap-12" style="justify-content:flex-start">
+              <h2>综合评分 ${R.score} 分</h2>
+              ${levelBadge(R.score)}
+            </div>
+            <div class="detail-grid">
+              <div class="detail-cell"><div class="v">${R.score}%</div><div class="l">回答准确度（均分折算）</div></div>
+              <div class="detail-cell"><div class="v">${R.duration}</div><div class="l">面试时长</div></div>
+              <div class="detail-cell"><div class="v">${R.answered} / ${R.total}</div><div class="l">答题数量</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="notice notice-cyan mt-16" style="padding:10px 13px">
+          <span class="icon">📐</span>
+          <div style="font-size:12px">综合评分 = 各题得分均值 × 10（百分制，未作答计 0 分计入均值）</div>
+        </div>
+      </section>`;
+
+    /* ---- 相比上次趋势 ---- */
+    const trendMap = {
+      up: { text: `提升 +${R.score - R.lastScore}`, cls: 'badge-green' },
+      down: { text: `下降 -${R.lastScore - R.score}`, cls: 'badge-red' },
+      flat: { text: '持平', cls: 'badge-amber' }
+    };
+    const tr = trendMap[R.trend] || trendMap.flat;
+    const trend = `
+      <section class="card card-pad mt-16 rise rise-d1">
+        <div class="flex-between">
+          <div>
+            <div class="kicker kicker-amber">Trend · 相比上次</div>
+            <h3 class="mt-8">同方向最近一场对比</h3>
+          </div>
+          <span class="badge ${tr.cls}" style="height:26px;font-size:13px">${tr.text}</span>
+        </div>
+        <div class="trend-row mt-16">
+          <div class="session-chip">
+            <div class="muted" style="font-size:11.5px">本次 · ${SESSION_META.date.slice(0, 10)}</div>
+            <div class="flex-center gap-8" style="justify-content:flex-start;margin-top:4px">
+              <b class="num">${R.score}</b>
+              <span class="muted" style="font-size:12px">分 · ${SESSION_META.count} 题 · ${SESSION_META.difficulty}</span>
+            </div>
+          </div>
+          <div class="muted" style="font-size:18px">→</div>
+          <div class="session-chip">
+            <div class="muted" style="font-size:11.5px">上次 · ${R.lastMeta}</div>
+            <div class="flex-center gap-8" style="justify-content:flex-start;margin-top:4px">
+              <b class="num">${R.lastScore}</b>
+              <span class="muted" style="font-size:12px">分 · ${R.lastMeta.split('·')[1] || ''} · ${R.lastMeta.split('·')[2] || ''}</span>
+            </div>
+          </div>
+        </div>
+        <div class="muted mt-8" style="font-size:11.5px">对比同方向最近一场，仅供参考（两场题量与难度可能不同）。</div>
+      </section>`;
+
+    /* ---- 分项评分 ---- */
+    const dims = `
+      <section class="mt-24 rise rise-d2">
+        <div class="section-head">
+          <div class="kicker">Dimensions · 分项评分</div>
+          <h2>分项评分卡</h2>
+          <div class="muted mt-8" style="font-size:12.5px">维度分 = AI 逐题维度分均值 × 10；着色：≥85 绿 / 70~84 橙 / &lt;70 红；无作答维度显示「—」。</div>
+        </div>
+        <div class="stat-grid">
+          ${DIMS.map(d => `
+            <div class="card stat-card dim-card ${dimCls(d.score)}">
+              <div class="dim-name">${d.name}</div>
+              <div class="dim-score">${d.score === null || d.score === undefined ? '—' : d.score}</div>
+              <div class="progress-track mt-8"><div class="progress-fill ${d.score !== null && d.score < 70 ? 'amber' : ''}" style="width:${d.score || 0}%"></div></div>
+            </div>`).join('')}
+        </div>
+      </section>`;
+
+    /* ---- 逐题反馈 ---- */
+    const feedback = `
+      <section class="mt-24 rise rise-d3">
+        <div class="section-head">
+          <div class="kicker">Feedback · 逐题反馈</div>
+          <h2>逐题反馈</h2>
+          <div class="muted mt-8" style="font-size:12.5px">每题包含你的作答摘要、评价与改进建议，可与实际作答核对。</div>
+        </div>
+        ${FEEDBACK.map(f => `
+          <div class="fb-item">
+            <div class="flex-between wrap gap-12">
+              <div class="flex-center gap-8" style="justify-content:flex-start">
+                <b class="num" style="color:var(--cyan-2)">Q${f.no}.</b>
+                <b>${f.brief}</b>
+              </div>
+              <span class="score-chip ${f.score >= 8 ? 'score-green' : f.score >= 6 ? 'score-amber' : 'score-red'}"
+                style="padding:2px 12px;font-size:12px">${f.score} / 10</span>
+            </div>
+            ${f.lowConf ? `
+            <div class="fb-lowconf">
+              <span class="lc-badge">低置信度判分</span>
+              <span>AI 判分置信度较低，如对得分有疑问，可对该题简答判分发起申诉（导师复核兜底）。</span>
+              <button class="link-btn" data-appeal>去申诉</button>
+            </div>` : ''}
+            <div class="mt-8" style="font-size:13px;line-height:1.9">
+              <div><b style="color:var(--ink-2)">你的作答：</b>${f.answer}</div>
+              <div class="mt-8"><b style="color:var(--ink-2)">评价：</b>${f.eval}</div>
+              <div class="mt-8"><b style="color:var(--amber-deep)">改进建议：</b>${f.advice}</div>
+            </div>
+          </div>`).join('')}
+      </section>`;
+
+    /* ---- 优势 / 待提升 ---- */
+    const adv = `
+      <section class="mt-24 rise rise-d4">
+        <div class="section-head">
+          <div class="kicker">Strengths & Weaknesses · 优劣势</div>
+          <h2>优势与待提升</h2>
+        </div>
+        <div class="two-col-report" style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <div class="card card-pad">
+            <div class="flex-center gap-8" style="justify-content:flex-start">
+              <span class="badge badge-green">优势</span>
+              <span class="muted" style="font-size:12px">本次面试表现突出之处</span>
+            </div>
+            <div class="adv-list mt-12">
+              ${R.strengths.map(s => `
+                <div class="adv-item"><span style="color:var(--green);font-weight:700">✓</span><span>${s}</span></div>`).join('')}
+            </div>
+          </div>
+          <div class="card card-pad">
+            <div class="flex-center gap-8" style="justify-content:flex-start">
+              <span class="badge badge-amber">待提升</span>
+              <span class="muted" style="font-size:12px">每条 = 问题描述 + 指导性建议</span>
+            </div>
+            <div class="adv-list mt-12">
+              ${R.weaknesses.map(w => `
+                <div class="adv-item" style="flex-direction:column;gap:4px;align-items:flex-start">
+                  <div><span style="color:var(--amber-deep);font-weight:700">!</span> <b>${w.problem}</b></div>
+                  <div class="muted" style="font-size:12px;padding-left:18px">💡 ${w.advice}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </section>`;
+
+    /* ---- 知识漏洞 ---- */
+    const holes = `
+      <section class="mt-24 rise rise-d5">
+        <div class="section-head">
+          <div class="kicker kicker-amber">Gaps · 知识漏洞</div>
+          <h2>知识漏洞与改进建议</h2>
+        </div>
+        <div class="card card-pad">
+          <div class="flex wrap gap-8">
+            ${R.holes.map(h => `<span class="tag static hole-tag">🏷 ${h}</span>`).join('')}
+          </div>
+          <div class="route-divider" style="margin:16px 0"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+          <div class="fix-list">
+            ${HOLE_FIX.map((f, i) => `
+              <div class="fix-item"><span class="n">${i + 1}</span><span>${f}</span></div>`).join('')}
+          </div>
+        </div>
+      </section>`;
+
+    /* ---- 路线推荐 ---- */
+    const recTo = (type) => type === '练习' ? 'quiz-setup.html'
+      : type === '学习路线' ? 'routes.html'
+      : 'course-detail.html';
+    /* 补充 1 条「学习路线」类推荐（P1-02，与现有卡片同构） */
+    const ROUTE_REC = {
+      title: 'Agent 开发工程师路线',
+      type: '学习路线',
+      reason: '你的多智能体协作得分 8/10，建议沿《Agent 开发工程师路线》补齐工程化短板'
+    };
+    const recs = `
+      <section class="mt-24 rise rise-d6">
+        <div class="section-head">
+          <div class="kicker">Recommend · 路线推荐</div>
+          <h2>学习推荐</h2>
+          <div class="muted mt-8" style="font-size:12.5px">推荐依据 = 学员画像 + 本次面试表现 + JD（RAG 检索知识点 / 课程）。</div>
+        </div>
+        ${R.recs.concat([ROUTE_REC]).map(r => `
+          <div class="rec-card">
+            <div class="route-icon">${r.type === '学习路线' ? '🧭' : '📌'}</div>
+            <div style="flex:1">
+              <div class="flex-center gap-8 wrap" style="justify-content:flex-start">
+                <b style="font-size:15px">${r.title}</b>
+                <span class="badge badge-ink">${r.type}</span>
+              </div>
+              <div class="mt-8"><span class="rec-reason">推荐理由：${r.reason}</span></div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="${recTo(r.type)}">去学习 →</a>
+          </div>`).join('')}
+        <div class="flex-between mt-16">
+          <a class="btn btn-ghost" href="routes.html">查看完整学习路线</a>
+          <div class="flex gap-12">
+            <button class="btn btn-ghost" id="btn-records">查看历史记录</button>
+            <button class="btn btn-accent" id="btn-again">再来一次</button>
+          </div>
+        </div>
+      </section>`;
+
+    root.innerHTML = head + trend + dims + feedback + adv + holes + recs + `
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 面试报告即时生成、无需人工审核</span>
+        <span>报告已留存，可随时在「面试记录」中回看</span>
+      </div>`;
+
+    qs('#btn-records').addEventListener('click', () => { location.href = 'interview-records.html'; });
+    /* 低置信度判分 → 去申诉（P0-05） */
+    qsa('[data-appeal]', root).forEach(el => el.addEventListener('click', () => {
+      location.href = 'profile.html#appeal';
+    }));
+    qs('#btn-again').addEventListener('click', () => {
+      Confirm.open({
+        title: '再来一次',
+        body: '将按同配置新开一场面试并扣 1 次配额，是否继续？',
+        okText: '新开一场',
+        onOk() {
+          /* 写入本场配置，创建页加载时自动回填（修复2a） */
+          const config = {
+            direction: SESSION_META.direction,
+            difficulty: SESSION_META.difficulty,
+            count: SESSION_META.count,
+            dims: R.dims.map(d => d.name)
+          };
+          try { localStorage.setItem('sr-interview-config', JSON.stringify(config)); } catch (e) {}
+          Toast.success('正在创建新场次…');
+          setTimeout(() => { location.href = 'interview-create.html'; }, 400);
+        }
+      });
+    });
+  }
+
+  /* ================= T-27② 报告生成中 / 失败 / 重试 ================= */
+  let retried = false;   /* 页面级标志：开关开启时首载失败，重试后成功 */
+
+  function showGenerating() {
+    qs('#report-root').innerHTML = `
+      <div class="report-generating">
+        <div class="gen-spinner"></div>
+        <div class="gen-text">AI 正在生成面试报告…</div>
+      </div>`;
+  }
+
+  function showFail() {
+    qs('#report-root').innerHTML = `
+      <div class="report-fail">
+        <span>⚠ 报告生成失败，请重试</span>
+        <button class="btn btn-ghost btn-sm" id="btn-report-retry">重试</button>
+      </div>`;
+    qs('#btn-report-retry').addEventListener('click', () => {
+      /* 重试 → loading → 回到生成中态 → 成功渲染（重试后忽略开关） */
+      btnLoading(qs('#btn-report-retry'), () => {
+        retried = true;
+        showGenerating();
+        setTimeout(render, 600);
+      }, 600);
+    });
+  }
+
+  /* 进页初始化：先生成中态约 900ms，再按开关决定失败或成功渲染 */
+  showGenerating();
+  setTimeout(() => {
+    if (DemoPanel.isLoadFail() && !retried) { showFail(); return; }
+    render();
+  }, 900);
+
+  window.SRRefresh = render;
+  })();
+</script>
+</body>
+</html>

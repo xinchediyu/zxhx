@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .auth-visual .kicker { color: var(--amber); }
+  .auth-visual .kicker::before { border-color: var(--amber); }
+  .auth-visual h1 { font-size: 34px; margin-top: 14px; line-height: 1.45; }
+  .auth-visual .slogan { color: rgba(246,242,233,.72); margin-top: 14px; max-width: 420px; font-size: 14.5px; }
+  .voyage-list { margin-top: 34px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+  .voyage-item { display: flex; align-items: center; gap: 13px; font-size: 13.5px; color: rgba(246,242,233,.85); }
+  .voyage-dot {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px dashed var(--amber); color: var(--amber);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-size: 12px; font-weight: 700;
+  }
+  .lock-banner {
+    display: none; background: var(--red-tint); border: 1px solid rgba(206,75,52,.35);
+    color: var(--red); border-radius: var(--radius); padding: 11px 14px;
+    font-size: 12.5px; margin-bottom: 16px;
+  }
+  .pw-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--ink-soft); font-size: 12px; background: none; border: none; }
+  .pw-wrap { position: relative; }
+</style>
+</head>
+<body>
+
+<div class="auth-layout">
+  <!-- 左侧品牌视觉 -->
+  <div class="auth-visual">
+    <div class="kicker">SkillRoute AI · 智学航线</div>
+    <h1>沿着航线，<br>抵达你想成为的<span style="color:var(--amber)">样子</span></h1>
+    <p class="slogan">学习路线 · B 站课程 · 刷题练习 · 错题复盘 · AI 模拟面试 · 面试报告 · 学习推荐，一站式学习闭环。</p>
+    <div class="voyage-list">
+      <div class="voyage-item"><div class="voyage-dot">01</div>访客只读浏览，找到心仪的学习方向</div>
+      <div class="voyage-item"><div class="voyage-dot">02</div>注册登录，加入路线开始学习与刷题</div>
+      <div class="voyage-item"><div class="voyage-dot">03</div>AI 模拟面试检验掌握度，报告驱动提升</div>
+    </div>
+    <svg style="position:absolute;right:-40px;bottom:-30px;opacity:.16" width="380" height="300" viewBox="0 0 380 300" fill="none">
+      <path d="M20 260 C 120 260, 130 120, 230 120 S 350 200, 370 60" stroke="#E39B2D" stroke-width="3" stroke-dasharray="10 8"/>
+      <circle cx="230" cy="120" r="10" fill="#E39B2D"/>
+      <path d="M356 52l10-20 10 20-10 28-10-28z" fill="#E39B2D"/>
+    </svg>
+  </div>
+
+  <!-- 右侧表单 -->
+  <div class="auth-form-side">
+    <div class="auth-form-box">
+      <div class="kicker">Sign In · 登录</div>
+      <h2 class="mt-12" style="font-size:26px">欢迎回来</h2>
+      <p class="muted mt-8" style="font-size:13px">登录后继续你的学习航线</p>
+
+      <div class="lock-banner" id="lock-banner">
+        ⚠ <span id="lock-text">账号已锁定，请 5 分钟后重试（原型加速：10 秒）</span>
+      </div>
+
+      <form class="mt-24" id="login-form" autocomplete="off">
+        <div class="form-item" id="fi-account">
+          <label class="form-label">账号<span class="req">*</span></label>
+          <input class="input" id="account" placeholder="请输入账号 / 邮箱" value="linhang">
+          <div class="form-error">请输入账号</div>
+        </div>
+        <div class="form-item" id="fi-password">
+          <label class="form-label">密码<span class="req">*</span></label>
+          <div class="pw-wrap">
+            <input class="input" id="password" type="password" placeholder="6-20 位密码">
+            <button type="button" class="pw-toggle" id="pw-toggle">显示</button>
+          </div>
+          <div class="form-error">请输入密码</div>
+        </div>
+        <div class="flex-between">
+          <label class="checkbox-row"><input type="checkbox" checked> 记住登录状态</label>
+          <a href="forgot-password.html" class="link-btn" id="forgot-link">忘记密码？</a>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" id="submit-btn">登 录</button>
+      </form>
+
+      <div class="flex-center gap-8 mt-16" style="font-size:13px">
+        <span class="muted">还没有账号？</span>
+        <a class="link-btn" href="register.html">立即注册（注册即登录）</a>
+      </div>
+
+      <div class="notice notice-cyan mt-24" style="padding:10px 13px">
+        <span class="icon">💡</span>
+        <div style="font-size:12px">
+          <b>原型演示提示</b>：密码输入 <b>任意内容</b> 即可登录成功；
+          连续输错 <b>5 次</b>（如留空点登录）可体验账号锁定；锁定后 10 秒解锁（原型加速演示）。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script>
+  /* 密码显示切换 */
+  qs('#pw-toggle').addEventListener('click', () => {
+    const inp = qs('#password');
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    qs('#pw-toggle').textContent = isPw ? '隐藏' : '显示';
+  });
+
+  /* 连错锁定模拟（文档口径：连错 5 次锁 5 分钟，原型加速为 10 秒） */
+  let failCount = 0;
+  let locked = false;
+  let lockTimer = null;
+
+  qs('#login-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (locked) { Toast.error('账号已锁定，请 5 分钟后重试'); return; }
+
+    const account = qs('#account').value.trim();
+    const password = qs('#password').value.trim();
+    let hasErr = false;
+
+    ['fi-account', 'fi-password'].forEach(id => qs('#' + id).classList.remove('has-error'));
+    if (!account) { qs('#fi-account').classList.add('has-error'); hasErr = true; }
+    if (!password) { qs('#fi-password').classList.add('has-error'); hasErr = true; }
+
+    if (hasErr || !password) {
+      /* 以"密码为空/错误"模拟登录失败 */
+      failCount++;
+      if (failCount >= 5) {
+        lockAccount();
+      } else {
+        Toast.error(`密码错误，还可尝试 ${5 - failCount} 次`);
+      }
+      return;
+    }
+
+    /* 登录成功 → 有 redirect 参数则回原意图页，默认首页 */
+    failCount = 0;
+    btnLoading(qs('#submit-btn'), () => {
+      Auth.login('林航同学');
+      Toast.success('登录成功，欢迎回来！');
+      const redirect = new URLSearchParams(location.search).get('redirect');
+      setTimeout(() => location.href = redirect || 'home.html', 500);
+    });
+  });
+
+  function lockAccount() {
+    locked = true;
+    failCount = 0;
+    let remain = 10;
+    const banner = qs('#lock-banner');
+    banner.style.display = 'block';
+    qs('#submit-btn').disabled = true;
+    qs('#lock-text').textContent = '账号已锁定，请 5 分钟后重试（原型加速：10 秒）';
+    Toast.error('账号已锁定，请 5 分钟后重试');
+    lockTimer = setInterval(() => {
+      remain--;
+      if (remain <= 0) {
+        clearInterval(lockTimer);
+        locked = false;
+        banner.style.display = 'none';
+        qs('#submit-btn').disabled = false;
+        Toast.success('锁定已解除，可以重新登录');
+      } else {
+        qs('#lock-text').textContent = `账号已锁定，请 5 分钟后重试（原型加速：剩余 ${remain} 秒）`;
+      }
+    }, 1000);
+  }
+
+  /* 频控演示：快速连点提交触发（文档：接口频控，阈值不外露） */
+  let submitTimes = [];
+  qs('#submit-btn').addEventListener('click', () => {
+    const now = Date.now();
+    submitTimes.push(now);
+    submitTimes = submitTimes.filter(t => now - t < 3000);
+    if (submitTimes.length > 6) {
+      Toast.warning('操作过于频繁，请稍后再试');
+      submitTimes = [];
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模型评测 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .eval-progress { display: none; margin: 14px 0; }
+  .eval-progress.show { display: block; }
+  .eval-progress .run-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); margin-bottom: 6px; }
+  .result-card .big {
+    font-family: var(--font-num); font-size: 44px; font-weight: 700;
+    color: var(--cyan-2); line-height: 1.15;
+  }
+  .result-card .big .unit { font-size: 16px; color: var(--ink-soft); margin-left: 4px; }
+  .result-sub { display: flex; gap: 28px; margin-top: 12px; flex-wrap: wrap; }
+  .result-sub .v { font-family: var(--font-num); font-size: 20px; font-weight: 700; }
+  .result-sub .l { font-size: 11px; color: var(--ink-soft); letter-spacing: .06em; }
+  .metric-note {
+    margin-top: 14px; padding: 11px 14px;
+    background: var(--paper-3); border-radius: 6px;
+    font-size: 12px; color: var(--ink-soft); line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="notice notice-cyan rise">
+      <span class="icon">◎</span>
+      <span>评测结果供 AI 质量分析；执行角色 = 内容运营。评测指标基线值开发阶段确定，仅用于观测趋势与回归对比。</span>
+    </div>
+
+    <div class="mt-16 rise rise-d1">
+      <div class="tabs">
+        <div class="tab active" data-tab="score">判分准确性评测</div>
+        <div class="tab" data-tab="itv">面试评分一致性评测</div>
+      </div>
+
+      <!-- 判分准确性评测 -->
+      <div class="tab-pane active" data-pane="score">
+        <div class="card card-pad">
+          <div class="kicker">Eval Set · 评测集管理</div>
+          <h3 class="mt-8">简答题判分准确性评测集</h3>
+          <div class="muted mt-8" style="font-size:12px">口径：准确率 = |AI 判分 − 人工标注| ≤ 1 分的样本数 / 评测样本总数（RAG 按评分要点清单判分）</div>
+          <div class="table-wrap mt-16">
+            <table class="tbl">
+              <thead>
+                <tr><th>评测集名称</th><th>样本数</th><th>状态</th><th>最近运行时间</th><th style="width:120px">操作</th></tr>
+              </thead>
+              <tbody id="score-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="eval-progress" id="score-progress">
+          <div class="run-label"><span id="score-run-text">正在运行评测…</span><span class="num" id="score-run-pct">0%</span></div>
+          <div class="progress-track"><div class="progress-fill" id="score-run-fill" style="width:0"></div></div>
+        </div>
+
+        <div id="score-result"></div>
+      </div>
+
+      <!-- 面试评分一致性评测 -->
+      <div class="tab-pane" data-pane="itv">
+        <div class="card card-pad">
+          <div class="kicker">Eval Set · 评测集管理</div>
+          <h3 class="mt-8">面试评分一致性评测集</h3>
+          <div class="muted mt-8" style="font-size:12px">口径：一致性系数 = AI 面试评分与人工面试官评分的皮尔逊相关系数；同时输出 ±5 分内一致率</div>
+          <div class="table-wrap mt-16">
+            <table class="tbl">
+              <thead>
+                <tr><th>评测集名称</th><th>样本数</th><th>状态</th><th>最近运行时间</th><th style="width:120px">操作</th></tr>
+              </thead>
+              <tbody id="itv-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="eval-progress" id="itv-progress">
+          <div class="run-label"><span id="itv-run-text">正在运行评测…</span><span class="num" id="itv-run-pct">0%</span></div>
+          <div class="progress-track"><div class="progress-fill" id="itv-run-fill" style="width:0"></div></div>
+        </div>
+
+        <div id="itv-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+renderAdminShell('model-eval', '模型评测');
+initTabs(qs('.page-wide'));
+
+/* ---------- 页面内联模拟数据（BR-P1-05） ---------- */
+const EVAL = {
+  score: {
+    sets: [
+      { id: 'e1', name: '简答题判分评测集 v1', samples: 320, status: '已就绪', last: '2026-11-25 14:30' },
+      { id: 'e2', name: '困难题判分专项集', samples: 120, status: '已就绪', last: '2026-11-20 10:12' },
+      { id: 'e3', name: '低置信度样本集', samples: 64, status: '未运行', last: '—' }
+    ],
+    running: false,
+    result: null
+  },
+  itv: {
+    sets: [
+      { id: 'e4', name: '面试评分一致性集 v1', samples: 180, status: '已就绪', last: '2026-11-24 16:20' },
+      { id: 'e5', name: '多面试官对照集', samples: 90, status: '未运行', last: '—' }
+    ],
+    running: false,
+    result: null
+  }
+};
+
+function renderTables() {
+  ['score', 'itv'].forEach(key => {
+    qs('#' + key + '-tbody').innerHTML = EVAL[key].sets.map(s => `
+      <tr>
+        <td><b>${s.name}</b></td>
+        <td class="num">${s.samples} 条</td>
+        <td>${s.status === '已就绪'
+          ? '<span class="badge badge-green">已就绪</span>'
+          : '<span class="badge badge-line">未运行</span>'}</td>
+        <td class="num muted">${s.last}</td>
+        <td><button class="btn btn-primary btn-sm" data-run="${key}" data-id="${s.id}" ${EVAL[key].running ? 'disabled' : ''}>运行评测</button></td>
+      </tr>`).join('');
+  });
+}
+
+function renderResult(key) {
+  const r = EVAL[key].result;
+  const host = qs('#' + key + '-result');
+  if (!r) {
+    renderEmpty(host, '尚未运行评测', '点击评测集右侧「运行评测」，运行完成后在此展示结果指标');
+    return;
+  }
+  if (key === 'score') {
+    host.innerHTML = `
+      <div class="card card-pad chart-card result-card">
+        <div class="flex-between wrap gap-12">
+          <div class="kicker">Result · 评测结果</div>
+          <span class="badge badge-amber">基线值开发阶段确定</span>
+        </div>
+        <div class="flex gap-24 wrap mt-16" style="align-items:flex-end">
+          <div>
+            <div class="stat-label">判分准确率</div>
+            <div class="big">${r.accuracy}<span class="unit">%</span></div>
+          </div>
+          <div class="result-sub">
+            <div><div class="v num">${r.samples}</div><div class="l">评测样本</div></div>
+            <div><div class="v num">${r.hit}</div><div class="l">一致样本（±1 分内）</div></div>
+            <div><div class="v num">${r.avgDiff}</div><div class="l">平均分差</div></div>
+            <div><div class="v num">${r.cost}s</div><div class="l">单样本平均耗时</div></div>
+          </div>
+        </div>
+        <div class="metric-note">
+          <b>指标口径</b>：判分准确率 = 与人工标注一致（|AI 得分 − 人工得分| ≤ 1）的样本数 ÷ 评测样本总数；
+          评测集基于简答题评分要点清单标注，结果供 AI 质量分析与提示词回归对比。评测集：${r.setName}。
+        </div>
+      </div>`;
+    return;
+  }
+  host.innerHTML = `
+    <div class="card card-pad chart-card result-card">
+      <div class="flex-between wrap gap-12">
+        <div class="kicker">Result · 评测结果</div>
+        <span class="badge badge-amber">基线值开发阶段确定</span>
+      </div>
+      <div class="flex gap-24 wrap mt-16" style="align-items:flex-end">
+        <div>
+          <div class="stat-label">评分一致性系数</div>
+          <div class="big">${r.coef}</div>
+        </div>
+        <div class="result-sub">
+          <div><div class="v num">${r.samples}</div><div class="l">评测样本</div></div>
+          <div><div class="v num">${r.inRange}<span class="unit" style="font-size:12px">%</span></div><div class="l">±5 分内一致率</div></div>
+          <div><div class="v num">${r.avgDiff}</div><div class="l">平均分差</div></div>
+          <div><div class="v num">${r.cost}s</div><div class="l">单样本平均耗时</div></div>
+        </div>
+      </div>
+      <div class="metric-note">
+        <b>指标口径</b>：一致性系数 = AI 面试评分与人工面试官评分的皮尔逊相关系数；±5 分内一致率 = |AI 评分 − 人工评分| ≤ 5 的样本占比；
+        评分聚合按百分制等权均值口径。评测集：${r.setName}。
+      </div>
+    </div>`;
+}
+
+/* ---------- 运行评测（进度条动画 → 结果卡） ---------- */
+function runEval(key, setId) {
+  const box = EVAL[key];
+  if (box.running) return;
+  const set = box.sets.find(s => s.id === setId);
+  if (!set) return;
+  box.running = true;
+  renderTables();
+
+  const progress = qs('#' + key + '-progress');
+  const fill = qs('#' + key + '-run-fill');
+  const pctEl = qs('#' + key + '-run-pct');
+  const textEl = qs('#' + key + '-run-text');
+  progress.classList.add('show');
+  textEl.textContent = '正在运行评测：' + set.name + '…';
+  fill.style.width = '0';
+  pctEl.textContent = '0%';
+
+  let pct = 0;
+  const timer = setInterval(() => {
+    pct = Math.min(100, pct + 8 + Math.round(Math.random() * 7));
+    fill.style.width = pct + '%';
+    pctEl.textContent = pct + '%';
+    if (pct >= 100) {
+      clearInterval(timer);
+      setTimeout(() => {
+        box.running = false;
+        set.last = '2026-11-27 刚刚';
+        set.status = '已就绪';
+        if (key === 'score') {
+          box.result = {
+            setName: set.name, samples: set.samples,
+            accuracy: set.samples === 64 ? 81.3 : 87.5,
+            hit: Math.round(set.samples * (set.samples === 64 ? 0.813 : 0.875)),
+            avgDiff: set.samples === 64 ? 1.2 : 0.7,
+            cost: 2.1
+          };
+        } else {
+          box.result = {
+            setName: set.name, samples: set.samples,
+            coef: set.samples === 90 ? 0.79 : 0.84,
+            inRange: set.samples === 90 ? 76.7 : 81.2,
+            avgDiff: 4.3, cost: 3.6
+          };
+        }
+        progress.classList.remove('show');
+        renderTables();
+        renderResult(key);
+        Toast.success('评测运行完成，结果已生成（供 AI 质量分析）');
+      }, 350);
+    }
+  }, 180);
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-run]');
+  if (!btn) return;
+  runEval(btn.dataset.run, btn.dataset.id);
+});
+
+renderTables();
+renderResult('score');
+renderResult('itv');
+</script>
+</body>
+</html>

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 配置管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .ver-current { font-family: var(--font-num); font-size: 17px; font-weight: 700; color: var(--cyan-2); }
+  .param-row {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 0; border-bottom: 1px dashed var(--line);
+  }
+  .param-row:last-child { border-bottom: none; }
+  .param-name { width: 150px; font-weight: 700; font-size: 13.5px; flex-shrink: 0; }
+  .param-ctrl { flex: 1; display: flex; align-items: center; gap: 14px; }
+  .param-val {
+    font-family: var(--font-num); font-size: 18px; font-weight: 700;
+    color: var(--amber-deep); min-width: 52px; text-align: right;
+  }
+  input[type="range"] {
+    flex: 1; max-width: 320px; accent-color: var(--cyan); cursor: pointer; height: 22px;
+  }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 15px 18px; margin-bottom: 10px;
+    border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--paper-2);
+  }
+  .switch-row .name { font-weight: 700; font-size: 14px; }
+  .switch-row .desc { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .score-dim { padding: 16px 0; border-bottom: 1px dashed var(--line); }
+  .score-dim:last-child { border-bottom: none; }
+  .score-dim .dim-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rename-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rename-box .input { height: 32px; width: 200px; }
+  .add-dim-form {
+    margin-top: 10px; padding: 14px; border: 1.5px dashed var(--line-strong);
+    border-radius: var(--radius); background: var(--paper-3);
+  }
+  .add-dim-form .form-item { margin-bottom: 10px; }
+  /* 提示词查看 / 编辑 */
+  .prompt-view {
+    white-space: pre-wrap; word-break: break-word;
+    font-family: Consolas, "Courier New", monospace; font-size: 12.5px; line-height: 1.9;
+    background: var(--paper-3); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; color: var(--ink-2); max-height: 340px; overflow-y: auto;
+  }
+  .prompt-edit { width: 100%; min-height: 260px; font-family: Consolas, "Courier New", monospace; font-size: 12.5px; line-height: 1.8; }
+  .his-link {
+    font-family: var(--font-num); font-size: 12.5px; font-weight: 700;
+    color: var(--cyan-2); background: none; border: none; padding: 0 2px; cursor: pointer;
+  }
+  .his-link:hover { color: var(--amber-deep); text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="flex-between wrap gap-12">
+      <div>
+        <div class="kicker">AI Config · AI 配置管理</div>
+        <h2 class="mt-8">提示词 · 评分 · 参数 · 开关</h2>
+      </div>
+    </div>
+
+    <div class="notice notice-cyan mt-16">
+      <span class="icon">ℹ</span>
+      <span>AI 配置统一在此维护：提示词版本切换、评分标准、模型参数与功能开关；关键变更均留操作日志。</span>
+    </div>
+
+    <div class="card card-pad mt-16">
+      <div class="tabs">
+        <button class="tab active" data-tab="prompt">提示词版本</button>
+        <button class="tab" data-tab="score">评分标准</button>
+        <button class="tab" data-tab="param">模型参数</button>
+        <button class="tab" data-tab="switch">功能开关</button>
+        <button class="tab" data-tab="exp">实验分组</button>
+      </div>
+
+      <!-- ① 提示词版本 -->
+      <div class="tab-pane active" data-pane="prompt">
+        <div class="notice notice-cyan">
+          <span class="icon">ℹ</span>
+          <span><strong>编辑保存即迭代新版本</strong>（旧版本转为历史留档），新版本仅对新会话生效、不影响进行中的面试会话；每次变更自动留痕。</span>
+        </div>
+        <div class="table-wrap mt-16">
+          <table class="tbl">
+            <thead>
+              <tr><th>功能点</th><th>当前版本</th><th>历史版本</th><th>说明</th><th style="width:150px">操作</th></tr>
+            </thead>
+            <tbody id="prompt-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ② 评分标准 -->
+      <div class="tab-pane" data-pane="score">
+        <div class="notice notice-cyan">
+          <span class="icon">ℹ</span>
+          <span>评分维度与评分标准用于面试逐题评分与报告分项分聚合（分项分 = 该维度各题维度分均值 × 10）。</span>
+        </div>
+        <div class="mt-16" id="score-list"></div>
+      </div>
+
+      <!-- ③ 模型参数 -->
+      <div class="tab-pane" data-pane="param">
+        <div class="notice notice-cyan">
+          <span class="icon">ℹ</span>
+          <span>模型参数作用于全部 AI 功能点（判分 / 面试 / 报告 / 推荐），保存后对新会话生效。</span>
+        </div>
+        <div class="mt-16">
+          <div class="param-row">
+            <div class="param-name">温度（Temperature）</div>
+            <div class="param-ctrl">
+              <input type="range" id="p-temp" min="0" max="2" step="0.1" value="0.7">
+              <div class="param-val num" id="p-temp-val">0.7</div>
+            </div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">最大 Token 数</div>
+            <div class="param-ctrl">
+              <input class="input num" id="p-tokens" type="number" min="256" max="32768" step="256" value="2048" style="max-width:200px">
+              <span class="muted" style="font-size:12px">单次 AI 调用输出上限（256 ~ 32768）</span>
+            </div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">Top-p</div>
+            <div class="param-ctrl">
+              <input type="range" id="p-topp" min="0" max="1" step="0.01" value="0.9">
+              <div class="param-val num" id="p-topp-val">0.90</div>
+            </div>
+          </div>
+          <div class="flex-between mt-24 wrap gap-12">
+            <span class="muted" style="font-size:12px">温度越高输出越发散；Top-p 控制采样累计概率截断。</span>
+            <button class="btn btn-primary" id="btn-save-param">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 功能开关 -->
+      <div class="tab-pane" data-pane="switch">
+        <div class="notice notice-amber" id="switch-notice">
+          <span class="icon">⚠</span>
+          <span><strong>关闭后前台对应入口隐藏并提示：功能暂不可用；开启后恢复。</strong></span>
+        </div>
+        <div class="mt-16" id="switch-list"></div>
+      </div>
+
+      <!-- ⑤ 实验分组 -->
+      <div class="tab-pane" data-pane="exp">
+        <div class="notice notice-amber">
+          <span class="icon">⚠</span>
+          <span><strong>P0 仅留配置位：分组配置管理在 P1。</strong>P1 实现 A/B 实验分组配置管理，不做分流实验。</span>
+        </div>
+        <div class="empty mt-16">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="26" stroke="#C3B99F" stroke-width="2.4"/>
+            <circle cx="32" cy="32" r="16" stroke="#0F8FA8" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <path d="M32 10V18M32 46V54M10 32H18M46 32H54" stroke="#C3B99F" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M32 22L37 32L32 42L27 32L32 22Z" fill="#E39B2D" opacity="0.85"/>
+          </svg>
+          <div class="empty-title">实验分组暂未开放</div>
+          <div style="font-size:12.5px">P0 阶段仅保留配置位，分组配置管理将在 P1 上线</div>
+          <button class="btn btn-primary btn-sm mt-8" id="btn-goto-exp">前往实验分组页</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('ai-config', 'AI 配置管理');
+  initTabs();
+
+  /* ---------- ① 提示词版本（BR-AI-01） ---------- */
+  const prompts = [
+    {
+      key: 'judge', name: '判分', ver: 3, history: [3, 2, 1], desc: '简答题 AI 判分（RAG 检索评分要点）',
+      versions: {
+        3: `你是「智学航线」的简答题判分助手，依据题目附带的评分要点清单判分。
+1. 逐条核对学员作答与评分要点：命中得对应分值，遗漏不得分；
+2. 同义表述、意思相近视为命中；完全偏题记 0 分；
+3. 输出 JSON：{ score: 0-10, hit: [命中要点], miss: [遗漏要点], comment: "一句话评语" }；
+4. 满分 10 分，≥6 记为通过；置信度低于 0.6 时输出 lowConfidence: true 供人工复核。`,
+        2: `你是「智学航线」的简答题判分助手，依据题目附带的评分要点清单判分。
+1. 逐条核对学员作答与评分要点：命中得对应分值，遗漏不得分；
+2. 同义表述视为命中；完全偏题记 0 分；
+3. 输出 JSON：{ score: 0-10, hit: [命中要点], miss: [遗漏要点] }；
+4. 满分 10 分，≥6 记为通过。`,
+        1: `你是简答题判分助手。阅读题目、参考答案与学员作答，给出 0-10 分的得分，只输出分数。`
+      }
+    },
+    {
+      key: 'interview', name: '面试提问与追问', ver: 2, history: [2, 1], desc: '面试出题、追问决策与控场话术',
+      versions: {
+        2: `你是「智学航线」的 AI 面试官。当前题目：{{question}}，候选人上一题得分：{{prev_score}}。
+1. 提问清晰简洁，一次只问一个问题；
+2. 候选人回答过浅时追问一层（同一题最多追问 2 次）；
+3. 候选人跑题时礼貌拉回主题；
+4. 输出 JSON：{ next_question, followup: true/false, control_note }。`,
+        1: `你是 AI 面试官。按给定题目依次提问，每次只问一个问题，等待候选人回答后继续。`
+      }
+    },
+    {
+      key: 'report', name: '报告生成', ver: 2, history: [2, 1], desc: '面试报告：优势 / 不足 / 知识漏洞 / 推荐',
+      versions: {
+        2: `你是「智学航线」的面试报告生成器。依据评分结果与逐题作答输出结构化报告：
+1. 优势 / 不足 各 2-3 条，必须结合具体题例；
+2. 知识漏洞列出对应知识点标签；
+3. 推荐内容从课程 / 练习库选取，每条附一句推荐理由；
+4. 语气客观、可执行，避免空话套话。`,
+        1: `你是面试报告生成器。根据评分结果输出：优势、不足、知识漏洞、推荐四个板块，每板块 2-3 条。`
+      }
+    },
+    {
+      key: 'rec', name: '推荐', ver: 1, history: [1], desc: '学习推荐理由与内容匹配',
+      versions: {
+        1: `你是「智学航线」的学习推荐引擎。基于学员知识点掌握度与错题记录推荐下一学习内容：
+1. 优先推荐薄弱知识点对应的课程或练习；
+2. 每条推荐给出理由（关联的薄弱点 / 错题）；
+3. 最多 3 条，按优先级排序。`
+      }
+    }
+  ];
+
+  function renderPrompts() {
+    qs('#prompt-tbody').innerHTML = prompts.map(p => {
+      const hasVer = p.history.length > 0;
+      /* 版本列表含当前生效版本：生效行显徽章，其余行给「设为生效」入口（T-28） */
+      const his = p.history.slice().sort((a, b) => b - a);
+      return `
+      <tr>
+        <td><b>${p.name}</b><div class="muted" style="font-size:11.5px">${p.desc}</div></td>
+        <td>${hasVer
+          ? `<span class="ver-current">v${p.ver}</span> <span class="badge badge-green">生效中</span>`
+          : '<span class="muted">未配置</span>'}</td>
+        <td>${his.length
+          ? his.map(v => v === p.ver
+            ? `<div style="white-space:nowrap;margin:2px 0"><span class="num">v${v}</span> <span class="badge badge-green">生效中</span></div>`
+            : `<div style="white-space:nowrap;margin:2px 0"><button type="button" class="his-link" data-hisview="${p.key}" data-ver="${v}">v${v}</button> <button type="button" class="btn btn-ghost btn-sm" data-setactive="${p.key}" data-ver="${v}">设为生效</button></div>`).join('')
+          : '<span class="muted">无</span>'}</td>
+        <td class="muted" style="font-size:12px">新版本仅对新会话生效</td>
+        <td style="white-space:nowrap">${hasVer
+          ? `<button class="btn btn-ghost btn-sm" data-view="${p.key}">查看</button> <button class="btn btn-primary btn-sm" data-edit="${p.key}">编辑</button>`
+          : `<button class="btn btn-accent btn-sm" data-add="${p.key}">新增</button>`}</td>
+      </tr>`;
+    }).join('');
+
+    qsa('[data-view]').forEach(b => b.addEventListener('click', () => {
+      const p = prompts.filter(x => x.key === b.dataset.view)[0];
+      openPromptView(p, p.ver);
+    }));
+    qsa('[data-edit],[data-add]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.edit || b.dataset.add;
+      openPromptEdit(prompts.filter(x => x.key === key)[0]);
+    }));
+    qsa('[data-hisview]').forEach(b => b.addEventListener('click', () => {
+      const p = prompts.filter(x => x.key === b.dataset.hisview)[0];
+      openPromptView(p, +b.dataset.ver);
+    }));
+    /* 设为生效：二次确认后切换，行内徽章与按钮随重渲染对调 */
+    qsa('[data-setactive]').forEach(b => b.addEventListener('click', () => {
+      const p = prompts.filter(x => x.key === b.dataset.setactive)[0];
+      const v = +b.dataset.ver;
+      Confirm.open({
+        title: '设为生效版本',
+        body: '将该版本设为当前生效版本，立即对新会话生效？',
+        okText: '设为生效',
+        onOk() {
+          p.ver = v;
+          renderPrompts();
+          Toast.success('已切换生效版本');
+        }
+      });
+    }));
+  }
+
+  /* ---------- 提示词查看（指定版本只读） / 编辑保存即迭代新版本 ---------- */
+  function openModal(inner) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = inner.indexOf('modal-head') > -1 && inner.indexOf('class="modal"') === -1
+      ? `<div class="modal">${inner}</div>` : inner;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    return overlay;
+  }
+
+  function openPromptView(p, ver) {
+    const isCur = ver === p.ver;
+    const overlay = openModal(`
+      <div class="modal" style="width:640px;max-width:92vw">
+        <div class="modal-head"><div class="modal-title">查看提示词 · ${p.name} <span class="num">v${ver}</span> ${isCur ? '<span class="badge badge-green">生效中</span>' : '<span class="badge badge-amber">历史版本</span>'}</div></div>
+        <div class="modal-body">
+          <div class="muted" style="font-size:12.5px">${p.desc}</div>
+          <div class="prompt-view mt-12" id="pv-body"></div>
+          <div class="muted mt-8" style="font-size:11.5px">${isCur ? '当前生效版本；修改请点列表中的「编辑」，保存后自动迭代新版本。' : '历史版本为只读留档。'}</div>
+        </div>
+        <div class="modal-foot"><button class="btn btn-ghost" data-act="cancel">关闭</button></div>
+      </div>`);
+    qs('#pv-body', overlay).textContent = p.versions[ver] || '（该版本正文未留档）';
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+  }
+
+  function openPromptEdit(p) {
+    const hasVer = p.history.length > 0;
+    const newV = hasVer ? Math.max.apply(null, p.history) + 1 : 1;
+    const overlay = openModal(`
+      <div class="modal" style="width:640px;max-width:92vw">
+        <div class="modal-head"><div class="modal-title">${hasVer ? '编辑' : '新增'}提示词 · ${p.name} <span class="num">${hasVer ? `→ v${newV}` : 'v1'}</span></div></div>
+        <div class="modal-body">
+          <div class="notice notice-cyan" style="margin-bottom:12px"><span class="icon">ℹ</span>
+            <span>${hasVer
+              ? `保存后自动迭代为 <b>v${newV}</b>：当前 <b>v${p.ver}</b> 转为历史留档，v${newV} 立即生效（仅对新会话）。`
+              : `保存后创建首个版本 <b>v1</b> 并立即生效（仅对新会话）。`}</span></div>
+          <textarea class="textarea prompt-edit" id="pe-body">${hasVer ? (p.versions[p.ver] || '') : ''}</textarea>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="save">${hasVer ? '保存并迭代' : '创建并生效'}</button>
+        </div>
+      </div>`);
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('[data-act="save"]', overlay).addEventListener('click', () => {
+      const val = qs('#pe-body', overlay).value.trim();
+      if (!val) { Toast.error('提示词内容不能为空'); return; }
+      const oldVer = p.ver;
+      p.versions[newV] = val;
+      if (p.history.indexOf(newV) < 0) p.history.push(newV);
+      p.ver = newV;
+      overlay.remove();
+      renderPrompts();
+      Toast.success(hasVer
+        ? `已保存并迭代为 v${newV}（v${oldVer} 转为历史留档，仅对新会话生效）`
+        : '已创建 v1 并生效（仅对新会话生效）');
+    });
+  }
+
+  /* ---------- ② 评分标准（BR-AI-02） ---------- */
+  const scoreDims = [
+    { name: '知识深度', text: '考察概念理解与原理掌握：能讲清机制、边界与权衡得 8~10 分；仅复述概念得 4~7 分；明显错误得 0~3 分。' },
+    { name: '逻辑表达', text: '考察结构化表达：先结论后展开、层次清晰得 8~10 分；基本通顺但松散得 4~7 分；混乱难懂得 0~3 分。' },
+    { name: '实战经验', text: '考察真实项目沉淀：有具体场景、数据与取舍得 8~10 分；泛泛而谈得 4~7 分；无实践支撑得 0~3 分。' },
+    { name: '岗位匹配', text: '考察与目标岗位 JD 的契合度：核心要求全覆盖得 8~10 分；部分覆盖得 4~7 分；偏差较大得 0~3 分。' }
+  ];
+
+  function renderScore() {
+    qs('#score-list').innerHTML = scoreDims.map((d, i) => `
+      <div class="score-dim">
+        <div class="flex-between wrap gap-8">
+          <label class="form-label" style="margin:0" data-dimname="${i}">${d.name}</label>
+          <div class="dim-actions">
+            <button class="btn btn-ghost btn-sm" data-rename="${i}">改名</button>
+            <button class="btn btn-danger btn-sm" data-deldim="${i}">删除</button>
+            <button class="btn btn-primary btn-sm" data-savescore="${i}">保存</button>
+          </div>
+        </div>
+        <textarea class="textarea mt-8" data-scoretext="${i}" rows="3">${d.text}</textarea>
+      </div>`).join('') + `
+      <div class="score-dim">
+        <button class="btn btn-ghost btn-sm" id="btn-add-dim">＋ 新增维度</button>
+        <div class="add-dim-form" id="add-dim-form" style="display:none">
+          <div class="form-item" id="add-item-name">
+            <label class="form-label">维度名称<span class="req">*</span></label>
+            <input class="input" id="new-dim-name" placeholder="如：学习潜力" maxlength="20">
+            <div class="form-error">维度名称不能为空</div>
+          </div>
+          <div class="form-item" id="add-item-text">
+            <label class="form-label">默认标准文本<span class="req">*</span></label>
+            <textarea class="textarea" id="new-dim-text" rows="3" placeholder="请输入该维度的评分标准（8~10 / 4~7 / 0~3 分档描述）"></textarea>
+            <div class="form-error">默认标准文本不能为空</div>
+          </div>
+          <div class="flex gap-8">
+            <button class="btn btn-primary btn-sm" id="btn-confirm-dim">确定新增</button>
+            <button class="btn btn-ghost btn-sm" id="btn-cancel-dim">取消</button>
+          </div>
+        </div>
+      </div>`;
+
+    qsa('[data-savescore]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.savescore;
+      const val = qs(`[data-scoretext="${i}"]`).value.trim();
+      if (!val) { Toast.error('评分标准文本不能为空'); return; }
+      scoreDims[i].text = val;
+      Toast.success(`「${scoreDims[i].name}」评分标准已保存并留痕`);
+    }));
+
+    /* 改名：内联编辑，校验空名与重名（原位替换，不影响其他行未保存文本） */
+    qsa('[data-rename]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.rename;
+      const lab = qs(`[data-dimname="${i}"]`);
+      if (!lab || lab.dataset.editing === '1') return;
+      const old = scoreDims[i].name;
+      lab.dataset.editing = '1';
+      const makeLabel = (txt) => {
+        const l = document.createElement('label');
+        l.className = 'form-label';
+        l.style.margin = '0';
+        l.setAttribute('data-dimname', i);
+        l.textContent = txt;
+        return l;
+      };
+      const box = document.createElement('span');
+      box.className = 'rename-box';
+      box.innerHTML = `<input class="input" id="rename-input" value="${old}" maxlength="20">
+        <button class="btn btn-primary btn-sm" data-rn-ok>完成</button>
+        <button class="btn btn-ghost btn-sm" data-rn-cancel>取消</button>`;
+      lab.replaceWith(box);
+      const input = qs('#rename-input', box);
+      input.focus();
+      input.select();
+      const restore = () => box.replaceWith(makeLabel(old));
+      qs('[data-rn-cancel]', box).addEventListener('click', restore);
+      qs('[data-rn-ok]', box).addEventListener('click', () => {
+        const val = input.value.trim();
+        if (!val) { Toast.error('维度名称不能为空'); return; }
+        if (scoreDims.some((d, j) => j !== i && d.name === val)) {
+          Toast.error(`已存在同名评分维度「${val}」`);
+          return;
+        }
+        scoreDims[i].name = val;
+        box.replaceWith(makeLabel(val));
+        Toast.success(`已改名为「${val}」并留痕`);
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); qs('[data-rn-ok]', box).click(); }
+        if (e.key === 'Escape') restore();
+      });
+    }));
+
+    /* 删除：Confirm 二次确认，至少保留 1 个维度 */
+    qsa('[data-deldim]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.deldim;
+      if (scoreDims.length <= 1) { Toast.warning('至少保留 1 个评分维度'); return; }
+      Confirm.open({
+        title: '删除评分维度',
+        body: `确定删除评分维度「<b>${scoreDims[i].name}</b>」吗？删除后报告分项分不再聚合该维度。`,
+        okText: '删除',
+        danger: true,
+        onOk() {
+          const removed = scoreDims[i].name;
+          scoreDims.splice(i, 1);
+          renderScore();
+          Toast.success(`已删除评分维度「${removed}」并留痕`);
+        }
+      });
+    }));
+
+    /* 新增维度：输入名称 + 默认标准文本，校验重名 */
+    qs('#btn-add-dim').addEventListener('click', () => {
+      const form = qs('#add-dim-form');
+      form.style.display = form.style.display === 'none' ? '' : 'none';
+      qs('#add-item-name').classList.remove('has-error');
+      qs('#add-item-text').classList.remove('has-error');
+    });
+    qs('#btn-cancel-dim').addEventListener('click', () => { qs('#add-dim-form').style.display = 'none'; });
+    qs('#btn-confirm-dim').addEventListener('click', () => {
+      const name = qs('#new-dim-name').value.trim();
+      const text = qs('#new-dim-text').value.trim();
+      let ok = true;
+      if (!name) { qs('#add-item-name').classList.add('has-error'); ok = false; }
+      else qs('#add-item-name').classList.remove('has-error');
+      if (!text) { qs('#add-item-text').classList.add('has-error'); ok = false; }
+      else qs('#add-item-text').classList.remove('has-error');
+      if (!ok) { Toast.error('请完善必填项后再新增'); return; }
+      if (scoreDims.some(d => d.name === name)) { Toast.error(`已存在同名评分维度「${name}」`); return; }
+      scoreDims.push({ name: name, text: text });
+      renderScore();
+      Toast.success(`已新增评分维度「${name}」并留痕`);
+    });
+  }
+
+  /* ---------- ③ 模型参数（BR-AI-03） ---------- */
+  const tempEl = qs('#p-temp'), toppEl = qs('#p-topp');
+  tempEl.addEventListener('input', () => {
+    qs('#p-temp-val').textContent = (+tempEl.value).toFixed(1);
+  });
+  toppEl.addEventListener('input', () => {
+    qs('#p-topp-val').textContent = (+toppEl.value).toFixed(2);
+  });
+  qs('#btn-save-param').addEventListener('click', () => {
+    const tokens = +qs('#p-tokens').value;
+    if (!tokens || tokens < 256 || tokens > 32768) {
+      Toast.error('最大 Token 数须在 256 ~ 32768 之间');
+      return;
+    }
+    Toast.success(`模型参数已保存（温度 ${(+tempEl.value).toFixed(1)} · Token ${tokens} · Top-p ${(+toppEl.value).toFixed(2)}）`);
+  });
+
+  /* ---------- ④ 功能开关（BR-AI-04） ---------- */
+  const features = [
+    { key: 'judge', name: 'AI 判分', desc: '简答题 AI 判分与命中要点展示', on: true },
+    { key: 'interview', name: 'AI 面试', desc: 'AI 模拟面试（提问 / 追问 / 评分）', on: true },
+    { key: 'report', name: 'AI 报告', desc: '面试报告生成（优势 / 不足 / 漏洞 / 推荐）', on: true },
+    { key: 'rec', name: 'AI 推荐', desc: '个性化学习推荐', on: true }
+  ];
+
+  function renderSwitches() {
+    qs('#switch-list').innerHTML = features.map(f => `
+      <div class="switch-row">
+        <div>
+          <div class="name">${f.name}</div>
+          <div class="desc">${f.desc}</div>
+        </div>
+        <div class="flex-center gap-12">
+          <span class="badge ${f.on ? 'badge-green' : 'badge-ink'}">${f.on ? '已开启' : '已关闭'}</span>
+          <label class="switch">
+            <input type="checkbox" data-feat="${f.key}" ${f.on ? 'checked' : ''}>
+            <span class="track"></span>
+          </label>
+        </div>
+      </div>`).join('');
+
+    qsa('[data-feat]').forEach(c => c.addEventListener('change', () => {
+      const f = features.filter(x => x.key === c.dataset.feat)[0];
+      f.on = c.checked;
+      renderSwitches();
+      if (!f.on) {
+        Toast.warning(`已关闭「${f.name}」，前台对应入口隐藏并提示：功能暂不可用`);
+      } else {
+        Toast.success(`已开启「${f.name}」，前台对应入口恢复`);
+      }
+    }));
+  }
+
+  /* ---------- ⑤ 实验分组（BR-P1-07 配置位） ---------- */
+  qs('#btn-goto-exp').addEventListener('click', () => { location.href = 'experiments.html'; });
+
+  /* ---------- 初始渲染 ---------- */
+  renderPrompts();
+  renderScore();
+  renderSwitches();
+</script>
+</body>
+</html>

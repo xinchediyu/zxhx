@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验分组 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .split-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); background: var(--paper-3); min-width: 130px; }
+  .split-bar i { display: block; height: 100%; }
+  .split-bar .a { background: var(--cyan); }
+  .split-bar .b { background: var(--amber); }
+  .traffic-slider { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-bar .input, .filter-bar .select { width: 180px; height: 36px; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="section-head flex-between wrap gap-12 rise">
+      <div>
+        <div class="kicker">Experiments · 实验分组</div>
+        <h2>A/B 实验分组配置</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-create">＋ 新建实验</button>
+    </div>
+
+    <div class="notice notice-amber mb-16">
+      <span class="icon">⚠</span>
+      <div><b>P1 范围说明：</b>P1 仅实现分组配置管理，<b>不做分流实验</b>（实验用途与分流范围未定）。</div>
+    </div>
+
+    <!-- 统计卡 -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">实验总数</div>
+        <div class="stat-value num" id="stat-total">0</div>
+        <div class="stat-foot">全部分组配置（含已停止）</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">运行中</div>
+        <div class="stat-value num cyan" id="stat-running">0</div>
+        <div class="stat-foot">仅配置管理，不实际分流</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">已停止</div>
+        <div class="stat-value num amber" id="stat-stopped">0</div>
+        <div class="stat-foot">可重新启动或删除</div>
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input" id="f-keyword" placeholder="搜索实验名称">
+        <select class="select" id="f-status">
+          <option value="">全部状态</option>
+          <option value="running">运行中</option>
+          <option value="stopped">已停止</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-reset-filter">重置筛选</button>
+      </div>
+    </div>
+
+    <!-- 表格 -->
+    <div id="exp-list"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>需求口径：BR-P1-07 实验分组</span>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('experiments', '实验分组');
+
+  const PAGE_SIZE = 5;
+  const TYPE_BADGE = { running: 'badge-green', stopped: 'badge-line' };
+  const TYPE_TEXT = { running: '运行中', stopped: '已停止' };
+
+  let experiments = [
+    { id: 'e1', name: '首页推荐文案实验', labelA: '对照组', labelB: '兴趣优先', trafficA: 50, status: 'running', created: '2026-11-18 10:24', desc: '验证兴趣优先文案对课程点击率的影响（仅分组配置，不做分流）。' },
+    { id: 'e2', name: '刷题页布局实验', labelA: '经典布局', labelB: '紧凑布局', trafficA: 30, status: 'running', created: '2026-11-20 15:02', desc: '对比两种刷题页布局对单轮完成率的差异。' },
+    { id: 'e3', name: '面试报告样式实验', labelA: '报告 V1', labelB: '报告 V2', trafficA: 50, status: 'stopped', created: '2026-11-12 09:40', desc: '新版面试报告样式灰度对比，已暂停。' },
+    { id: 'e4', name: '注册引导文案实验', labelA: '对照组', labelB: '价值主张', trafficA: 70, status: 'stopped', created: '2026-11-08 16:18', desc: '注册页引导文案实验配置。' },
+    { id: 'e5', name: '错题复习提醒实验', labelA: '不提醒', labelB: '每日提醒', trafficA: 40, status: 'running', created: '2026-11-22 11:05', desc: '复习提醒对错题消化率的影响（仅分组配置）。' },
+    { id: 'e6', name: '路线卡片样式实验', labelA: '卡片 V1', labelB: '卡片 V2', trafficA: 60, status: 'running', created: '2026-11-25 14:30', desc: '学习路线列表卡片样式对比实验。' }
+  ];
+
+  let filters = { keyword: '', status: '' };
+  let page = 1;
+  let seq = 7;
+
+  /* ---------- 筛选 / 分页 ---------- */
+  function filtered() {
+    return experiments.filter(e =>
+      (!filters.keyword || e.name.indexOf(filters.keyword) >= 0) &&
+      (!filters.status || e.status === filters.status)
+    );
+  }
+
+  function renderStats() {
+    qs('#stat-total').textContent = experiments.length;
+    qs('#stat-running').textContent = experiments.filter(e => e.status === 'running').length;
+    qs('#stat-stopped').textContent = experiments.filter(e => e.status === 'stopped').length;
+  }
+
+  function renderTable() {
+    const rows = filtered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const host = qs('#exp-list');
+
+    if (!rows.length) {
+      renderEmpty(host, '没有匹配的实验', '调整筛选条件，或点击右上角「新建实验」创建分组配置',
+        '<button class="btn btn-primary btn-sm mt-8" onclick="openExpModal()">新建实验</button>');
+      return;
+    }
+
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>实验名称</th><th>分组（A/B）</th><th>流量占比</th><th>状态</th><th>创建时间</th><th style="width:190px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slice.map(e => `
+              <tr>
+                <td>
+                  <b style="font-size:13px">${e.name}</b>
+                  <div class="muted" style="font-size:11.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.desc || ''}</div>
+                </td>
+                <td>
+                  <span class="badge badge-cyan">A · ${e.labelA}</span>
+                  <span class="badge badge-amber">B · ${e.labelB}</span>
+                </td>
+                <td>
+                  <div class="num" style="font-size:12px;font-weight:700">A ${e.trafficA}% / B ${100 - e.trafficA}%</div>
+                  <div class="split-bar mt-8"><i class="a" style="width:${e.trafficA}%"></i><i class="b" style="width:${100 - e.trafficA}%"></i></div>
+                </td>
+                <td><span class="badge ${TYPE_BADGE[e.status]}">${TYPE_TEXT[e.status]}</span></td>
+                <td class="num muted" style="font-size:12px">${e.created}</td>
+                <td>
+                  <button class="link-btn" data-act="edit" data-id="${e.id}">编辑</button>
+                  <button class="link-btn" data-act="toggle" data-id="${e.id}">${e.status === 'running' ? '停止' : '启动'}</button>
+                  <button class="link-btn danger" data-act="del" data-id="${e.id}">删除</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  function renderPagination(pages) {
+    let btns = '';
+    for (let i = 1; i <= pages; i++) {
+      btns += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    return `
+      <div class="pagination">
+        <button class="page-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${btns}
+        <button class="page-btn" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+  }
+
+  function render() { renderStats(); renderTable(); }
+
+  /* ---------- 行内操作 ---------- */
+  qs('#exp-list').addEventListener('click', (e) => {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.disabled) {
+      page = parseInt(pageBtn.dataset.page, 10) || 1;
+      renderTable();
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const item = experiments.find(x => x.id === btn.dataset.id);
+    if (!item) return;
+    const act = btn.dataset.act;
+
+    if (act === 'edit') { openExpModal(item); return; }
+
+    if (act === 'toggle') {
+      const stopping = item.status === 'running';
+      Confirm.open({
+        title: stopping ? '停止实验' : '启动实验',
+        body: stopping
+          ? `确定停止实验「${item.name}」吗？停止后不再展示为运行中。`
+          : `确定启动实验「${item.name}」吗？启动后仅更新分组配置状态（不做分流）。`,
+        okText: stopping ? '停止' : '启动',
+        danger: stopping,
+        onOk() {
+          item.status = stopping ? 'stopped' : 'running';
+          render();
+          Toast.success(stopping ? '实验已停止' : '实验已启动');
+        }
+      });
+      return;
+    }
+
+    if (act === 'del') {
+      Confirm.open({
+        title: '删除实验',
+        body: `确定删除实验「${item.name}」吗？删除为逻辑删除，数据保留可恢复。`,
+        okText: '删除',
+        danger: true,
+        onOk() {
+          experiments = experiments.filter(x => x.id !== item.id);
+          render();
+          Toast.success('实验已删除（逻辑删除，可恢复）');
+        }
+      });
+    }
+  });
+
+  /* ---------- 筛选事件（变更后页码重置第 1 页） ---------- */
+  qs('#f-keyword').addEventListener('input', (e) => {
+    filters.keyword = e.target.value.trim();
+    page = 1;
+    renderTable();
+  });
+  qs('#f-status').addEventListener('change', (e) => {
+    filters.status = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#btn-reset-filter').addEventListener('click', () => {
+    filters = { keyword: '', status: '' };
+    qs('#f-keyword').value = '';
+    qs('#f-status').value = '';
+    page = 1;
+    renderTable();
+    Toast.success('已重置筛选条件');
+  });
+
+  /* ---------- 新建 / 编辑弹窗 ---------- */
+  function openExpModal(item) {
+    const isEdit = !!item;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head"><div class="modal-title">${isEdit ? '编辑实验' : '新建实验'}</div></div>
+        <div class="modal-body">
+          <div class="form-item" id="me-name">
+            <label class="form-label">实验名称<span class="req">*</span></label>
+            <input class="input" id="exp-name" placeholder="如：首页推荐文案实验" value="${isEdit ? item.name : ''}">
+            <div class="form-error">实验名称不能为空</div>
+          </div>
+          <div class="form-item">
+            <label class="form-label">分组标签（A / B）</label>
+            <div class="flex gap-8">
+              <input class="input" id="exp-label-a" placeholder="A 组标签" value="${isEdit ? item.labelA : '对照组'}">
+              <input class="input" id="exp-label-b" placeholder="B 组标签" value="${isEdit ? item.labelB : '实验组'}">
+            </div>
+            <div class="form-hint">如：对照组 / 实验组、经典布局 / 紧凑布局</div>
+          </div>
+          <div class="form-item">
+            <label class="form-label">流量占比（A / B 合计 100%）</label>
+            <input type="range" class="traffic-slider" id="exp-traffic" min="0" max="100" step="5" value="${isEdit ? item.trafficA : 50}">
+            <div class="flex-between mt-8">
+              <span class="badge badge-cyan" id="exp-ta">A 50%</span>
+              <span class="badge badge-amber" id="exp-tb">B 50%</span>
+            </div>
+            <div class="split-bar mt-8"><i class="a" id="exp-bar-a" style="width:50%"></i><i class="b" id="exp-bar-b" style="width:50%"></i></div>
+          </div>
+          <div class="form-item">
+            <label class="form-label">说明</label>
+            <textarea class="textarea" id="exp-desc" rows="3" placeholder="实验目的与备注（仅配置管理，不做分流）">${isEdit ? item.desc : ''}</textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="ok">${isEdit ? '保存' : '创建'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+
+    /* 流量占比滑杆联动（A + B = 100%） */
+    const slider = qs('#exp-traffic', overlay);
+    const syncTraffic = () => {
+      const a = parseInt(slider.value, 10);
+      qs('#exp-ta', overlay).textContent = 'A ' + a + '%';
+      qs('#exp-tb', overlay).textContent = 'B ' + (100 - a) + '%';
+      qs('#exp-bar-a', overlay).style.width = a + '%';
+      qs('#exp-bar-b', overlay).style.width = (100 - a) + '%';
+    };
+    slider.addEventListener('input', syncTraffic);
+    syncTraffic();
+
+    /* 表单即时校验 */
+    const nameInput = qs('#exp-name', overlay);
+    const nameItem = qs('#me-name', overlay);
+    const checkName = (show) => {
+      const ok = nameInput.value.trim().length > 0;
+      nameItem.classList.toggle('has-error', !ok && !!show);
+      nameInput.classList.toggle('error', !ok && !!show);
+      return ok;
+    };
+    nameInput.addEventListener('input', () => checkName(false));
+    nameInput.addEventListener('blur', () => checkName(true));
+
+    qs('[data-act="ok"]', overlay).addEventListener('click', () => {
+      if (!checkName(true)) {
+        Toast.error('请填写实验名称');
+        nameInput.focus();
+        return;
+      }
+      const data = {
+        name: nameInput.value.trim(),
+        labelA: qs('#exp-label-a', overlay).value.trim() || 'A 组',
+        labelB: qs('#exp-label-b', overlay).value.trim() || 'B 组',
+        trafficA: parseInt(slider.value, 10),
+        desc: qs('#exp-desc', overlay).value.trim()
+      };
+      if (isEdit) {
+        Object.assign(item, data);
+        Toast.success('实验配置已更新');
+      } else {
+        experiments.unshift({
+          id: 'e' + (seq++),
+          status: 'stopped',
+          created: '2026-11-27 ' + new Date().toTimeString().slice(0, 5),
+          name: data.name, labelA: data.labelA, labelB: data.labelB,
+          trafficA: data.trafficA, desc: data.desc
+        });
+        page = 1;
+        Toast.success('实验已创建（默认「已停止」，可手动启动）');
+      }
+      close();
+      render();
+    });
+  }
+  window.openExpModal = openExpModal;
+
+  qs('#btn-create').addEventListener('click', () => openExpModal(null));
+
+  render();
+</script>
+</body>
+</html>

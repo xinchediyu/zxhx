@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>内容管理 — 管理后台 | 智学航线</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .batch-bar {
+    display: none; align-items: center; gap: 12px;
+    padding: 10px 16px; margin-bottom: 12px;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    border-radius: var(--radius); font-size: 13px;
+  }
+  .batch-bar.show { display: flex; }
+  .batch-bar .cnt { font-family: var(--font-num); font-weight: 700; color: var(--cyan-2); }
+  .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-bar .input, .filter-bar .select { height: 36px; width: auto; }
+  .filter-bar .kw { width: 220px; }
+  .tree-child { padding-left: 26px; position: relative; }
+  .tree-child::before {
+    content: ""; position: absolute; left: 10px; top: -4px; bottom: 50%;
+    border-left: 1.5px dashed var(--line-strong); border-bottom: 1.5px dashed var(--line-strong);
+    width: 12px;
+  }
+  .stage-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; margin: 2px 4px 2px 0; border-radius: 4px;
+    background: var(--paper-3); border: 1px solid var(--line);
+    font-size: 11.5px; color: var(--ink-2); white-space: nowrap;
+  }
+  .stage-chip .seq {
+    width: 15px; height: 15px; border-radius: 50%; background: var(--ink); color: var(--paper);
+    font-family: var(--font-num); font-size: 9.5px; display: flex; align-items: center; justify-content: center;
+  }
+  .emoji-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .emoji-btn {
+    width: 38px; height: 38px; border-radius: 8px; font-size: 19px; cursor: pointer;
+    border: 1.5px solid var(--line-strong); background: var(--paper-2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .emoji-btn:hover { border-color: var(--cyan); background: var(--cyan-tint); }
+  .emoji-btn.active { border-color: var(--amber); background: var(--amber-tint); box-shadow: inset 0 0 0 1px var(--amber); }
+  .sort-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--paper-2); margin-bottom: 8px;
+  }
+  .sort-row .seq {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--cyan); color: #fff;
+    font-family: var(--font-num); font-weight: 700; font-size: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .sort-row .nm { flex: 1; font-size: 13px; font-weight: 600; }
+  .preview-box {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper-3); padding: 14px 16px; font-size: 13px; line-height: 1.9;
+  }
+  /* 知识点标签池（与 question-edit.html 交互风格一致） */
+  .kp-pool .tag { cursor: pointer; opacity: .55; }
+  .kp-pool .tag.on { opacity: 1; border-style: solid; background: var(--cyan); color: #fff; border-color: var(--cyan); }
+  .level-radio { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .level-radio label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+  .level-radio input { accent-color: var(--cyan); }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="section-head">
+      <div class="kicker">Content · 内容管理</div>
+      <h2 class="mt-8">内容池与路线编排</h2>
+      <p class="muted mt-8" style="font-size:12.5px">
+        内容组织：学科 → 阶段 → 课程 → 知识点；路线 = 对阶段的有序引用编排。
+        统一状态机：草稿 → 已发布 → 已下线（已下线可重新发布）；删除均为逻辑删除，关键引用禁止删除（BR-CONT-07）。
+      </p>
+    </div>
+
+    <!-- Tab 导航 -->
+    <div class="tabs" id="content-tabs">
+      <div class="tab active" data-tab="subject">学科</div>
+      <div class="tab" data-tab="stage">阶段</div>
+      <div class="tab" data-tab="course">课程</div>
+      <div class="tab" data-tab="kp">知识点</div>
+      <div class="tab" data-tab="route">路线编排</div>
+    </div>
+
+    <!-- ===== Tab：学科 ===== -->
+    <div class="tab-pane active" data-pane="subject">
+      <div class="stat-grid mb-16" data-stats="subject"></div>
+      <div class="card card-pad mb-16">
+        <div class="filter-bar">
+          <input class="input kw" placeholder="搜索学科名称…" data-list="subject" data-filter="kw">
+          <select class="select" data-list="subject" data-filter="status">
+            <option value="">全部状态</option>
+            <option>草稿</option><option>已发布</option><option>已下线</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-act="create" data-list="subject">＋ 新增学科</button>
+        </div>
+      </div>
+      <div class="batch-bar" data-batch="subject">
+        <span>已选 <span class="cnt" data-sel-cnt>0</span> 项</span>
+        <button class="btn btn-ghost btn-sm" data-batch-act="publish" data-list="subject">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch-act="offline" data-list="subject">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch-act="delete" data-list="subject">批量删除</button>
+        <button class="link-btn" data-batch-act="clear" data-list="subject">清空勾选</button>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:38px"><input type="checkbox" data-select-all="subject"></th>
+            <th>名称</th><th>归属</th><th>引用数</th><th>状态</th><th>更新时间</th><th>操作</th>
+          </tr></thead>
+          <tbody data-tbody="subject"></tbody>
+        </table>
+      </div>
+      <div data-empty="subject"></div>
+      <div class="pagination" data-pagination="subject"></div>
+    </div>
+
+    <!-- ===== Tab：阶段 ===== -->
+    <div class="tab-pane" data-pane="stage">
+      <div class="stat-grid mb-16" data-stats="stage"></div>
+      <div class="card card-pad mb-16">
+        <div class="filter-bar">
+          <input class="input kw" placeholder="搜索阶段名称…" data-list="stage" data-filter="kw">
+          <select class="select" data-list="stage" data-filter="parent">
+            <option value="">全部学科</option>
+            <option>人工智能</option><option>前端开发</option><option>Java 开发</option><option>数据结构</option>
+          </select>
+          <select class="select" data-list="stage" data-filter="status">
+            <option value="">全部状态</option>
+            <option>草稿</option><option>已发布</option><option>已下线</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-act="create" data-list="stage">＋ 新增阶段</button>
+        </div>
+      </div>
+      <div class="batch-bar" data-batch="stage">
+        <span>已选 <span class="cnt" data-sel-cnt>0</span> 项</span>
+        <button class="btn btn-ghost btn-sm" data-batch-act="publish" data-list="stage">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch-act="offline" data-list="stage">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch-act="delete" data-list="stage">批量删除</button>
+        <button class="link-btn" data-batch-act="clear" data-list="stage">清空勾选</button>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:38px"><input type="checkbox" data-select-all="stage"></th>
+            <th>名称</th><th>归属（学科）</th><th>引用数</th><th>状态</th><th>更新时间</th><th>操作</th>
+          </tr></thead>
+          <tbody data-tbody="stage"></tbody>
+        </table>
+      </div>
+      <div data-empty="stage"></div>
+      <div class="pagination" data-pagination="stage"></div>
+    </div>
+
+    <!-- ===== Tab：课程 ===== -->
+    <div class="tab-pane" data-pane="course">
+      <div class="stat-grid mb-16" data-stats="course"></div>
+      <div class="card card-pad mb-16">
+        <div class="filter-bar">
+          <input class="input kw" placeholder="搜索课程名称…" data-list="course" data-filter="kw">
+          <select class="select" data-list="course" data-filter="parent">
+            <option value="">全部阶段</option>
+            <option>基础奠基</option><option>核心能力</option><option>工程落地</option>
+            <option>前端基础</option><option>后端与 AI</option><option>语言核心</option><option>进阶</option>
+          </select>
+          <select class="select" data-list="course" data-filter="status">
+            <option value="">全部状态</option>
+            <option>草稿</option><option>已发布</option><option>已下线</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-act="create" data-list="course">＋ 新增课程</button>
+        </div>
+      </div>
+      <div class="batch-bar" data-batch="course">
+        <span>已选 <span class="cnt" data-sel-cnt>0</span> 项</span>
+        <button class="btn btn-ghost btn-sm" data-batch-act="publish" data-list="course">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch-act="offline" data-list="course">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch-act="delete" data-list="course">批量删除</button>
+        <button class="link-btn" data-batch-act="clear" data-list="course">清空勾选</button>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:38px"><input type="checkbox" data-select-all="course"></th>
+            <th>名称</th><th>归属（阶段）</th><th>引用数</th><th>状态</th><th>更新时间</th><th>操作</th>
+          </tr></thead>
+          <tbody data-tbody="course"></tbody>
+        </table>
+      </div>
+      <div data-empty="course"></div>
+      <div class="pagination" data-pagination="course"></div>
+    </div>
+
+    <!-- ===== Tab：知识点（两级树） ===== -->
+    <div class="tab-pane" data-pane="kp">
+      <div class="stat-grid mb-16" data-stats="kp"></div>
+      <div class="card card-pad mb-16">
+        <div class="filter-bar">
+          <input class="input kw" placeholder="搜索知识点名称…" data-list="kp" data-filter="kw">
+          <select class="select" data-list="kp" data-filter="level">
+            <option value="">全部层级</option>
+            <option value="1">知识域（父级）</option>
+            <option value="2">最小标签（子级）</option>
+          </select>
+          <select class="select" data-list="kp" data-filter="status">
+            <option value="">全部状态</option>
+            <option>草稿</option><option>已发布</option><option>已下线</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-act="create" data-list="kp">＋ 新增知识点</button>
+        </div>
+      </div>
+      <div class="batch-bar" data-batch="kp">
+        <span>已选 <span class="cnt" data-sel-cnt>0</span> 项</span>
+        <button class="btn btn-ghost btn-sm" data-batch-act="publish" data-list="kp">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch-act="offline" data-list="kp">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch-act="delete" data-list="kp">批量删除</button>
+        <button class="link-btn" data-batch-act="clear" data-list="kp">清空勾选</button>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:38px"><input type="checkbox" data-select-all="kp"></th>
+            <th>名称</th><th>归属</th><th>层级</th><th>引用数</th><th>状态</th><th>更新时间</th><th>操作</th>
+          </tr></thead>
+          <tbody data-tbody="kp"></tbody>
+        </table>
+      </div>
+      <div data-empty="kp"></div>
+      <div class="pagination" data-pagination="kp"></div>
+    </div>
+
+    <!-- ===== Tab：路线编排 ===== -->
+    <div class="tab-pane" data-pane="route">
+      <div class="stat-grid mb-16" data-stats="route"></div>
+      <div class="notice notice-cyan mb-16">
+        <span class="icon">🧭</span>
+        <div>路线 = 对阶段的<b>有序引用编排</b>（阶段可跨路线共享）。编辑路线可调整阶段顺序、路线说明与封面 emoji；路线发布后前台学员可见。</div>
+      </div>
+      <div class="card card-pad mb-16">
+        <div class="filter-bar">
+          <input class="input kw" placeholder="搜索路线名称…" data-list="route" data-filter="kw">
+          <select class="select" data-list="route" data-filter="status">
+            <option value="">全部状态</option>
+            <option>草稿</option><option>已发布</option><option>已下线</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-act="create" data-list="route">＋ 新增路线</button>
+        </div>
+      </div>
+      <div class="batch-bar" data-batch="route">
+        <span>已选 <span class="cnt" data-sel-cnt>0</span> 项</span>
+        <button class="btn btn-ghost btn-sm" data-batch-act="publish" data-list="route">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch-act="offline" data-list="route">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch-act="delete" data-list="route">批量删除</button>
+        <button class="link-btn" data-batch-act="clear" data-list="route">清空勾选</button>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:38px"><input type="checkbox" data-select-all="route"></th>
+            <th>路线</th><th>阶段引用顺序</th><th>引用学员</th><th>状态</th><th>更新时间</th><th>操作</th>
+          </tr></thead>
+          <tbody data-tbody="route"></tbody>
+        </table>
+      </div>
+      <div data-empty="route"></div>
+      <div class="pagination" data-pagination="route"></div>
+    </div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>状态机：草稿 → 已发布 → 已下线 · 删除均为逻辑删除</span>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+/* ---------- 内容管理模拟数据（页面内联，补充 mock-data.js 之外的数据） ---------- */
+const CONTENT_DATA = {
+  subject: [
+    { id: 's1', name: '人工智能', ref: 46, critical: true, status: '已发布', updated: '2026-11-27 10:20' },
+    { id: 's2', name: '前端开发', ref: 18, critical: false, status: '已发布', updated: '2026-11-25 15:02' },
+    { id: 's3', name: 'Java 开发', ref: 22, critical: true, status: '已发布', updated: '2026-11-24 09:40' },
+    { id: 's4', name: '数据结构', ref: 6, critical: false, status: '草稿', updated: '2026-11-23 18:11' },
+    { id: 's5', name: 'Python 编程', ref: 0, critical: false, status: '草稿', updated: '2026-11-22 11:35' },
+    { id: 's6', name: '计算机基础', ref: 3, critical: false, status: '已下线', updated: '2026-11-20 16:48' },
+    { id: 's7', name: '数据库技术', ref: 9, critical: false, status: '已发布', updated: '2026-11-19 14:07' },
+    { id: 's8', name: '运维与部署', ref: 0, critical: false, status: '草稿', updated: '2026-11-18 10:26' }
+  ],
+  stage: [
+    { id: 't1', name: '基础奠基', parent: '人工智能', ref: 12, critical: true, status: '已发布', updated: '2026-11-27 09:15' },
+    { id: 't2', name: '核心能力', parent: '人工智能', ref: 15, critical: true, status: '已发布', updated: '2026-11-26 20:33' },
+    { id: 't3', name: '工程落地', parent: '人工智能', ref: 8, critical: true, status: '已发布', updated: '2026-11-26 11:02' },
+    { id: 't4', name: '前端基础', parent: '前端开发', ref: 7, critical: true, status: '已发布', updated: '2026-11-25 15:40' },
+    { id: 't5', name: '后端与 AI', parent: '前端开发', ref: 5, critical: true, status: '已发布', updated: '2026-11-25 10:18' },
+    { id: 't6', name: '语言核心', parent: 'Java 开发', ref: 6, critical: false, status: '草稿', updated: '2026-11-24 09:40' },
+    { id: 't7', name: '进阶', parent: 'Java 开发', ref: 4, critical: false, status: '草稿', updated: '2026-11-24 09:36' },
+    { id: 't8', name: '算法入门', parent: '数据结构', ref: 2, critical: false, status: '已下线', updated: '2026-11-21 17:52' },
+    { id: 't9', name: '线性结构', parent: '数据结构', ref: 0, critical: false, status: '草稿', updated: '2026-11-21 17:50' }
+  ],
+  course: [
+    { id: 'c1', name: '大模型基础与提示词工程', parent: '基础奠基', ref: 36, critical: true, status: '已发布', updated: '2026-11-27 10:02' },
+    { id: 'c2', name: 'Embedding 与向量数据库', parent: '基础奠基', ref: 28, critical: true, status: '已发布', updated: '2026-11-26 19:20' },
+    { id: 'c3', name: 'RAG 检索增强实战', parent: '基础奠基', ref: 31, critical: true, status: '已发布', updated: '2026-11-26 14:45' },
+    { id: 'c4', name: 'Function Calling 与工具调用', parent: '核心能力', ref: 19, critical: true, status: '已发布', updated: '2026-11-25 21:10' },
+    { id: 'c5', name: 'Agent 记忆与上下文管理', parent: '核心能力', ref: 14, critical: false, status: '草稿', updated: '2026-11-25 16:30' },
+    { id: 'c6', name: '多智能体协作模式', parent: '核心能力', ref: 11, critical: true, status: '已发布', updated: '2026-11-24 20:55' },
+    { id: 'c7', name: '工作流编排与可观测性', parent: '工程落地', ref: 9, critical: true, status: '已发布', updated: '2026-11-24 11:26' },
+    { id: 'c8', name: '模型评测与安全防护', parent: '工程落地', ref: 6, critical: false, status: '已下线', updated: '2026-11-23 09:48' },
+    { id: 'c9', name: 'HTML/CSS/JS 核心', parent: '前端基础', ref: 15, critical: true, status: '已发布', updated: '2026-11-22 18:33' },
+    { id: 'c10', name: 'RESTful API 与鉴权', parent: '后端与 AI', ref: 8, critical: false, status: '草稿', updated: '2026-11-22 15:12' }
+  ],
+  kp: [
+    { id: 'k1', name: '大模型技术', level: 1, parent: '', ref: 42, critical: false, status: '已发布', updated: '2026-11-27 09:50' },
+    { id: 'k2', name: 'LLM 基础', level: 2, parent: '大模型技术', ref: 16, critical: true, status: '已发布', updated: '2026-11-27 09:48' },
+    { id: 'k3', name: '提示词工程', level: 2, parent: '大模型技术', ref: 13, critical: true, status: '已发布', updated: '2026-11-26 17:22' },
+    { id: 'k4', name: 'RAG', level: 2, parent: '大模型技术', ref: 11, critical: true, status: '已发布', updated: '2026-11-26 15:08' },
+    { id: 'k5', name: '向量检索', level: 2, parent: '大模型技术', ref: 8, critical: true, status: '已发布', updated: '2026-11-25 14:40' },
+    { id: 'k6', name: '工程实践', level: 1, parent: '', ref: 30, critical: false, status: '已发布', updated: '2026-11-25 11:12' },
+    { id: 'k7', name: '工具调用', level: 2, parent: '工程实践', ref: 9, critical: true, status: '已发布', updated: '2026-11-25 10:55' },
+    { id: 'k8', name: '工作流编排', level: 2, parent: '工程实践', ref: 7, critical: true, status: '已发布', updated: '2026-11-24 19:30' },
+    { id: 'k9', name: '可观测性', level: 2, parent: '工程实践', ref: 4, critical: false, status: '草稿', updated: '2026-11-24 16:05' },
+    { id: 'k10', name: '安全防护', level: 2, parent: '工程实践', ref: 5, critical: true, status: '已发布', updated: '2026-11-23 20:18' },
+    { id: 'k11', name: '前端技术', level: 1, parent: '', ref: 12, critical: false, status: '已发布', updated: '2026-11-23 15:44' },
+    { id: 'k12', name: '前端基础', level: 2, parent: '前端技术', ref: 6, critical: false, status: '已下线', updated: '2026-11-22 19:02' },
+    { id: 'k13', name: 'API 设计', level: 2, parent: '前端技术', ref: 3, critical: false, status: '草稿', updated: '2026-11-22 10:30' },
+    { id: 'k14', name: 'Java 技术', level: 1, parent: '', ref: 10, critical: false, status: '草稿', updated: '2026-11-21 17:15' },
+    { id: 'k15', name: 'Java 基础', level: 2, parent: 'Java 技术', ref: 4, critical: false, status: '草稿', updated: '2026-11-21 17:10' }
+  ],
+  route: [
+    { id: 'r1', name: 'Agent 开发', cover: '🧭', desc: '从 LLM 基础到智能体工程：RAG、工具调用、工作流编排、记忆与评测，跑通完整 Agent 应用。', stages: ['基础奠基', '核心能力', '工程落地'], ref: 328, critical: false, status: '已发布', updated: '2026-11-27 10:30' },
+    { id: 'r2', name: 'AI 全栈开发', cover: '🌐', desc: '前后端 + AI 能力一体化：Web 基础、API 设计、大模型接入、全栈项目实战。', stages: ['前端基础', '后端与 AI'], ref: 256, critical: false, status: '已发布', updated: '2026-11-25 15:50' },
+    { id: 'r3', name: 'Java 开发', cover: '☕', desc: 'Java 语法、集合、并发、Spring 生态与面试高频题精讲。', stages: ['语言核心', '进阶'], ref: 189, critical: false, status: '草稿', updated: '2026-11-24 10:05' },
+    { id: 'r4', name: '数据结构入门', cover: '📊', desc: '线性结构、算法复杂度与高频手撕题训练。', stages: ['算法入门', '线性结构'], ref: 42, critical: false, status: '已下线', updated: '2026-11-21 18:20' },
+    { id: 'r5', name: 'Python 数据分析', cover: '🐍', desc: 'NumPy、Pandas 与可视化，面向数据分析岗。', stages: ['基础奠基'], ref: 0, critical: false, status: '草稿', updated: '2026-11-20 09:36' }
+  ]
+};
+</script>
+<script>
+/* ---------- 通用列表引擎：统计 + 筛选 + 表格 + 分页 + 批量条 + 空态 ---------- */
+const PAGE_SIZE = 5;
+const listState = {}; /* key -> { page, kw, selects:{}, sel:Set } */
+
+function stateOf(key) {
+  if (!listState[key]) listState[key] = { page: 1, kw: '', selects: {}, sel: new Set() };
+  return listState[key];
+}
+
+function statusBadge(status) {
+  const cls = status === '已发布' ? 'badge-green' : status === '已下线' ? 'badge-red' : 'badge-amber';
+  return `<span class="badge ${cls}">${status}</span>`;
+}
+
+function filteredRows(key) {
+  const st = stateOf(key);
+  return CONTENT_DATA[key].filter(row => {
+    if (st.kw && row.name.indexOf(st.kw) === -1) return false;
+    for (const f in st.selects) {
+      const v = st.selects[f];
+      if (!v) continue;
+      if (f === 'level') { if (String(row.level) !== v) return false; }
+      else if ((row[f] || '') !== v) return false;
+    }
+    return true;
+  });
+}
+
+/* 行单元格渲染（按 Tab 定制），返回除勾选框外的 td 列表 */
+function renderCells(key, row) {
+  const nameTd = `<td>${key === 'kp' && row.level === 2 ? `<div class="tree-child">${row.name}</div>` : (key === 'route' ? `<div class="flex-center gap-8" style="justify-content:flex-start"><span style="font-size:19px">${row.cover}</span><b>${row.name}</b></div>` : `<b>${row.name}</b>`)}</td>`;
+  const belong = key === 'subject' ? '—'
+    : key === 'stage' ? row.parent
+    : key === 'course' ? row.parent
+    : key === 'kp' ? (row.parent || '—（顶级）')
+    : row.stages.map((s, i) => `<span class="stage-chip"><span class="seq">${i + 1}</span>${s}</span>`).join('');
+  const belongTd = key === 'route'
+    ? `<td style="min-width:220px">${belong}</td>`
+    : `<td class="muted">${belong}</td>`;
+  const extraTd = key === 'kp' ? `<td><span class="badge ${row.level === 1 ? 'badge-cyan' : 'badge-line'}">${row.level === 1 ? '知识域' : '最小标签'}</span></td>` : '';
+  const refTd = `<td class="num">${row.ref}</td>`;
+  const refTd2 = key === 'route' ? `<td class="num">${row.ref}<span class="muted" style="font-size:11px"> 人</span></td>` : refTd;
+  return nameTd + belongTd + extraTd + (key === 'route' ? refTd2 : refTd) +
+    `<td>${statusBadge(row.status)}</td>
+     <td class="muted num" style="font-size:12px">${row.updated}</td>
+     <td style="white-space:nowrap">${rowActionsHtml(key, row)}</td>`;
+}
+
+function rowActionsHtml(key, row) {
+  const isRoute = key === 'route';
+  const editTxt = isRoute ? '编排' : '编辑';
+  const acts = [];
+  acts.push(`<button class="link-btn" data-row-act="${isRoute ? 'arrange' : 'edit'}" data-key="${key}" data-id="${row.id}">${editTxt}</button>`);
+  acts.push(`<button class="link-btn" data-row-act="preview" data-key="${key}" data-id="${row.id}">预览</button>`);
+  if (row.status === '已发布') {
+    acts.push(`<button class="link-btn" data-row-act="offline" data-key="${key}" data-id="${row.id}">下线</button>`);
+  } else {
+    acts.push(`<button class="link-btn" data-row-act="publish" data-key="${key}" data-id="${row.id}">${row.status === '已下线' ? '重新发布' : '发布'}</button>`);
+  }
+  acts.push(`<button class="link-btn danger" data-row-act="delete" data-key="${key}" data-id="${row.id}">删除</button>`);
+  return acts.join(' ');
+}
+
+function renderStats(key) {
+  const host = qs(`[data-stats="${key}"]`);
+  if (!host) return;
+  const rows = CONTENT_DATA[key];
+  const pub = rows.filter(r => r.status === '已发布').length;
+  const draft = rows.filter(r => r.status === '草稿').length;
+  const off = rows.filter(r => r.status === '已下线').length;
+  let cards;
+  if (key === 'kp') {
+    const p = rows.filter(r => r.level === 1).length;
+    cards = [['知识点总数', rows.length, 'ink'], ['知识域（父级）', p, 'cyan'], ['最小标签（子级）', rows.length - p, 'amber'], ['已发布', pub, 'green']];
+  } else if (key === 'route') {
+    cards = [['路线总数', rows.length, 'ink'], ['已发布', pub, 'green'], ['草稿', draft, 'amber'], ['已下线', off, 'red']];
+  } else {
+    const label = key === 'subject' ? '学科总数' : key === 'stage' ? '阶段总数' : '课程总数';
+    cards = [[label, rows.length, 'ink'], ['已发布', pub, 'green'], ['草稿', draft, 'amber'], ['已下线', off, 'red']];
+  }
+  host.innerHTML = cards.map(([label, v, color]) => `
+    <div class="card stat-card chart-card">
+      <div class="stat-label">${label}</div>
+      <div class="stat-value ${color === 'ink' ? '' : color}">${v}</div>
+    </div>`).join('');
+}
+
+function renderList(key) {
+  renderStats(key);
+  const st = stateOf(key);
+  const rows = filteredRows(key);
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (st.page > pages) st.page = pages;
+  const pageRows = rows.slice((st.page - 1) * PAGE_SIZE, st.page * PAGE_SIZE);
+
+  const tbody = qs(`[data-tbody="${key}"]`);
+  const emptyHost = qs(`[data-empty="${key}"]`);
+  const tableWrap = tbody ? tbody.closest('.table-wrap') : null;
+
+  if (total === 0) {
+    if (tableWrap) tableWrap.style.display = 'none';
+    renderEmpty(emptyHost, '暂无匹配内容', '试试调整筛选条件，或点击右上角新增',
+      `<button class="btn btn-primary btn-sm mt-8" data-act="create" data-list="${key}">＋ 新增</button>`);
+  } else {
+    if (tableWrap) tableWrap.style.display = '';
+    emptyHost.innerHTML = '';
+    tbody.innerHTML = pageRows.map(row => `
+      <tr data-id="${row.id}">
+        <td><input type="checkbox" data-row-check="${key}" data-id="${row.id}" ${st.sel.has(row.id) ? 'checked' : ''}></td>
+        ${renderCells(key, row)}
+      </tr>`).join('');
+  }
+
+  /* 分页 */
+  const pg = qs(`[data-pagination="${key}"]`);
+  let html = `<button class="page-btn" data-page="${key}" data-p="${st.page - 1}" ${st.page <= 1 ? 'disabled' : ''}>‹</button>`;
+  for (let p = 1; p <= pages; p++) {
+    if (pages > 7 && p > 2 && p < pages - 1 && Math.abs(p - st.page) > 1) {
+      if (p === 3 || p === pages - 2) html += `<span class="muted" style="padding:0 4px">…</span>`;
+      continue;
+    }
+    html += `<button class="page-btn ${p === st.page ? 'active' : ''}" data-page="${key}" data-p="${p}">${p}</button>`;
+  }
+  html += `<button class="page-btn" data-page="${key}" data-p="${st.page + 1}" ${st.page >= pages ? 'disabled' : ''}>›</button>`;
+  pg.innerHTML = total ? html : '';
+
+  /* 批量条 + 全选态 */
+  const bar = qs(`[data-batch="${key}"]`);
+  bar.classList.toggle('show', st.sel.size > 0);
+  const cnt = qs('[data-sel-cnt]', bar);
+  if (cnt) cnt.textContent = st.sel.size;
+  const all = qs(`[data-select-all="${key}"]`);
+  if (all) {
+    const pageIds = pageRows.map(r => r.id);
+    all.checked = pageIds.length > 0 && pageIds.every(id => st.sel.has(id));
+    all.indeterminate = pageIds.some(id => st.sel.has(id)) && !all.checked;
+  }
+}
+
+/* ---------- 通用弹窗（编辑 / 预览 / 编排） ---------- */
+function openModal({ title, bodyHtml, okText = '确定', wide = false, onOk = null }) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal ${wide ? 'modal-wide' : ''}">
+      <div class="modal-head"><div class="modal-title">${title}</div></div>
+      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-act="cancel">取消</button>
+        ${onOk ? `<button class="btn btn-primary" data-act="ok">${okText}</button>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+  const okBtn = qs('[data-act="ok"]', overlay);
+  if (okBtn) okBtn.addEventListener('click', () => { if (onOk(overlay) !== false) close(); });
+  return { overlay, close };
+}
+
+function findRow(key, id) { return CONTENT_DATA[key].find(r => r.id === id); }
+</script>
+<script>
+/* ---------- 页面初始化 ---------- */
+renderAdminShell('content', '内容管理');
+initTabs();
+/* 首屏：仅当前激活 Tab（学科）的 tbody 走骨架 + 失败重试（T-27①）；
+   其余 Tab 直接渲染，Tab 切换 / 筛选 / 分页 / 增删改后的重渲染不闪骨架 */
+withListLoading(qs('[data-tbody="subject"]'), () => renderList('subject'), 400, { failFirst: true, cols: 7 });
+['stage', 'course', 'kp', 'route'].forEach(renderList);
+
+/* ---------- 筛选变更 → 页码重置第 1 页 ---------- */
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.list && t.dataset.filter) {
+    const st = stateOf(t.dataset.list);
+    if (t.dataset.filter === 'kw') st.kw = t.value.trim();
+    else st.selects[t.dataset.filter] = t.value;
+    st.page = 1;
+    renderList(t.dataset.list);
+  }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  /* 全选：仅当前页 */
+  if (t.dataset.selectAll) {
+    const key = t.dataset.selectAll;
+    const st = stateOf(key);
+    const rows = filteredRows(key).slice((st.page - 1) * PAGE_SIZE, st.page * PAGE_SIZE);
+    rows.forEach(r => t.checked ? st.sel.add(r.id) : st.sel.delete(r.id));
+    renderList(key);
+    return;
+  }
+  /* 行勾选：跨页保留 */
+  if (t.dataset.rowCheck) {
+    const st = stateOf(t.dataset.rowCheck);
+    t.checked ? st.sel.add(t.dataset.id) : st.sel.delete(t.dataset.id);
+    renderList(t.dataset.rowCheck);
+    return;
+  }
+  if (t.dataset.list && t.dataset.filter && t.tagName === 'SELECT') {
+    const st = stateOf(t.dataset.list);
+    st.selects[t.dataset.filter] = t.value;
+    st.page = 1;
+    renderList(t.dataset.list);
+  }
+});
+
+/* ---------- 分页点击 ---------- */
+document.addEventListener('click', (e) => {
+  const pgBtn = e.target.closest('[data-page]');
+  if (pgBtn && !pgBtn.disabled) {
+    const st = stateOf(pgBtn.dataset.page);
+    st.page = parseInt(pgBtn.dataset.p, 10);
+    renderList(pgBtn.dataset.page);
+    return;
+  }
+  /* 批量操作 */
+  const bBtn = e.target.closest('[data-batch-act]');
+  if (bBtn) {
+    const key = bBtn.dataset.list;
+    const st = stateOf(key);
+    const act = bBtn.dataset.batchAct;
+    if (act === 'clear') { st.sel.clear(); renderList(key); return; }
+    if (st.sel.size === 0) { Toast.warning('请先勾选要操作的条目'); return; }
+    const rows = CONTENT_DATA[key].filter(r => st.sel.has(r.id));
+    const label = { publish: '批量发布', offline: '批量下线', delete: '批量删除' }[act];
+    if (act === 'delete') {
+      const critical = rows.filter(r => r.critical);
+      if (critical.length) {
+        Toast.error(`存在关键引用，请先解除引用（${critical.map(r => r.name).join('、')}）`);
+        return;
+      }
+    }
+    Confirm.open({
+      title: label,
+      body: `确定对已勾选的 <b>${rows.length}</b> 项执行「${label}」吗？${act === 'delete' ? '<br>删除为逻辑删除，数据保留可恢复。' : ''}`,
+      okText: label,
+      danger: act === 'delete',
+      onOk() {
+        if (act === 'delete') {
+          CONTENT_DATA[key] = CONTENT_DATA[key].filter(r => !st.sel.has(r.id));
+          Toast.success('已逻辑删除，数据保留可恢复');
+        } else {
+          const to = act === 'publish' ? '已发布' : '已下线';
+          rows.forEach(r => {
+            if (r.status !== to) {
+              r.status = to;
+              r.updated = '2026-11-27 ' + new Date().toTimeString().slice(0, 5);
+            }
+          });
+          Toast.success(`已${act === 'publish' ? '发布' : '下线'} ${rows.length} 项${act === 'publish' ? '，前台立即可见' : ''}`);
+        }
+        st.sel.clear();
+        renderList(key);
+      }
+    });
+    return;
+  }
+  /* 新增：阶段 / 课程 / 知识点打开真实表单弹窗（含扩展字段），其余保持占位 */
+  const cBtn = e.target.closest('[data-act="create"]');
+  if (cBtn) {
+    const key = cBtn.dataset.list;
+    if (key === 'stage' || key === 'course' || key === 'kp') openEditModal(key, null);
+    else Toast.info('原型演示：新增表单见「编辑」弹窗，此处从略');
+    return;
+  }
+  /* 行操作 */
+  const rBtn = e.target.closest('[data-row-act]');
+  if (rBtn) handleRowAct(rBtn.dataset.rowAct, rBtn.dataset.key, rBtn.dataset.id);
+});
+
+/* ---------- 行操作：状态机 / 删除约束（BR-CONT-06/07） ---------- */
+function handleRowAct(act, key, id) {
+  const row = findRow(key, id);
+  if (!row) return;
+
+  if (act === 'publish') {
+    Confirm.open({
+      title: row.status === '已下线' ? '重新发布' : '发布内容',
+      body: `确定发布「<b>${row.name}</b>」吗？发布后前台立即可见；已发布内容修改即生效。`,
+      okText: '发布',
+      onOk() {
+        row.status = '已发布';
+        row.updated = '2026-11-27 ' + new Date().toTimeString().slice(0, 5);
+        Toast.success('已发布，前台立即可见');
+        renderList(key);
+      }
+    });
+    return;
+  }
+  if (act === 'offline') {
+    Confirm.open({
+      title: '下线内容',
+      body: `确定下线「<b>${row.name}</b>」吗？下线后前台不可见，可随时重新发布。`,
+      okText: '下线',
+      danger: true,
+      onOk() {
+        row.status = '已下线';
+        row.updated = '2026-11-27 ' + new Date().toTimeString().slice(0, 5);
+        Toast.success('已下线');
+        renderList(key);
+      }
+    });
+    return;
+  }
+  if (act === 'delete') {
+    if (row.critical) {
+      Toast.error('存在关键引用，请先解除引用');
+      return;
+    }
+    Confirm.open({
+      title: '删除内容',
+      body: `确定删除「<b>${row.name}</b>」吗？当前引用数 <b>${row.ref}</b>。删除为逻辑删除，数据保留可恢复。`,
+      okText: '删除',
+      danger: true,
+      onOk() {
+        CONTENT_DATA[key] = CONTENT_DATA[key].filter(r => r.id !== id);
+        stateOf(key).sel.delete(id);
+        Toast.success('已逻辑删除，数据保留可恢复');
+        renderList(key);
+      }
+    });
+    return;
+  }
+  if (act === 'preview') {
+    const isRoute = key === 'route';
+    openModal({
+      title: `预览 · ${row.name}`,
+      bodyHtml: `
+        <div class="preview-box">
+          <div><b>名称：</b>${row.name}${isRoute ? ` <span style="font-size:17px">${row.cover}</span>` : ''}</div>
+          <div><b>归属：</b>${key === 'subject' ? '—' : key === 'route' ? '路线编排' : (row.parent || '—')}</div>
+          ${isRoute ? `<div><b>阶段顺序：</b>${row.stages.map((s, i) => `<span class="stage-chip"><span class="seq">${i + 1}</span>${s}</span>`).join('')}</div>
+          <div><b>路线说明：</b>${row.desc}</div>` : ''}
+          ${key === 'kp' ? `<div><b>层级：</b>${row.level === 1 ? '知识域（父级）' : '最小标签（子级）'}</div>` : ''}
+          <div><b>引用数：</b>${row.ref}</div>
+          <div><b>状态：</b>${statusBadge(row.status)}</div>
+          <div><b>更新时间：</b>${row.updated}</div>
+        </div>
+        <div class="notice notice-cyan mt-16"><span class="icon">💡</span><div>发布前可预览前台效果；草稿 / 已下线内容前台不可见。</div></div>`
+    });
+    return;
+  }
+  if (act === 'edit') { openEditModal(key, row); return; }
+  if (act === 'arrange') { openArrangeModal(row); }
+}
+
+/* ---------- 新增 / 编辑弹窗（阶段：归属学科；课程：归属阶段 + BV + 知识点标签；知识点：层级） ---------- */
+const CREATE_LABEL = { stage: '新增阶段', course: '新增课程', kp: '新增知识点' };
+function openEditModal(key, row) {
+  const isEdit = !!row;
+  const subjNames = CONTENT_DATA.subject.map(s => s.name);
+  const stageNames = CONTENT_DATA.stage.map(s => s.name);
+  const domains = CONTENT_DATA.kp.filter(k => k.level === 1).map(k => k.name);
+  /* BR-CONT-04：课程只挂子级最小标签，父级知识域不可挂；编辑残留父级名不在池中则自动剔除 */
+  const kpNames = CONTENT_DATA.kp.filter(k => k.level === 2).map(k => k.name);
+  const bvRe = /^BV[0-9A-Za-z]{10}$/;
+
+  let bodyHtml = `
+    <div class="form-item">
+      <label class="form-label">名称<span class="req">*</span></label>
+      <input class="input" id="edit-name" value="${isEdit ? row.name : ''}" placeholder="请输入名称">
+    </div>`;
+
+  if (key === 'stage') {
+    bodyHtml += `
+    <div class="form-item" id="edit-item-parent">
+      <label class="form-label">归属学科<span class="req">*</span></label>
+      <select class="select" id="edit-parent">
+        <option value="">请选择归属学科</option>
+        ${subjNames.map(n => `<option ${isEdit && row.parent === n ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
+      <div class="form-error">请选择归属学科</div>
+    </div>`;
+  }
+
+  if (key === 'course') {
+    const picked = isEdit && Array.isArray(row.kps) ? row.kps.slice() : [];
+    bodyHtml += `
+    <div class="form-item" id="edit-item-parent">
+      <label class="form-label">归属阶段<span class="req">*</span></label>
+      <select class="select" id="edit-parent">
+        <option value="">请选择归属阶段</option>
+        ${stageNames.map(n => `<option ${isEdit && row.parent === n ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
+      <div class="form-error">请选择归属阶段</div>
+    </div>
+    <div class="form-item">
+      <label class="form-label">关联 B 站视频</label>
+      <input class="input" id="edit-bv" placeholder="如：BV1xx411c7mD" value="${isEdit && row.bv ? row.bv : ''}">
+      <div class="form-hint">填写 B 站 BV 号（BV 开头 + 10 位字母数字），留空表示不关联。</div>
+    </div>
+    <div class="form-item">
+      <label class="form-label">知识点标签（点选添加 / 移除）</label>
+      <div class="kp-pool" id="edit-kp-pool">
+        ${kpNames.map(k => `<span class="tag ${picked.indexOf(k) > -1 ? 'on' : ''}" data-kp="${k}">${k}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  if (key === 'kp') {
+    const lvl = isEdit ? row.level : 1;
+    bodyHtml += `
+    <div class="form-item">
+      <label class="form-label">层级<span class="req">*</span></label>
+      <div class="level-radio" id="edit-level">
+        <label><input type="radio" name="edit-level" value="1" ${lvl === 1 ? 'checked' : ''}> 知识域（父级）</label>
+        <label><input type="radio" name="edit-level" value="2" ${lvl === 2 ? 'checked' : ''}> 最小标签（子级）</label>
+      </div>
+      <div class="form-hint">「最小标签」须挂在某个「知识域」下，列表按层级展示徽章与树形缩进。</div>
+    </div>
+    <div class="form-item" id="edit-item-domain" style="${lvl === 2 ? '' : 'display:none'}">
+      <label class="form-label">所属知识域<span class="req">*</span></label>
+      <select class="select" id="edit-domain">
+        <option value="">请选择所属知识域</option>
+        ${domains.map(n => `<option ${isEdit && row.parent === n ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
+      <div class="form-error">请选择所属知识域</div>
+    </div>`;
+  }
+
+  if (isEdit) {
+    bodyHtml += `
+    <div class="form-item">
+      <label class="form-label">引用数（只读）</label>
+      <input class="input" value="${row.ref}" disabled>
+    </div>`;
+  }
+  bodyHtml += `
+    <div class="notice notice-cyan"><span class="icon">💡</span><div>${isEdit
+      ? (row.status === '已发布' ? '该内容为「已发布」状态，<b>修改即生效</b>（题目除外）。' : '保存后仍为当前状态，发布后前台可见。')
+      : '新增内容默认为「草稿」状态，发布后前台可见。'}</div></div>`;
+
+  const { overlay } = openModal({
+    title: isEdit ? `编辑 · ${row.name}` : CREATE_LABEL[key],
+    okText: '保存',
+    bodyHtml,
+    onOk(ov) {
+      const name = qs('#edit-name', ov).value.trim();
+      if (!name) { Toast.error('名称不能为空'); return false; }
+
+      let parent = '';
+      let bv = '';
+      let kps = [];
+      let level = 1;
+
+      if (key === 'stage' || key === 'course') {
+        parent = qs('#edit-parent', ov).value;
+        if (!parent) {
+          qs('#edit-item-parent', ov).classList.add('has-error');
+          Toast.error(key === 'stage' ? '请选择归属学科' : '请选择归属阶段');
+          return false;
+        }
+      }
+      if (key === 'course') {
+        bv = qs('#edit-bv', ov).value.trim();
+        if (bv && !bvRe.test(bv)) { Toast.error('BV 号格式非法'); return false; }
+        kps = qsa('#edit-kp-pool .tag.on', ov).map(t => t.dataset.kp);
+      }
+      if (key === 'kp') {
+        const checked = qs('input[name="edit-level"]:checked', ov);
+        level = checked ? +checked.value : 1;
+        if (level === 2) {
+          parent = qs('#edit-domain', ov).value;
+          if (!parent) {
+            qs('#edit-item-domain', ov).classList.add('has-error');
+            Toast.error('请选择所属知识域');
+            return false;
+          }
+        }
+      }
+
+      const target = row || {
+        id: key + '-' + Date.now().toString().slice(-6),
+        ref: 0, critical: false, status: '草稿'
+      };
+      target.name = name;
+      if (key === 'stage' || key === 'course') target.parent = parent;
+      if (key === 'course') { target.bv = bv; target.kps = kps; }
+      if (key === 'kp') { target.level = level; target.parent = parent; }
+      target.updated = '2026-11-27 ' + new Date().toTimeString().slice(0, 5);
+      if (!isEdit) CONTENT_DATA[key].unshift(target);
+
+      if (isEdit) Toast.success(target.status === '已发布' ? '保存成功，已发布内容修改即生效' : '保存成功');
+      else Toast.success(`已新增（草稿）：${target.name}`);
+      renderList(key);
+    }
+  });
+
+  /* 知识点标签池：点选添加 / 移除 */
+  qsa('#edit-kp-pool .tag', overlay).forEach(t => t.addEventListener('click', () => {
+    t.classList.toggle('on');
+  }));
+
+  /* 层级单选：选「最小标签」时出现「所属知识域」下拉 */
+  qsa('input[name="edit-level"]', overlay).forEach(r => r.addEventListener('change', () => {
+    const isChild = qs('input[name="edit-level"]:checked', overlay).value === '2';
+    const dom = qs('#edit-item-domain', overlay);
+    if (dom) {
+      dom.style.display = isChild ? '' : 'none';
+      dom.classList.remove('has-error');
+      if (!isChild) qs('#edit-domain', overlay).value = '';
+    }
+  }));
+}
+
+/* ---------- 路线编排弹窗：阶段排序 + 说明 + 封面 emoji ---------- */
+const COVER_EMOJIS = ['🧭', '🌐', '☕', '📊', '🐍', '🚀', '📚', '🎯', '⚙️', '🌊', '🗺️', '⭐'];
+function openArrangeModal(row) {
+  const allStages = CONTENT_DATA.stage.map(s => s.name);
+  const picked = row.stages.slice();
+  const bodyHtml = `
+    <div class="form-item">
+      <label class="form-label">路线名称<span class="req">*</span></label>
+      <input class="input" id="ar-name" value="${row.name}">
+    </div>
+    <div class="form-item">
+      <label class="form-label">阶段引用顺序（上移 / 下移排序，阶段可跨路线共享）</label>
+      <div id="ar-sort"></div>
+      <div class="flex gap-8 mt-8">
+        <select class="select" id="ar-add" style="flex:1">
+          <option value="">＋ 选择阶段加入编排…</option>
+          ${allStages.map(s => `<option ${picked.includes(s) ? 'disabled' : ''}>${s}</option>`).join('')}
+        </select>
+        <button class="btn btn-ghost btn-sm" id="ar-add-btn" type="button">加入</button>
+      </div>
+    </div>
+    <div class="form-item">
+      <label class="form-label">路线说明</label>
+      <textarea class="textarea" id="ar-desc" rows="3">${row.desc}</textarea>
+    </div>
+    <div class="form-item">
+      <label class="form-label">封面 emoji</label>
+      <div class="emoji-grid" id="ar-emoji">
+        ${COVER_EMOJIS.map(e => `<div class="emoji-btn ${e === row.cover ? 'active' : ''}" data-emoji="${e}">${e}</div>`).join('')}
+      </div>
+    </div>`;
+  const { overlay } = openModal({ title: `路线编排 · ${row.name}`, wide: true, okText: '保存编排', bodyHtml, onOk });
+
+  function drawSort() {
+    const host = qs('#ar-sort', overlay);
+    host.innerHTML = picked.length
+      ? picked.map((s, i) => `
+        <div class="sort-row">
+          <div class="seq">${i + 1}</div>
+          <div class="nm">${s}</div>
+          <button class="btn btn-ghost btn-sm" type="button" data-move="up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>上移</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-move="down" data-i="${i}" ${i === picked.length - 1 ? 'disabled' : ''}>下移</button>
+          <button class="link-btn danger" type="button" data-move="rm" data-i="${i}">移除</button>
+        </div>`).join('')
+      : `<div class="muted" style="font-size:12.5px;padding:8px 0">尚未引用任何阶段，请从下方选择加入</div>`;
+    qsa('[data-move]', host).forEach(b => b.addEventListener('click', () => {
+      const i = parseInt(b.dataset.i, 10);
+      if (b.dataset.move === 'up' && i > 0) { [picked[i - 1], picked[i]] = [picked[i], picked[i - 1]]; }
+      if (b.dataset.move === 'down' && i < picked.length - 1) { [picked[i + 1], picked[i]] = [picked[i], picked[i + 1]]; }
+      if (b.dataset.move === 'rm') picked.splice(i, 1);
+      drawSort();
+    }));
+  }
+  drawSort();
+
+  qs('#ar-add-btn', overlay).addEventListener('click', () => {
+    const v = qs('#ar-add', overlay).value;
+    if (!v) { Toast.warning('请先选择要加入的阶段'); return; }
+    if (!picked.includes(v)) picked.push(v);
+    drawSort();
+    Toast.success(`已加入阶段「${v}」`);
+  });
+  qsa('#ar-emoji .emoji-btn', overlay).forEach(b => b.addEventListener('click', () => {
+    qsa('#ar-emoji .emoji-btn', overlay).forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  }));
+
+  function onOk(ov) {
+    const name = qs('#ar-name', ov).value.trim();
+    if (!name) { Toast.error('路线名称不能为空'); return false; }
+    const emoji = qs('#ar-emoji .emoji-btn.active', ov);
+    row.name = name;
+    row.desc = qs('#ar-desc', ov).value.trim();
+    row.cover = emoji ? emoji.dataset.emoji : row.cover;
+    row.stages = picked.slice();
+    row.updated = '2026-11-27 ' + new Date().toTimeString().slice(0, 5);
+    Toast.success(row.status === '已发布' ? '编排已保存，已发布路线修改即生效' : '编排已保存');
+    renderList('route');
+  }
+}
+</script>
+</body>
+</html>

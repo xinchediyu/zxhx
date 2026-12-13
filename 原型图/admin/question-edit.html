@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>题目编辑 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .type-switch { display: flex; gap: 8px; flex-wrap: wrap; }
+  .type-btn {
+    height: 36px; padding: 0 18px; border-radius: 6px; cursor: pointer;
+    border: 1.5px solid var(--line-strong); background: var(--paper-2);
+    font-size: 13.5px; font-weight: 600; color: var(--ink-soft); transition: all .15s;
+  }
+  .type-btn:hover { border-color: var(--cyan); color: var(--cyan-2); }
+  .type-btn.active {
+    background: var(--ink); border-color: var(--ink); color: #F9F6EE;
+    box-shadow: inset 0 -3px 0 var(--amber);
+  }
+  .opt-row {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--paper-2);
+  }
+  .opt-row .opt-key {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid var(--line-strong); color: var(--ink-soft);
+    font-family: var(--font-num); font-weight: 700; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .opt-row .input { flex: 1; height: 36px; }
+  .opt-row .correct-lab { font-size: 12.5px; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+  .opt-row .correct-lab input { accent-color: var(--green); }
+  .judge-row { display: flex; gap: 12px; }
+  .judge-opt {
+    flex: 1; max-width: 160px; padding: 12px; text-align: center; cursor: pointer;
+    border: 1.5px solid var(--line-strong); border-radius: 8px; font-weight: 700; user-select: none;
+  }
+  .judge-opt:hover { border-color: var(--cyan); background: var(--cyan-tint); }
+  .judge-opt.on { border-color: var(--cyan); background: var(--cyan-tint); box-shadow: inset 0 0 0 1px var(--cyan); }
+  .kp-pool .tag { cursor: pointer; opacity: .55; }
+  .kp-pool .tag.on { opacity: 1; border-style: solid; background: var(--cyan); color: #fff; border-color: var(--cyan); }
+  .point-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .point-row .input { flex: 1; height: 36px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .form-grid .full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page">
+
+    <div class="flex-between wrap gap-12">
+      <div>
+        <div class="kicker">Question Edit · 题目编辑</div>
+        <h2 class="mt-8" id="edit-title">新建题目</h2>
+      </div>
+      <a class="btn btn-ghost" href="question-bank.html">← 返回题库</a>
+    </div>
+
+    <div class="notice notice-amber mt-16">
+      <span class="icon">⚠</span>
+      <span>修改将生成<strong>新版本</strong>并重新审核，重审期间旧已上架版本继续服务前台；新版本审核通过上架后自动替换生效。</span>
+    </div>
+
+    <div class="card card-pad mt-16">
+      <!-- 题型切换 -->
+      <div class="form-item">
+        <label class="form-label">题型<span class="req">*</span></label>
+        <div class="type-switch" id="type-switch">
+          <button type="button" class="type-btn" data-type="judge">判断题</button>
+          <button type="button" class="type-btn" data-type="single">单选题</button>
+          <button type="button" class="type-btn" data-type="multi">多选题</button>
+          <button type="button" class="type-btn" data-type="short">简答题</button>
+        </div>
+        <div class="form-hint">题型切换驱动下方动态表单；已填内容按题型分别暂存，切换不丢失。</div>
+      </div>
+
+      <!-- 题干 -->
+      <div class="form-item" id="item-stem">
+        <label class="form-label">题干<span class="req">*</span></label>
+        <textarea class="textarea" id="stem" rows="3" placeholder="请输入题干"></textarea>
+        <div class="form-error">请填写题干</div>
+      </div>
+
+      <!-- 动态题型区 -->
+      <div id="dynamic-area"></div>
+
+      <div class="form-grid">
+        <!-- 难度 -->
+        <div class="form-item" id="item-diff">
+          <label class="form-label">难度<span class="req">*</span></label>
+          <select class="select" id="difficulty">
+            <option value="">请选择难度</option>
+            <option>简单</option><option>中等</option><option>困难</option>
+          </select>
+          <div class="form-error">请选择难度</div>
+        </div>
+
+        <!-- 版本信息 -->
+        <div class="form-item">
+          <label class="form-label">版本</label>
+          <input class="input" id="ver-info" value="保存后自动生成新版本" readonly style="background:var(--paper-3);color:var(--ink-soft)">
+          <div class="form-hint">题目修改留版本（BR-QB-04），历史版本可追溯。</div>
+        </div>
+
+        <!-- 归属：阶段 → 学科联动 -->
+        <div class="form-item" id="item-stage">
+          <label class="form-label">所属阶段<span class="req">*</span></label>
+          <select class="select" id="stage">
+            <option value="">请选择阶段</option>
+          </select>
+          <div class="form-error">请选择阶段</div>
+          <div class="form-hint">选择阶段后自动带出所属学科。</div>
+        </div>
+
+        <div class="form-item" id="item-subject">
+          <label class="form-label">所属学科<span class="req">*</span></label>
+          <select class="select" id="subject">
+            <option value="">请选择学科</option>
+            <option>Agent 开发</option><option>AI 全栈开发</option><option>Java 开发</option>
+          </select>
+          <div class="form-error" id="subject-error">学科必须与阶段所属学科一致</div>
+          <div class="form-hint" id="subject-hint">学科随阶段联动；如手动修改，须与阶段所属学科一致。</div>
+        </div>
+
+        <!-- 知识点标签 -->
+        <div class="form-item full" id="item-kp">
+          <label class="form-label">知识点标签<span class="req">*</span>（点选添加 / 移除）</label>
+          <div class="kp-pool" id="kp-pool"></div>
+          <div class="form-error">请至少选择一个知识点标签</div>
+        </div>
+
+        <!-- 解析 -->
+        <div class="form-item full">
+          <label class="form-label">解析</label>
+          <textarea class="textarea" id="explain" rows="3" placeholder="请输入题目解析（选填）"></textarea>
+        </div>
+      </div>
+
+      <div class="route-divider"><div class="line"></div><div class="dot"></div><div class="line"></div></div>
+
+      <div class="flex-between wrap gap-12">
+        <span class="muted" style="font-size:12px">带 <span style="color:var(--red)">*</span> 为必填项；保存前做必填与归属一致性校验。</span>
+        <div class="flex gap-8">
+          <a class="btn btn-ghost" href="question-bank.html">取消</a>
+          <button class="btn btn-primary" id="btn-save">保存</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell(location.search.indexOf('bank=interview-bank') > -1 ? 'interview-bank' : 'question-bank', '题目编辑');
+
+  /* ---------- 归属映射（学科随阶段联动） ---------- */
+  const STAGE_SUBJECT = {
+    '基础奠基': 'Agent 开发', '核心能力': 'Agent 开发', '工程落地': 'Agent 开发',
+    '前端基础': 'AI 全栈开发', '后端与 AI': 'AI 全栈开发',
+    '语言核心': 'Java 开发', '进阶': 'Java 开发'
+  };
+  const KP_POOL = ['LLM 基础', '提示词工程', 'RAG', '向量检索', 'Embedding', '工具调用', '记忆', '上下文',
+    '多智能体', '工作流编排', '可观测性', '模型评测', '安全防护', '前端基础', 'API 设计', 'Java 基础', '集合', '并发', 'Spring'];
+
+  /* ---------- 表单状态（按题型暂存，切换不丢失） ---------- */
+  const state = {
+    type: 'single',
+    kps: [],
+    drafts: {
+      judge: { answer: null },
+      single: { options: ['', '', '', ''], correct: -1 },
+      multi: { options: ['', '', '', ''], correct: [] },
+      short: { points: [''], ref: '' }
+    }
+  };
+
+  /* ---------- 阶段下拉 ---------- */
+  (function initStages() {
+    const el = qs('#stage');
+    Object.keys(STAGE_SUBJECT).forEach(s => {
+      el.innerHTML += `<option value="${s}">${s}</option>`;
+    });
+  })();
+
+  /* ---------- 知识点标签池 ---------- */
+  function renderKpPool() {
+    qs('#kp-pool').innerHTML = KP_POOL.map(k =>
+      `<span class="tag ${state.kps.indexOf(k) > -1 ? 'on' : ''}" data-kp="${k}">${k}</span>`
+    ).join('');
+    qsa('#kp-pool .tag').forEach(t => t.addEventListener('click', () => {
+      const k = t.dataset.kp;
+      const i = state.kps.indexOf(k);
+      if (i > -1) state.kps.splice(i, 1); else state.kps.push(k);
+      qs('#item-kp').classList.remove('has-error');
+      renderKpPool();
+    }));
+  }
+
+  /* ---------- 动态题型表单 ---------- */
+  function renderDynamic() {
+    const area = qs('#dynamic-area');
+    const t = state.type;
+
+    if (t === 'judge') {
+      const d = state.drafts.judge;
+      area.innerHTML = `
+        <div class="form-item" id="item-answer">
+          <label class="form-label">正确答案<span class="req">*</span></label>
+          <div class="judge-row">
+            <div class="judge-opt ${d.answer === true ? 'on' : ''}" data-v="1">对</div>
+            <div class="judge-opt ${d.answer === false ? 'on' : ''}" data-v="0">错</div>
+          </div>
+          <div class="form-error">请选择正确答案</div>
+        </div>`;
+      qsa('.judge-opt', area).forEach(o => o.addEventListener('click', () => {
+        d.answer = o.dataset.v === '1';
+        qs('#item-answer').classList.remove('has-error');
+        renderDynamic();
+      }));
+      return;
+    }
+
+    if (t === 'single' || t === 'multi') {
+      const d = state.drafts[t];
+      const rowsHtml = d.options.map((text, i) => `
+        <div class="opt-row">
+          <span class="opt-key">${'ABCDEF'[i]}</span>
+          <input class="input" data-opt="${i}" value="${text}" placeholder="选项 ${'ABCDEF'[i]} 内容">
+          <label class="correct-lab">
+            <input type="${t === 'single' ? 'radio' : 'checkbox'}" name="correct-opt"
+              data-correct="${i}" ${(t === 'single' ? d.correct === i : d.correct.indexOf(i) > -1) ? 'checked' : ''}>
+            正确答案
+          </label>
+          <button type="button" class="link-btn danger" data-delopt="${i}">删除</button>
+        </div>`).join('');
+      area.innerHTML = `
+        <div class="form-item" id="item-answer">
+          <label class="form-label">选项与正确答案<span class="req">*</span>
+            <span class="muted" style="font-weight:400;font-size:12px">（${t === 'single' ? '单选：勾选 1 个正确答案' : '多选：可勾选多个正确答案'}，2~6 个选项）</span>
+          </label>
+          ${rowsHtml}
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-addopt" ${d.options.length >= 6 ? 'disabled' : ''}>+ 添加选项</button>
+          <div class="form-error" id="answer-error">请完善选项并勾选正确答案</div>
+        </div>`;
+
+      qsa('[data-opt]', area).forEach(inp => inp.addEventListener('input', () => {
+        d.options[+inp.dataset.opt] = inp.value;
+      }));
+      qsa('[data-correct]', area).forEach(c => c.addEventListener('change', () => {
+        const i = +c.dataset.correct;
+        if (t === 'single') {
+          d.correct = c.checked ? i : -1;
+        } else {
+          const pos = d.correct.indexOf(i);
+          if (c.checked && pos < 0) d.correct.push(i);
+          if (!c.checked && pos > -1) d.correct.splice(pos, 1);
+        }
+        qs('#item-answer').classList.remove('has-error');
+      }));
+      qsa('[data-delopt]', area).forEach(b => b.addEventListener('click', () => {
+        if (d.options.length <= 2) { Toast.warning('至少保留 2 个选项'); return; }
+        const i = +b.dataset.delopt;
+        d.options.splice(i, 1);
+        if (t === 'single') {
+          d.correct = d.correct === i ? -1 : (d.correct > i ? d.correct - 1 : d.correct);
+        } else {
+          d.correct = d.correct.filter(x => x !== i).map(x => (x > i ? x - 1 : x));
+        }
+        renderDynamic();
+      }));
+      const addBtn = qs('#btn-addopt', area);
+      if (addBtn) addBtn.addEventListener('click', () => {
+        if (d.options.length >= 6) { Toast.warning('最多 6 个选项'); return; }
+        d.options.push('');
+        renderDynamic();
+      });
+      return;
+    }
+
+    /* 简答题：评分要点清单 + 参考答案 */
+    const d = state.drafts.short;
+    area.innerHTML = `
+      <div class="form-item" id="item-answer">
+        <label class="form-label">评分要点清单<span class="req">*</span>
+          <span class="muted" style="font-weight:400;font-size:12px">（AI 判分的 RAG 检索依据，可多条）</span>
+        </label>
+        <div id="point-list">
+          ${d.points.map((p, i) => `
+            <div class="point-row">
+              <span class="opt-key">${i + 1}</span>
+              <input class="input" data-point="${i}" value="${p}" placeholder="评分要点 ${i + 1}，如：切块大小与重叠">
+              <button type="button" class="link-btn danger" data-delpoint="${i}">删除</button>
+            </div>`).join('')}
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-addpoint">+ 添加要点</button>
+        <div class="form-error" id="answer-error">请至少填写 1 条评分要点</div>
+        <div class="form-hint">评分要点将作为简答 AI 判分（RAG 检索）的依据，命中要点计分。</div>
+      </div>
+      <div class="form-item" id="item-ref">
+        <label class="form-label">参考答案<span class="req">*</span>
+          <span class="muted" style="font-weight:400;font-size:12px">（AI 判分的 RAG 检索依据）</span>
+        </label>
+        <textarea class="textarea" id="ref-answer" rows="4" placeholder="请输入参考答案">${d.ref}</textarea>
+        <div class="form-error">请填写参考答案</div>
+      </div>`;
+
+    qsa('[data-point]', area).forEach(inp => inp.addEventListener('input', () => {
+      d.points[+inp.dataset.point] = inp.value;
+    }));
+    qsa('[data-delpoint]', area).forEach(b => b.addEventListener('click', () => {
+      if (d.points.length <= 1) { Toast.warning('至少保留 1 条评分要点'); return; }
+      d.points.splice(+b.dataset.delpoint, 1);
+      renderDynamic();
+    }));
+    qs('#btn-addpoint', area).addEventListener('click', () => { d.points.push(''); renderDynamic(); });
+    qs('#ref-answer', area).addEventListener('input', (e) => { d.ref = e.target.value; });
+  }
+
+  /* ---------- 题型切换 ---------- */
+  qsa('#type-switch .type-btn').forEach(b => b.addEventListener('click', () => {
+    state.type = b.dataset.type;
+    qsa('#type-switch .type-btn').forEach(x => x.classList.toggle('active', x === b));
+    renderDynamic();
+  }));
+
+  /* ---------- 归属联动与校验 ---------- */
+  qs('#stage').addEventListener('change', () => {
+    const stage = qs('#stage').value;
+    if (stage && STAGE_SUBJECT[stage]) {
+      qs('#subject').value = STAGE_SUBJECT[stage];
+      qs('#subject-hint').textContent = `已按阶段自动带出学科：${STAGE_SUBJECT[stage]}`;
+    }
+    qs('#item-stage').classList.remove('has-error');
+    checkSubject();
+  });
+
+  qs('#subject').addEventListener('change', checkSubject);
+
+  function checkSubject() {
+    const stage = qs('#stage').value, subject = qs('#subject').value;
+    const item = qs('#item-subject');
+    if (stage && subject && STAGE_SUBJECT[stage] !== subject) {
+      item.classList.add('has-error');
+      qs('#subject-error').textContent = '学科必须与阶段所属学科一致';
+      return false;
+    }
+    item.classList.remove('has-error');
+    return true;
+  }
+
+  /* ---------- 编辑已有题目（?id=）预填 ---------- */
+  (function prefill() {
+    const id = (location.search.match(/[?&]id=([^&]+)/) || [])[1];
+    if (!id) return;
+    const q = MOCK.questions.filter(x => x.id === id)[0];
+    if (!q) return;
+    qs('#edit-title').innerHTML = `编辑题目 · <span class="num">${q.id}</span>`;
+    qs('#ver-info').value = `当前版本 v${(id === 'q4' ? 4 : 2)}，保存后 +1`;
+    state.type = q.type;
+    qsa('#type-switch .type-btn').forEach(x => x.classList.toggle('active', x.dataset.type === q.type));
+    qs('#stem').value = q.stem;
+    qs('#difficulty').value = q.difficulty;
+    state.kps = [q.kp];
+    qs('#explain').value = q.explain || '';
+    if (q.type === 'judge') state.drafts.judge.answer = !!q.answer;
+    if (q.type === 'single') {
+      state.drafts.single.options = q.options.slice();
+      state.drafts.single.correct = q.answer;
+    }
+    if (q.type === 'multi') {
+      state.drafts.multi.options = q.options.slice();
+      state.drafts.multi.correct = q.answer.slice();
+    }
+    if (q.type === 'short') {
+      state.drafts.short.points = (q.points || ['']).slice();
+      state.drafts.short.ref = q.refAnswer || '';
+    }
+  })();
+
+  /* ---------- 保存与校验 ---------- */
+  qs('#btn-save').addEventListener('click', () => {
+    let ok = true;
+
+    /* 必填：题干 */
+    const stemItem = qs('#item-stem');
+    if (!qs('#stem').value.trim()) { stemItem.classList.add('has-error'); ok = false; }
+    else stemItem.classList.remove('has-error');
+
+    /* 必填：难度 */
+    const diffItem = qs('#item-diff');
+    if (!qs('#difficulty').value) { diffItem.classList.add('has-error'); ok = false; }
+    else diffItem.classList.remove('has-error');
+
+    /* 必填：阶段 / 学科 + 归属一致性 */
+    const stageItem = qs('#item-stage');
+    if (!qs('#stage').value) { stageItem.classList.add('has-error'); ok = false; }
+    else stageItem.classList.remove('has-error');
+    if (!checkSubject()) ok = false;
+    if (!qs('#subject').value) { qs('#item-subject').classList.add('has-error'); ok = false; }
+
+    /* 必填：知识点 */
+    const kpItem = qs('#item-kp');
+    if (!state.kps.length) { kpItem.classList.add('has-error'); ok = false; }
+    else kpItem.classList.remove('has-error');
+
+    /* 必填：按题型的答案 */
+    const ansItem = qs('#item-answer');
+    const t = state.type;
+    if (t === 'judge') {
+      if (state.drafts.judge.answer === null) { ansItem.classList.add('has-error'); ok = false; }
+    } else if (t === 'single' || t === 'multi') {
+      const d = state.drafts[t];
+      const filled = d.options.filter(o => o.trim()).length;
+      const hasCorrect = t === 'single' ? d.correct > -1 && d.options[d.correct].trim() : d.correct.length > 0;
+      if (filled < 2 || !hasCorrect) {
+        ansItem.classList.add('has-error');
+        qs('#answer-error').textContent = '请完善选项（至少 2 个）并勾选正确答案';
+        ok = false;
+      }
+    } else {
+      const d = state.drafts.short;
+      const pts = d.points.filter(p => p.trim());
+      if (!pts.length) {
+        ansItem.classList.add('has-error');
+        ok = false;
+      }
+      const refItem = qs('#item-ref');
+      if (!d.ref.trim()) { refItem.classList.add('has-error'); ok = false; }
+      else refItem.classList.remove('has-error');
+    }
+
+    if (!ok) {
+      Toast.error('请完善必填项后再保存');
+      const first = qs('.has-error');
+      if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    Toast.success('保存成功，已生成新版本并重新提交审核');
+    setTimeout(() => { location.href = 'question-bank.html'; }, 700);
+  });
+
+  /* ---------- 初始渲染 ---------- */
+  renderKpPool();
+  renderDynamic();
+  qsa('#type-switch .type-btn').forEach(x => x.classList.toggle('active', x.dataset.type === state.type));
+</script>
+</body>
+</html>

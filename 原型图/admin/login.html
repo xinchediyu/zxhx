@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台登录 — 管理后台 | 智学航线</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .auth-visual .kicker { color: var(--amber); }
+  .auth-visual .kicker::before { border-color: var(--amber); }
+  .auth-visual h1 { font-size: 32px; margin-top: 14px; line-height: 1.45; }
+  .auth-visual .slogan { color: rgba(246,242,233,.72); margin-top: 14px; max-width: 420px; font-size: 14px; }
+  .console-list { margin-top: 34px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+  .console-item { display: flex; align-items: center; gap: 13px; font-size: 13.5px; color: rgba(246,242,233,.85); }
+  .console-dot {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px dashed var(--amber); color: var(--amber);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-size: 12px; font-weight: 700;
+  }
+  .demo-accounts { margin-top: 18px; border: 1.5px dashed var(--cyan); border-radius: var(--radius); padding: 14px 16px; background: rgba(15,143,168,.05); }
+  .demo-accounts h4 { font-size: 13px; color: var(--cyan-2); margin-bottom: 8px; }
+  .demo-acct-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12.5px; cursor: pointer; border-radius: 5px; }
+  .demo-acct-row:hover { background: var(--cyan-tint); }
+  .demo-acct-row code {
+    font-family: var(--font-num); background: var(--paper-3); border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 8px; font-size: 12px; color: var(--ink);
+  }
+  .lock-banner {
+    display: none; background: var(--red-tint); border: 1px solid rgba(206,75,52,.35);
+    color: var(--red); border-radius: var(--radius); padding: 11px 14px;
+    font-size: 12.5px; margin-bottom: 16px;
+  }
+  .pw-wrap { position: relative; }
+  .pw-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--ink-soft); font-size: 12px; background: none; border: none; }
+</style>
+</head>
+<body>
+
+<div class="auth-layout">
+  <!-- 左侧深色视觉区：罗盘 / 航线 SVG 装饰 -->
+  <div class="auth-visual">
+    <div class="kicker">Admin Console · 管理后台</div>
+    <h1>掌舵智学航线，<br>让每段学习路径<span style="color:var(--amber)">清晰可控</span></h1>
+    <p class="slogan">内容管理 · B 站课程库 · 练习 / 面试题库 · 学员运营 · AI 配置 · 审计日志，一站式后台管控。</p>
+    <div class="console-list">
+      <div class="console-item"><div class="console-dot">01</div>内容组织：学科 → 阶段 → 课程 → 知识点，路线有序编排</div>
+      <div class="console-item"><div class="console-dot">02</div>课程入库：BV 号校验、元数据拉取、Excel 批量导入</div>
+      <div class="console-item"><div class="console-dot">03</div>状态机管控：草稿 / 已发布 / 已下线，删除受引用约束</div>
+    </div>
+
+    <!-- 罗盘 + 航线装饰 -->
+    <svg style="position:absolute;right:-30px;top:50%;transform:translateY(-50%);opacity:.14" width="360" height="360" viewBox="0 0 360 360" fill="none">
+      <circle cx="180" cy="180" r="150" stroke="#F6F2E9" stroke-width="2.5"/>
+      <circle cx="180" cy="180" r="96" stroke="#0F8FA8" stroke-width="2" stroke-dasharray="8 6"/>
+      <path d="M180 42V92M180 268V318M42 180H92M268 180H318" stroke="#F6F2E9" stroke-width="3" stroke-linecap="round"/>
+      <path d="M180 110L208 180L180 250L152 180L180 110Z" fill="#E39B2D" stroke="#E39B2D" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="180" cy="180" r="12" fill="#F6F2E9"/>
+    </svg>
+    <svg style="position:absolute;left:40px;bottom:-40px;opacity:.16" width="340" height="220" viewBox="0 0 340 220" fill="none">
+      <path d="M10 190 C 90 190, 110 90, 190 90 S 300 150, 330 30" stroke="#E39B2D" stroke-width="3" stroke-dasharray="10 8"/>
+      <circle cx="190" cy="90" r="9" fill="#E39B2D"/>
+      <path d="M318 22l9-18 9 18-9 26-9-26z" fill="#E39B2D"/>
+    </svg>
+  </div>
+
+  <!-- 右侧登录表单 -->
+  <div class="auth-form-side">
+    <div class="auth-form-box">
+      <div class="kicker">Sign In · 后台登录</div>
+      <h2 class="mt-12" style="font-size:26px">管理后台登录</h2>
+      <p class="muted mt-8" style="font-size:13px">请使用管理员账号登录后台控制台</p>
+
+      <div class="lock-banner" id="lock-banner">
+        ⚠ <span id="lock-text">账号已锁定，请 5 分钟后重试（原型加速：10 秒倒计时）</span>
+      </div>
+
+      <form class="mt-24" id="login-form" autocomplete="off">
+        <div class="form-item" id="fi-account">
+          <label class="form-label">账号<span class="req">*</span></label>
+          <input class="input" id="account" placeholder="请输入管理员账号">
+          <div class="form-error">请输入管理员账号</div>
+        </div>
+        <div class="form-item" id="fi-password">
+          <label class="form-label">密码<span class="req">*</span></label>
+          <div class="pw-wrap">
+            <input class="input" id="password" type="password" placeholder="请输入密码（演示环境任意密码）">
+            <button type="button" class="pw-toggle" id="pw-toggle">显示</button>
+          </div>
+          <div class="form-error">请输入密码</div>
+        </div>
+        <div class="form-item" id="fi-captcha">
+          <label class="form-label">验证码<span class="muted" style="font-weight:400">（可选）</span></label>
+          <div class="flex gap-8">
+            <input class="input" id="captcha" placeholder="4 位验证码，可留空" maxlength="4" style="flex:1">
+            <button type="button" class="btn btn-ghost" id="captcha-btn" style="height:40px;min-width:104px;font-family:var(--font-num);letter-spacing:.12em">K7Q2</button>
+          </div>
+          <div class="form-hint">原型演示：验证码可留空；填写则需与右侧一致</div>
+          <div class="form-error">验证码不正确</div>
+        </div>
+        <div class="flex-between">
+          <label class="checkbox-row"><input type="checkbox" id="remember" checked> 记住登录状态</label>
+          <label class="checkbox-row"><input type="checkbox" id="first-login"> 首次登录演示项</label>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" id="submit-btn">登 录</button>
+      </form>
+
+      <!-- 演示账号提示卡 -->
+      <div class="demo-accounts">
+        <h4>演示账号（任意密码可登录，点击快速填入）</h4>
+        <div class="demo-acct-row" data-acct="admin"><code>admin</code><span class="muted">超级管理员 · 全权限视角</span></div>
+        <div class="demo-acct-row" data-acct="ops"><code>ops</code><span class="muted">内容运营 · 内容与课程库</span></div>
+        <div class="demo-acct-row" data-acct="reviewer"><code>reviewer</code><span class="muted">审核员 · 题目审核上下架</span></div>
+        <div class="demo-acct-row" data-acct="mentor"><code>mentor</code><span class="muted">导师 · 申诉复核</span></div>
+      </div>
+
+      <div class="notice notice-cyan mt-16" style="padding:10px 13px">
+        <span class="icon">💡</span>
+        <div style="font-size:12px">
+          <b>原型演示提示</b>：任意密码可登录；勾选<b>「首次登录演示项」</b>后登录会弹出"修改初始密码"提示，用于演示首次登录改密流程（BR-SYS-01）。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script>
+  /* 密码显示切换 */
+  qs('#pw-toggle').addEventListener('click', () => {
+    const inp = qs('#password');
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    qs('#pw-toggle').textContent = isPw ? '隐藏' : '显示';
+  });
+
+  /* 验证码：点击刷新（原型固定演示码） */
+  const CAPTCHA_POOL = ['K7Q2', 'M3X9', 'A8P5', 'R2T6', 'C4N8'];
+  let captchaCode = 'K7Q2';
+  qs('#captcha-btn').addEventListener('click', () => {
+    captchaCode = CAPTCHA_POOL[Math.floor(Math.random() * CAPTCHA_POOL.length)];
+    qs('#captcha-btn').textContent = captchaCode;
+    qs('#fi-captcha').classList.remove('has-error');
+    qs('#captcha').classList.remove('error');
+  });
+
+  /* 演示账号卡：点击填入 */
+  qsa('.demo-acct-row').forEach(row => {
+    row.addEventListener('click', () => {
+      qs('#account').value = row.dataset.acct;
+      qs('#fi-account').classList.remove('has-error');
+      qs('#account').classList.remove('error');
+      qs('#password').focus();
+    });
+  });
+
+  /* 即时校验 */
+  function validate(showAll) {
+    let ok = true;
+    const account = qs('#account').value.trim();
+    const password = qs('#password').value.trim();
+    const captcha = qs('#captcha').value.trim();
+
+    if (!account) {
+      if (showAll) { qs('#fi-account').classList.add('has-error'); qs('#account').classList.add('error'); }
+      ok = false;
+    } else {
+      qs('#fi-account').classList.remove('has-error'); qs('#account').classList.remove('error');
+    }
+    if (!password) {
+      if (showAll) { qs('#fi-password').classList.add('has-error'); qs('#password').classList.add('error'); }
+      ok = false;
+    } else {
+      qs('#fi-password').classList.remove('has-error'); qs('#password').classList.remove('error');
+    }
+    if (captcha && captcha.toUpperCase() !== captchaCode) {
+      if (showAll) { qs('#fi-captcha').classList.add('has-error'); qs('#captcha').classList.add('error'); }
+      ok = false;
+    } else {
+      qs('#fi-captcha').classList.remove('has-error'); qs('#captcha').classList.remove('error');
+    }
+    return ok;
+  }
+
+  ['account', 'password', 'captcha'].forEach(id => {
+    qs('#' + id).addEventListener('input', () => validate(false));
+    qs('#' + id).addEventListener('blur', () => validate(true));
+  });
+
+  /* 连错锁定模拟（文档口径：连错 5 次锁 5 分钟，原型加速为 10 秒） */
+  let failCount = 0;
+  let locked = false;
+  let lockTimer = null;
+
+  function lockAccount() {
+    locked = true;
+    failCount = 0;
+    let remain = 10;
+    const banner = qs('#lock-banner');
+    banner.style.display = 'block';
+    qs('#submit-btn').disabled = true;
+    qs('#lock-text').textContent = '账号已锁定，请 5 分钟后重试（原型加速：10 秒倒计时）';
+    Toast.error('账号已锁定，请 5 分钟后重试');
+    lockTimer = setInterval(() => {
+      remain--;
+      if (remain <= 0) {
+        clearInterval(lockTimer);
+        locked = false;
+        banner.style.display = 'none';
+        qs('#submit-btn').disabled = false;
+        Toast.success('锁定已解除，可以重新登录');
+      } else {
+        qs('#lock-text').textContent = `账号已锁定，请 5 分钟后重试（原型加速：剩余 ${remain} 秒）`;
+      }
+    }, 1000);
+  }
+
+  /* 登录提交 */
+  qs('#login-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (locked) { Toast.error('账号已锁定，请 5 分钟后重试'); return; }
+    if (!validate(true)) {
+      /* 密码为空 → 计入连错锁定演示 */
+      if (!qs('#password').value.trim()) {
+        failCount++;
+        if (failCount >= 5) {
+          lockAccount();
+        } else {
+          Toast.error(`密码错误，还可尝试 ${5 - failCount} 次`);
+        }
+        return;
+      }
+      Toast.error('请检查账号、密码与验证码格式');
+      return;
+    }
+
+    failCount = 0;
+    btnLoading(qs('#submit-btn'), () => {
+      const account = qs('#account').value.trim();
+      const names = { admin: 'admin', ops: 'ops', reviewer: 'reviewer', mentor: 'mentor' };
+      Auth.login(names[account] || account);
+      Toast.success('登录成功，正在进入管理后台…');
+
+      const firstLogin = qs('#first-login').checked;
+      setTimeout(() => {
+        if (firstLogin) {
+          Confirm.open({
+            title: '检测到首次登录',
+            body: '检测到首次登录，请及时修改初始密码（默认密码 <b>123456</b>，密码长度 6-20 位）。<br>原型演示：点击"去修改"进入后台后可到「用户管理」体验重置密码流程。',
+            okText: '去修改',
+            cancelText: '稍后再说',
+            onOk() { location.href = 'dashboard.html'; },
+            onCancel() { location.href = 'dashboard.html'; }
+          });
+        } else {
+          location.href = 'dashboard.html';
+        }
+      }, 450);
+    });
+  });
+
+  /* 频控演示：快速连点提交触发 */
+  let submitTimes = [];
+  qs('#submit-btn').addEventListener('click', () => {
+    const now = Date.now();
+    submitTimes.push(now);
+    submitTimes = submitTimes.filter(t => now - t < 3000);
+    if (submitTimes.length > 6) {
+      Toast.warning('操作过于频繁，请稍后再试');
+      submitTimes = [];
+    }
+  });
+</script>
+</body>
+</html>

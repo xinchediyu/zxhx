@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试模板管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .filter-bar .input, .filter-bar .select { width: auto; height: 36px; min-width: 130px; }
+  .filter-bar .input { min-width: 200px; }
+  .batch-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 12px 0 0; padding: 10px 16px;
+    border: 1px dashed var(--cyan); border-radius: var(--radius);
+    background: var(--cyan-tint); font-size: 13px;
+  }
+  .batch-bar.hide { display: none; }
+  .ops { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .chk { width: 15px; height: 15px; accent-color: var(--cyan); cursor: pointer; }
+  /* 模板名：最多 2 行截断（悬停看全文），其余列一律不折行 → 整行紧凑 */
+  .tpl-cell {
+    max-width: 210px; font-weight: 700; line-height: 1.5; cursor: pointer;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .cell-nw { white-space: nowrap; }
+  tr.row-click { cursor: pointer; }
+  tr.row-click:hover td { background: rgba(15, 143, 168, .06); }
+  /* 模板详情弹框 */
+  .t-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; font-size: 12.5px; }
+  .t-meta b { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 600; margin-bottom: 2px; }
+  .t-sec-label { font-size: 11px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin-top: 14px; }
+  .t-kp-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .t-kp-list .tag { margin: 0; }
+  .dim-pool .tag { cursor: pointer; opacity: .55; }
+  .dim-pool .tag.on { opacity: 1; border-style: solid; background: var(--cyan); color: #fff; border-color: var(--cyan); }
+  .follow-cell { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  /* 题目范围：知识点圈选池（风格同标签池） */
+  .kp-pool { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .kp-pool .tag { cursor: pointer; opacity: .55; }
+  .kp-pool .tag.on { opacity: 1; border-style: solid; background: var(--cyan); color: #fff; border-color: var(--cyan); }
+  .scope-radio { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .scope-radio label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+  .scope-radio input { accent-color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="flex-between wrap gap-12">
+      <div>
+        <div class="kicker">Interview Templates · 面试模板</div>
+        <h2 class="mt-8">面试模板管理</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-new">+ 新建模板</button>
+    </div>
+
+    <div class="notice notice-cyan mt-16">
+      <span class="icon">ℹ</span>
+      <span>模板为<strong>引用关系</strong>：学员选模板快速开始并可微调，出题与评分以所选模板为准；修改模板不影响历史面试记录。</span>
+    </div>
+
+    <div class="stat-grid mt-16" id="stat-grid"></div>
+
+    <div class="card card-pad mt-16">
+      <div class="filter-bar">
+        <input class="input" id="f-kw" placeholder="搜索模板名">
+        <select class="select" id="f-status">
+          <option value="">全部状态</option><option>草稿</option><option>已发布</option><option>已下线</option>
+        </select>
+        <select class="select" id="f-diff">
+          <option value="">全部难度</option><option>简单</option><option>中等</option><option>困难</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-reset">重置</button>
+      </div>
+
+      <div class="batch-bar hide" id="batch-bar">
+        <b>已选 <span class="num" id="sel-count">0</span> 项</b>
+        <button class="btn btn-ghost btn-sm" data-batch="publish">批量发布</button>
+        <button class="btn btn-ghost btn-sm" data-batch="offline">批量下线</button>
+        <button class="btn btn-danger btn-sm" data-batch="delete">批量删除</button>
+        <button class="link-btn" id="btn-uncheck">取消选择</button>
+      </div>
+
+      <div class="table-wrap mt-12">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:34px"><input type="checkbox" class="chk" id="chk-all"></th>
+              <th>模板名</th><th>方向 / 阶段</th><th>难度</th><th>题量</th><th>题目范围</th>
+              <th>评分维度</th><th>追问策略</th><th>状态</th><th>引用数</th><th style="width:150px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty-box"></div>
+      <div class="flex-between mt-12">
+        <span class="muted" style="font-size:12px" id="total-info"></span>
+        <div class="pagination" id="pager" style="margin-top:0"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('interview-templates', '面试模板管理');
+
+  /* ---------- 归属映射（方向 → 阶段） ---------- */
+  const DIR_STAGES = {
+    'Agent 开发': ['基础奠基', '核心能力', '工程落地'],
+    'AI 全栈开发': ['前端基础', '后端与 AI'],
+    'Java 开发': ['语言核心', '进阶']
+  };
+  const DIM_POOL = ['知识深度', '逻辑表达', '实战经验', '岗位匹配'];
+  /* 知识点圈选池（题目范围 BR-TPL-01） */
+  const KP_POOL = ['LLM 基础', '提示词工程', 'RAG', '向量检索', 'Embedding', '工具调用', '记忆', '上下文',
+    '多智能体', '工作流编排', '可观测性', '模型评测', '安全防护', '前端基础', 'API 设计', 'Java 基础', '集合', '并发', 'Spring'];
+  const STATUS_BADGE = { '草稿': 'badge-line', '已发布': 'badge-green', '已下线': 'badge-ink' };
+
+  /* ---------- 模板数据（页面内联） ---------- */
+  let tpls = [
+    { id: 't1', name: 'Agent 开发 · 综合面试（标准）', direction: 'Agent 开发', stage: '核心能力', difficulty: '中等', count: 10, dims: ['知识深度', '逻辑表达', '实战经验', '岗位匹配'], followUp: true, followRounds: 2, scopeMode: 'spec', kps: ['LLM 基础', '提示词工程', 'RAG'], status: '已发布', refs: 36, updated: '2026-11-24 11:30' },
+    { id: 't2', name: 'Agent 开发 · 基础快测', direction: 'Agent 开发', stage: '基础奠基', difficulty: '简单', count: 5, dims: ['知识深度', '逻辑表达'], followUp: true, followRounds: 1, status: '已发布', refs: 52, updated: '2026-11-22 15:08' },
+    { id: 't3', name: 'Java 开发 · 高频面试题', direction: 'Java 开发', stage: '语言核心', difficulty: '中等', count: 8, dims: ['知识深度', '实战经验'], followUp: false, followRounds: 1, scopeMode: 'spec', kps: ['集合', '并发'], status: '已发布', refs: 21, updated: '2026-11-21 09:45' },
+    { id: 't4', name: 'Agent 开发 · 工程落地深挖', direction: 'Agent 开发', stage: '工程落地', difficulty: '困难', count: 15, dims: ['知识深度', '逻辑表达', '实战经验'], followUp: true, followRounds: 2, status: '草稿', refs: 0, updated: '2026-11-27 10:20' },
+    { id: 't5', name: 'AI 全栈 · 岗位匹配专场', direction: 'AI 全栈开发', stage: '后端与 AI', difficulty: '中等', count: 10, dims: ['实战经验', '岗位匹配'], followUp: true, followRounds: 1, status: '已下线', refs: 14, updated: '2026-11-15 16:02' },
+    { id: 't6', name: 'Java 并发专项面试', direction: 'Java 开发', stage: '进阶', difficulty: '困难', count: 8, dims: ['知识深度', '实战经验'], followUp: true, followRounds: 2, status: '草稿', refs: 0, updated: '2026-11-26 14:10' },
+    { id: 't7', name: 'AI 全栈 · 前端基础速览', direction: 'AI 全栈开发', stage: '前端基础', difficulty: '简单', count: 3, dims: ['知识深度'], followUp: false, followRounds: 1, status: '已发布', refs: 8, updated: '2026-11-18 11:55' }
+  ];
+  /* 题目范围（BR-TPL-01）：scopeMode = 'all' 全部知识点 / 'spec' 指定知识点 */
+  tpls.forEach(t => { if (!t.scopeMode) t.scopeMode = 'all'; if (!t.kps) t.kps = []; });
+
+  const PAGE_SIZE = 4;
+  let page = 1;
+  const sel = new Set();
+  let barShown = false;
+
+  /* ---------- 统计 ---------- */
+  function renderStats() {
+    const cnt = s => tpls.filter(t => t.status === s).length;
+    const refs = tpls.reduce((n, t) => n + t.refs, 0);
+    const cards = [
+      { label: '模板总数', value: tpls.length, unit: '个', cls: '' },
+      { label: '已发布', value: cnt('已发布'), unit: '个', cls: 'cyan' },
+      { label: '草稿', value: cnt('草稿'), unit: '个', cls: 'amber' },
+      { label: '累计引用', value: refs, unit: '次', cls: '' }
+    ];
+    qs('#stat-grid').innerHTML = cards.map((c, i) => `
+      <div class="card stat-card chart-card rise rise-d${i + 1}">
+        <div class="stat-label">${c.label}</div>
+        <div class="stat-value ${c.cls}">${c.value}<span class="unit">${c.unit}</span></div>
+        <div class="stat-foot">${c.label === '累计引用' ? '学员引用模板开始的面试场次' : '模板状态实时统计'}</div>
+      </div>`).join('');
+  }
+
+  /* ---------- 列表 ---------- */
+  function filtered() {
+    const kw = qs('#f-kw').value.trim().toLowerCase();
+    const status = qs('#f-status').value, diff = qs('#f-diff').value;
+    return tpls.filter(t =>
+      (!kw || t.name.toLowerCase().indexOf(kw) > -1) &&
+      (!status || t.status === status) &&
+      (!diff || t.difficulty === diff)
+    );
+  }
+
+  function opsHtml(t) {
+    const arr = [`<button class="link-btn" data-act="edit" data-id="${t.id}">编辑</button>`];
+    if (t.status === '草稿' || t.status === '已下线') arr.push(`<button class="link-btn" data-act="publish" data-id="${t.id}">发布</button>`);
+    if (t.status === '已发布') arr.push(`<button class="link-btn" data-act="offline" data-id="${t.id}">下线</button>`);
+    arr.push(`<button class="link-btn danger" data-act="delete" data-id="${t.id}">删除</button>`);
+    return `<div class="ops">${arr.join('')}</div>`;
+  }
+
+  function renderTable() {
+    const list = filtered();
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const start = (page - 1) * PAGE_SIZE;
+    const slice = list.slice(start, start + PAGE_SIZE);
+    const tbody = qs('#tbody');
+
+    if (!list.length) {
+      tbody.innerHTML = '';
+      renderEmpty(qs('#empty-box'), '未找到匹配模板', '试试调整筛选条件，或新建一个面试模板',
+        '<button class="btn btn-primary btn-sm mt-8" id="btn-empty-new">新建模板</button>');
+      const b = qs('#btn-empty-new');
+      if (b) b.addEventListener('click', () => openTplModal(null));
+    } else {
+      qs('#empty-box').innerHTML = '';
+      tbody.innerHTML = slice.map(t => `
+        <tr class="row-click" data-id="${t.id}">
+          <td><input type="checkbox" class="chk row-chk" data-id="${t.id}" ${sel.has(t.id) ? 'checked' : ''}></td>
+          <td><div class="tpl-cell" title="${t.name}">${t.name}</div><div class="muted cell-nw" style="font-size:11.5px">${t.id} · 更新 ${t.updated}</div></td>
+          <td class="cell-nw">${t.direction}<span class="muted"> / </span>${t.stage}</td>
+          <td class="cell-nw">${t.difficulty}</td>
+          <td class="num cell-nw">${t.count} 题</td>
+          <td class="cell-nw">${t.scopeMode === 'spec' && t.kps.length
+            ? `<span class="tag" title="${t.kps.join('、')}">指定 ${t.kps.length} 个知识点</span>`
+            : '<span class="tag">全部知识点</span>'}</td>
+          <td class="cell-nw">${t.dims.map(d => `<span class="tag" title="${d}">${d}</span>`).join('')}</td>
+          <td class="cell-nw">
+            <div class="follow-cell">
+              <label class="switch"><input type="checkbox" ${t.followUp ? 'checked' : ''} disabled><span class="track"></span></label>
+              <span style="font-size:12px">${t.followUp ? `开 · ${t.followRounds} 轮` : '关'}</span>
+            </div>
+          </td>
+          <td class="cell-nw"><span class="badge ${STATUS_BADGE[t.status]}">${t.status}</span></td>
+          <td class="num cell-nw">${t.refs}</td>
+          <td>${opsHtml(t)}</td>
+        </tr>`).join('');
+    }
+
+    qs('#total-info').textContent = `共 ${list.length} 个模板 · 第 ${page} / ${pages} 页`;
+    renderPager(qs('#pager'), list.length, pages);
+    qs('#chk-all').checked = slice.length > 0 && slice.every(t => sel.has(t.id));
+    updateBatchBar();
+  }
+
+  function renderPager(host, total, pages) {
+    let html = `<button class="page-btn" data-p="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>`;
+    for (let i = 1; i <= pages; i++) html += `<button class="page-btn ${i === page ? 'active' : ''}" data-p="${i}">${i}</button>`;
+    html += `<button class="page-btn" data-p="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button>`;
+    host.innerHTML = html;
+    qsa('.page-btn', host).forEach(b => b.addEventListener('click', () => {
+      const p = +b.dataset.p;
+      if (p >= 1 && p <= pages && p !== page) { page = p; renderTable(); }
+    }));
+  }
+
+  function updateBatchBar() {
+    qs('#batch-bar').classList.toggle('hide', !barShown);
+    qs('#sel-count').textContent = sel.size;
+  }
+
+  function renderAll() { renderStats(); renderTable(); }
+
+  /* ---------- 弹窗：新建 / 编辑模板 ---------- */
+  function openTplModal(tpl) {
+    const isEdit = !!tpl;
+    const draft = isEdit ? {
+      name: tpl.name, direction: tpl.direction, stage: tpl.stage, difficulty: tpl.difficulty,
+      count: tpl.count, dims: tpl.dims.slice(), followUp: tpl.followUp, followRounds: tpl.followRounds,
+      scopeMode: tpl.scopeMode || 'all', kps: (tpl.kps || []).slice()
+    } : {
+      name: '', direction: 'Agent 开发', stage: '基础奠基', difficulty: '中等',
+      count: 10, dims: ['知识深度', '逻辑表达'], followUp: true, followRounds: 1,
+      scopeMode: 'all', kps: []
+    };
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal modal-wide">
+        <div class="modal-head"><div class="modal-title">${isEdit ? '编辑模板' : '新建模板'}</div></div>
+        <div class="modal-body">
+          <div class="form-item" id="tpl-item-name">
+            <label class="form-label">模板名<span class="req">*</span></label>
+            <input class="input" id="tpl-name" value="${draft.name}" placeholder="如：Agent 开发 · 综合面试（标准）">
+            <div class="form-error">请填写模板名</div>
+          </div>
+          <div class="form-grid">
+            <div class="form-item" id="tpl-item-dir">
+              <label class="form-label">方向<span class="req">*</span></label>
+              <select class="select" id="tpl-dir">
+                ${Object.keys(DIR_STAGES).map(d => `<option ${d === draft.direction ? 'selected' : ''}>${d}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-item" id="tpl-item-stage">
+              <label class="form-label">阶段<span class="req">*</span></label>
+              <select class="select" id="tpl-stage"></select>
+            </div>
+            <div class="form-item">
+              <label class="form-label">难度</label>
+              <select class="select" id="tpl-diff">
+                ${['简单', '中等', '困难'].map(d => `<option ${d === draft.difficulty ? 'selected' : ''}>${d}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-label">题量</label>
+              <select class="select" id="tpl-count">
+                ${[3, 5, 8, 10, 15].map(c => `<option value="${c}" ${c === draft.count ? 'selected' : ''}>${c} 题</option>`).join('')}
+              </select>
+              <div class="form-hint">可选 3 / 5 / 8 / 10 / 15 题（默认 10）。</div>
+            </div>
+            <div class="form-item full" id="tpl-item-dims">
+              <label class="form-label">评分维度<span class="req">*</span>（多选）</label>
+              <div class="dim-pool" id="tpl-dims">
+                ${DIM_POOL.map(d => `<span class="tag ${draft.dims.indexOf(d) > -1 ? 'on' : ''}" data-dim="${d}">${d}</span>`).join('')}
+              </div>
+              <div class="form-error">请至少选择一个评分维度</div>
+            </div>
+            <div class="form-item full" id="tpl-item-scope">
+              <label class="form-label">题目范围<span class="req">*</span></label>
+              <div class="scope-radio" id="tpl-scope-radio">
+                <label><input type="radio" name="tpl-scope" value="all" ${draft.scopeMode === 'all' ? 'checked' : ''}> 全部知识点</label>
+                <label><input type="radio" name="tpl-scope" value="spec" ${draft.scopeMode === 'spec' ? 'checked' : ''}> 指定知识点</label>
+              </div>
+              <div id="tpl-scope-pool-wrap" style="${draft.scopeMode === 'spec' ? '' : 'display:none'}">
+                <div class="kp-pool" id="tpl-scope-pool">
+                  ${KP_POOL.map(k => `<span class="tag ${draft.kps.indexOf(k) > -1 ? 'on' : ''}" data-kp="${k}">${k}</span>`).join('')}
+                </div>
+              </div>
+              <div class="form-hint">题目范围限定抽题池（BR-TPL-01）。</div>
+              <div class="form-error">选「指定知识点」时请至少圈定一个知识点</div>
+            </div>
+            <div class="form-item full">
+              <label class="form-label">追问策略</label>
+              <div class="flex-center gap-12" style="justify-content:flex-start">
+                <label class="switch"><input type="checkbox" id="tpl-follow" ${draft.followUp ? 'checked' : ''}><span class="track"></span></label>
+                <span style="font-size:13px">开启追问</span>
+                <select class="select" id="tpl-rounds" style="width:110px;height:36px">
+                  <option value="1" ${draft.followRounds === 1 ? 'selected' : ''}>1 轮</option>
+                  <option value="2" ${draft.followRounds === 2 ? 'selected' : ''}>2 轮</option>
+                </select>
+              </div>
+              <div class="form-hint">追问轮数 1~2 轮；关闭追问后出题只按题面提问。</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="save">保存</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+
+    /* 阶段随方向联动 */
+    const dirEl = qs('#tpl-dir', overlay), stageEl = qs('#tpl-stage', overlay);
+    function fillStages() {
+      const list = DIR_STAGES[dirEl.value] || [];
+      stageEl.innerHTML = list.map(s => `<option ${s === draft.stage ? 'selected' : ''}>${s}</option>`).join('');
+    }
+    fillStages();
+    dirEl.addEventListener('change', () => { draft.stage = ''; fillStages(); });
+
+    /* 评分维度多选 */
+    qsa('#tpl-dims .tag', overlay).forEach(t => t.addEventListener('click', () => {
+      const d = t.dataset.dim, i = draft.dims.indexOf(d);
+      if (i > -1) draft.dims.splice(i, 1); else draft.dims.push(d);
+      t.classList.toggle('on', draft.dims.indexOf(d) > -1);
+      qs('#tpl-item-dims', overlay).classList.remove('has-error');
+    }));
+
+    /* 题目范围：全部 / 指定知识点（点选圈定抽题池） */
+    qsa('input[name="tpl-scope"]', overlay).forEach(r => r.addEventListener('change', () => {
+      draft.scopeMode = qs('input[name="tpl-scope"]:checked', overlay).value;
+      qs('#tpl-scope-pool-wrap', overlay).style.display = draft.scopeMode === 'spec' ? '' : 'none';
+      qs('#tpl-item-scope', overlay).classList.remove('has-error');
+    }));
+    qsa('#tpl-scope-pool .tag', overlay).forEach(t => t.addEventListener('click', () => {
+      if (draft.scopeMode !== 'spec') return;
+      const k = t.dataset.kp, i = draft.kps.indexOf(k);
+      if (i > -1) draft.kps.splice(i, 1); else draft.kps.push(k);
+      t.classList.toggle('on', draft.kps.indexOf(k) > -1);
+      qs('#tpl-item-scope', overlay).classList.remove('has-error');
+    }));
+
+    /* 追问开关与轮数 */
+    const followEl = qs('#tpl-follow', overlay), roundsEl = qs('#tpl-rounds', overlay);
+    function syncRounds() {
+      roundsEl.disabled = !followEl.checked;
+      roundsEl.style.opacity = followEl.checked ? '1' : '.45';
+    }
+    syncRounds();
+    followEl.addEventListener('change', syncRounds);
+
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('[data-act="save"]', overlay).addEventListener('click', () => {
+      const name = qs('#tpl-name', overlay).value.trim();
+      let ok = true;
+      const nameItem = qs('#tpl-item-name', overlay);
+      if (!name) { nameItem.classList.add('has-error'); ok = false; } else nameItem.classList.remove('has-error');
+      const dimItem = qs('#tpl-item-dims', overlay);
+      if (!draft.dims.length) { dimItem.classList.add('has-error'); ok = false; }
+      const stage = stageEl.value;
+      if (!stage) { qs('#tpl-item-stage', overlay).classList.add('has-error'); ok = false; }
+      /* 题目范围（BR-TPL-01）：指定知识点时须至少圈定一个 */
+      draft.scopeMode = qs('input[name="tpl-scope"]:checked', overlay).value;
+      if (draft.scopeMode === 'spec' && !draft.kps.length) {
+        qs('#tpl-item-scope', overlay).classList.add('has-error');
+        ok = false;
+      } else {
+        qs('#tpl-item-scope', overlay).classList.remove('has-error');
+      }
+      if (!ok) { Toast.error('请完善必填项后再保存'); return; }
+
+      const data = {
+        name: name,
+        direction: dirEl.value,
+        stage: stage,
+        difficulty: qs('#tpl-diff', overlay).value,
+        count: +qs('#tpl-count', overlay).value,
+        dims: draft.dims.slice(),
+        scopeMode: draft.scopeMode,
+        kps: draft.scopeMode === 'spec' ? draft.kps.slice() : [],
+        followUp: followEl.checked,
+        followRounds: followEl.checked ? +roundsEl.value : 1,
+        updated: nowStr()
+      };
+      if (isEdit) {
+        Object.assign(tpl, data);
+        Toast.success('模板已保存，修改不影响历史面试记录');
+      } else {
+        tpls.unshift(Object.assign({ id: 't' + (tpls.length + 1) + Date.now().toString().slice(-3), status: '草稿', refs: 0 }, data));
+        Toast.success('模板已创建（草稿），发布后学员可选用');
+      }
+      overlay.remove();
+      page = 1;
+      renderAll();
+    });
+  }
+
+  /* ---------- 状态流转（5.2 普通内容状态机） ---------- */
+  function findTpl(id) { return tpls.filter(t => t.id === id)[0]; }
+
+  function publishTpl(t) {
+    Confirm.open({
+      title: '发布模板',
+      body: `确认发布模板「${t.name}」？发布后学员可选用该模板快速开始面试。`,
+      okText: '发布',
+      onOk() { t.status = '已发布'; t.updated = nowStr(); renderAll(); Toast.success('已发布'); }
+    });
+  }
+
+  function offlineTpl(t) {
+    Confirm.open({
+      title: '下线模板',
+      body: `确认下线模板「${t.name}」？下线后学员不可新选，历史面试记录不受影响。`,
+      okText: '下线',
+      onOk() { t.status = '已下线'; t.updated = nowStr(); renderAll(); Toast.success('已下线'); }
+    });
+  }
+
+  function deleteTpl(t) {
+    Confirm.open({
+      title: '删除模板',
+      body: `确认删除模板「${t.name}」？删除为<strong>逻辑删除</strong>，数据保留可恢复；历史面试记录不受影响。`,
+      okText: '删除', danger: true,
+      onOk() {
+        tpls = tpls.filter(x => x.id !== t.id);
+        sel.delete(t.id);
+        renderAll(); Toast.success('已逻辑删除，数据保留可恢复');
+      }
+    });
+  }
+
+  /* ---------- 批量操作 ---------- */
+  function batchOp(kind) {
+    if (!sel.size) { Toast.warning('请先勾选模板'); return; }
+    const picked = tpls.filter(t => sel.has(t.id));
+    const n = picked.length;
+    if (kind === 'publish') {
+      Confirm.open({
+        title: '批量发布',
+        body: `已勾选 <b>${n}</b> 个模板：「草稿 / 已下线」将发布，其余状态自动跳过。`,
+        okText: '批量发布',
+        onOk() {
+          let done = 0;
+          picked.forEach(t => { if (t.status !== '已发布') { t.status = '已发布'; t.updated = nowStr(); done++; } });
+          sel.clear(); renderAll();
+          Toast.success(`批量发布完成：成功 ${done} 个，跳过 ${n - done} 个`);
+        }
+      });
+    } else if (kind === 'offline') {
+      Confirm.open({
+        title: '批量下线',
+        body: `已勾选 <b>${n}</b> 个模板：「已发布」将下线，其余状态自动跳过。历史面试记录不受影响。`,
+        okText: '批量下线',
+        onOk() {
+          let done = 0;
+          picked.forEach(t => { if (t.status === '已发布') { t.status = '已下线'; t.updated = nowStr(); done++; } });
+          sel.clear(); renderAll();
+          Toast.success(`批量下线完成：成功 ${done} 个，跳过 ${n - done} 个`);
+        }
+      });
+    } else if (kind === 'delete') {
+      Confirm.open({
+        title: '批量删除',
+        body: `确认删除勾选的 <b>${n}</b> 个模板？删除为<strong>逻辑删除</strong>，数据保留可恢复。`,
+        okText: '批量删除', danger: true,
+        onOk() {
+          tpls = tpls.filter(t => !sel.has(t.id));
+          sel.clear(); renderAll();
+          Toast.success(`已逻辑删除 ${n} 个模板，数据保留可恢复`);
+        }
+      });
+    }
+  }
+
+  function nowStr() {
+    const d = new Date();
+    const p = x => String(x).padStart(2, '0');
+    return `2026-11-27 ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  /* ---------- 模板详情（点击行查看完整信息） ---------- */
+  function openTplDetail(t) {
+    const scopeHtml = t.scopeMode === 'spec' && t.kps.length
+      ? `<div>指定知识点（限定抽题池，BR-TPL-01）</div>
+         <div class="t-kp-list">${t.kps.map(k => `<span class="tag">${k}</span>`).join('')}</div>`
+      : `<div>全部知识点（不限定抽题池）</div>`;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal" style="width:640px;max-width:92vw">
+        <div class="modal-head"><div class="modal-title">面试模板详情</div></div>
+        <div class="modal-body">
+          <div style="font-size:16px;font-weight:700;color:var(--ink)">${t.name}</div>
+          <div class="t-meta mt-12">
+            <div><b>模板 ID</b><span class="num">${t.id}</span></div>
+            <div><b>状态</b><span class="badge ${STATUS_BADGE[t.status]}">${t.status}</span></div>
+            <div><b>引用数</b><span class="num">${t.refs} 次</span></div>
+            <div><b>方向 / 阶段</b>${t.direction} / ${t.stage}</div>
+            <div><b>难度</b>${t.difficulty}</div>
+            <div><b>题量</b><span class="num">${t.count} 题</span></div>
+            <div><b>追问策略</b>${t.followUp ? `开启 · ${t.followRounds} 轮` : '关闭'}</div>
+            <div><b>更新时间</b><span class="num">${t.updated}</span></div>
+            <div><b>引用关系</b>修改不影响历史记录</div>
+          </div>
+          <div class="t-sec-label">评分维度</div>
+          <div style="margin-top:6px">${t.dims.map(d => `<span class="tag">${d}</span>`).join('')}</div>
+          <div class="t-sec-label">题目范围</div>
+          <div style="margin-top:6px;font-size:13px;color:var(--ink-2)">${scopeHtml}</div>
+          <div class="notice notice-cyan" style="margin-top:14px">
+            <span class="icon">ℹ</span>
+            <span>模板为<strong>引用关系</strong>：学员选模板快速开始并可微调，出题与评分以所选模板为准；修改模板不影响历史面试记录。</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">关闭</button>
+          <button class="btn btn-primary" data-act="edit">编辑模板</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    qs('[data-act="cancel"]', overlay).addEventListener('click', () => overlay.remove());
+    qs('[data-act="edit"]', overlay).addEventListener('click', () => { overlay.remove(); openTplModal(t); });
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  qs('#btn-new').addEventListener('click', () => openTplModal(null));
+
+  qs('#tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (btn) {
+      const t = findTpl(btn.dataset.id);
+      if (!t) return;
+      const act = btn.dataset.act;
+      if (act === 'edit') openTplModal(t);
+      if (act === 'publish') publishTpl(t);
+      if (act === 'offline') offlineTpl(t);
+      if (act === 'delete') deleteTpl(t);
+      return;
+    }
+    /* 点击行（避开勾选框 / 追问开关 / 按钮）→ 打开模板详情 */
+    if (e.target.closest('input, button, a, label')) return;
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    const t = findTpl(tr.dataset.id);
+    if (t) openTplDetail(t);
+  });
+
+  qs('#tbody').addEventListener('change', (e) => {
+    const chk = e.target.closest('.row-chk');
+    if (!chk) return;
+    if (chk.checked) sel.add(chk.dataset.id); else sel.delete(chk.dataset.id);
+    barShown = true;
+    qs('#chk-all').checked = qsa('.row-chk').length > 0 && qsa('.row-chk').every(c => c.checked);
+    updateBatchBar();
+  });
+
+  qs('#chk-all').addEventListener('change', (e) => {
+    qsa('.row-chk').forEach(c => {
+      c.checked = e.target.checked;
+      if (e.target.checked) sel.add(c.dataset.id); else sel.delete(c.dataset.id);
+    });
+    barShown = true;
+    updateBatchBar();
+  });
+
+  qsa('[data-batch]').forEach(b => b.addEventListener('click', () => batchOp(b.dataset.batch)));
+  qs('#btn-uncheck').addEventListener('click', () => { sel.clear(); barShown = false; renderTable(); });
+
+  ['f-kw', 'f-status', 'f-diff'].forEach(id => {
+    qs('#' + id).addEventListener(id === 'f-kw' ? 'input' : 'change', () => { page = 1; renderTable(); });
+  });
+  qs('#btn-reset').addEventListener('click', () => {
+    qs('#f-kw').value = ''; qs('#f-status').value = ''; qs('#f-diff').value = '';
+    page = 1; renderTable();
+  });
+
+  renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 辅助 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .param-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .param-row .form-item { margin-bottom: 0; }
+  .param-row .select { width: 150px; }
+  .draft-card { margin-top: 14px; }
+  .draft-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .draft-stem { font-size: 14px; font-weight: 700; line-height: 1.8; margin: 10px 0; }
+  .draft-opt { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; margin: 5px 0; }
+  .draft-opt .k {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid var(--line-strong); color: var(--ink-soft);
+    font-family: var(--font-num); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .draft-opt.right .k { background: var(--green); border-color: var(--green); color: #fff; }
+  .draft-foot { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); align-items: center; flex-wrap: wrap; }
+  .loading-box {
+    display: flex; align-items: center; gap: 12px; justify-content: center;
+    padding: 34px; border: 1.5px dashed var(--cyan); border-radius: var(--radius);
+    background: var(--cyan-tint); font-size: 13px; color: var(--cyan-2); font-weight: 600;
+    margin-top: 14px;
+  }
+  .tag-item { display: flex; gap: 14px; align-items: flex-start; padding: 15px 0; border-bottom: 1px dashed var(--line); }
+  .tag-item:last-child { border-bottom: none; }
+  .tag-main { flex: 1; }
+  .tag-label { font-size: 11px; letter-spacing: .12em; color: var(--ink-soft); font-weight: 700; margin: 8px 0 4px; }
+  .tag-actions { display: flex; gap: 8px; flex-shrink: 0; padding-top: 22px; }
+  .dup-card { margin-top: 14px; }
+  .dup-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .dup-q { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--paper); font-size: 12.5px; line-height: 1.8; }
+  .dup-q .box-label { font-size: 10.5px; letter-spacing: .12em; color: var(--ink-soft); font-weight: 700; margin-bottom: 5px; }
+  .sim-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .sim-row .progress-track { flex: 1; }
+  .sim-val { font-family: var(--font-num); font-size: 18px; font-weight: 700; color: var(--amber-deep); }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="notice notice-amber rise">
+      <span class="icon">⚑</span>
+      <span><b>AI 草稿必须人工审核后发布（AI 输出治理口径）。</b>题库类 AI 输出（出题草稿 / 标签建议 / 重复题检测）均需人工确认，采纳后进入草稿态，重新走审核后方可上架。</span>
+    </div>
+
+    <div class="mt-16 rise rise-d1">
+      <div class="tabs">
+        <div class="tab active" data-tab="draft">AI 出题草稿</div>
+        <div class="tab" data-tab="tag">知识点标签建议</div>
+        <div class="tab" data-tab="dup">重复题检测</div>
+      </div>
+
+      <!-- ① AI 出题草稿 -->
+      <div class="tab-pane active" data-pane="draft">
+        <div class="card card-pad">
+          <div class="kicker">Generate · 出题参数</div>
+          <div class="param-row mt-16">
+            <div class="form-item">
+              <label class="form-label">学科</label>
+              <select class="select" id="p-subject">
+                <option>Agent 开发</option><option>AI 全栈开发</option><option>Java 开发</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-label">阶段</label>
+              <select class="select" id="p-stage">
+                <option>基础奠基</option><option>核心能力</option><option>工程落地</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-label">难度</label>
+              <select class="select" id="p-diff">
+                <option>简单</option><option selected>中等</option><option>困难</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-label">数量</label>
+              <select class="select" id="p-count">
+                <option>1</option><option selected>2</option><option>5</option>
+              </select>
+            </div>
+            <button class="btn btn-accent" id="gen-btn">✦ 生成草稿</button>
+          </div>
+        </div>
+        <div id="draft-area"></div>
+      </div>
+
+      <!-- ② 知识点标签建议 -->
+      <div class="tab-pane" data-pane="tag">
+        <div class="card card-pad">
+          <div class="kicker">Tag Suggest · 标签建议</div>
+          <h3 class="mt-8">AI 知识点标签建议</h3>
+          <div class="muted mt-8" style="font-size:12px">AI 基于题干语义建议知识点标签（虚线框），需人工「确认采纳」后生效，可忽略。</div>
+          <div class="mt-16" id="tag-list"></div>
+        </div>
+      </div>
+
+      <!-- ③ 重复题检测 -->
+      <div class="tab-pane" data-pane="dup">
+        <div class="card card-pad">
+          <div class="kicker">Duplicate · 重复题检测</div>
+          <h3 class="mt-8">疑似重复题目检测</h3>
+          <div class="muted mt-8" style="font-size:12px">AI 对比题干语义相似度，人工处理：「合并」保留一题（另一题逻辑删除）或「保留」两题独立存在。</div>
+        </div>
+        <div id="dup-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+renderAdminShell('ai-assist', 'AI 辅助');
+
+initTabs(qs('.page-wide'));
+
+/* ============================================================
+   ① AI 出题草稿（BR-P1-02）
+   ============================================================ */
+const DRAFT_POOL = [
+  {
+    type: '单选题', diff: '中等', kp: 'RAG',
+    stem: '在 RAG 系统中，为兼顾检索精度与上下文成本，文档切块（Chunking）最需要权衡的是？',
+    options: [
+      '切块大小与重叠（overlap）',
+      '数据库主键的自增策略',
+      '服务器机房的地理位置',
+      '前端页面的配色方案'
+    ],
+    answer: 'A',
+    explain: '切块大小决定语义完整性与检索粒度，重叠（overlap）保留跨块语义，是 RAG 质量的关键权衡点。'
+  },
+  {
+    type: '多选题', diff: '中等', kp: '工具调用',
+    stem: '构建可靠的 Agent 工具调用（Function Calling）链路，以下哪些做法是必要的？',
+    options: [
+      '定义工具 Schema 供模型决策',
+      '调用参数合法性校验',
+      '工具执行结果回传给模型',
+      '把用户密码明文写入调用日志'
+    ],
+    answer: 'ABC',
+    explain: 'Schema 定义、参数校验、结果回传均为必要环节；敏感信息不得写入日志（安全防护口径）。'
+  }
+];
+
+let DRAFTS = [];
+
+function draftCardHTML(d, idx) {
+  if (d.editing) {
+    return `
+    <div class="card card-pad draft-card">
+      <div class="draft-head">
+        <span class="badge badge-amber">编辑中</span>
+        <b>${d.type}</b>
+        <span class="badge badge-line">${d.diff}</span>
+        <span class="tag static">${d.kp}</span>
+      </div>
+      <div class="form-item mt-12">
+        <label class="form-label">题干</label>
+        <textarea class="textarea" data-edit="stem" rows="2">${d.stem}</textarea>
+      </div>
+      ${d.options.map((o, i) => `
+        <div class="form-item">
+          <label class="form-label">选项 ${String.fromCharCode(65 + i)}</label>
+          <input class="input" data-edit="opt${i}" value="${o}">
+        </div>`).join('')}
+      <div class="draft-foot">
+        <button class="btn btn-primary btn-sm" data-act="save" data-idx="${idx}">保存</button>
+        <button class="btn btn-ghost btn-sm" data-act="cancel" data-idx="${idx}">取消</button>
+      </div>
+    </div>`;
+  }
+  const keys = ['A', 'B', 'C', 'D', 'E', 'F'];
+  return `
+  <div class="card card-pad draft-card">
+    <div class="draft-head">
+      ${d.adopted ? '<span class="badge badge-green">已采纳 · 待审核</span>' : '<span class="badge badge-cyan">AI 草稿</span>'}
+      <b>${d.type}</b>
+      <span class="badge badge-line">${d.diff}</span>
+      <span class="tag static">${d.kp}</span>
+    </div>
+    <div class="draft-stem">${d.stem}</div>
+    ${d.options.map((o, i) => `
+      <div class="draft-opt ${keys[i] === d.answer ? 'right' : ''}">
+        <div class="k">${keys[i]}</div><div>${o}</div>
+      </div>`).join('')}
+    <div class="mt-12" style="font-size:12.5px;color:var(--ink-soft)">
+      <b style="color:var(--green)">答案：${d.answer}</b> · 解析：${d.explain}
+    </div>
+    <div class="draft-foot">
+      ${d.adopted
+        ? '<span class="muted" style="font-size:12px">已采纳为草稿，需人工审核后发布（AI 输出治理口径）</span>'
+        : `
+        <button class="btn btn-primary btn-sm" data-act="adopt" data-idx="${idx}">采纳</button>
+        <button class="btn btn-ghost btn-sm" data-act="edit" data-idx="${idx}">编辑</button>
+        <button class="btn btn-danger btn-sm" data-act="discard" data-idx="${idx}">丢弃</button>`}
+    </div>
+  </div>`;
+}
+
+function renderDrafts() {
+  const area = qs('#draft-area');
+  if (DRAFTS.length === 0) {
+    renderEmpty(area, '还没有 AI 草稿', '设置上方参数后点击「生成草稿」，AI 将生成题目草稿（需人工审核后发布）');
+    return;
+  }
+  area.innerHTML = DRAFTS.map((d, i) => draftCardHTML(d, i)).join('');
+}
+
+qs('#gen-btn').addEventListener('click', () => {
+  const btn = qs('#gen-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> 生成中';
+  qs('#draft-area').innerHTML = `
+    <div class="loading-box">
+      <span class="typing"><i></i><i></i><i></i></span>
+      <span>AI 正在按参数生成草稿（${qs('#p-subject').value} · ${qs('#p-stage').value} · ${qs('#p-diff').value}）…</span>
+    </div>`;
+  setTimeout(() => {
+    DRAFTS = DRAFT_POOL.map(d => Object.assign({}, d, { options: d.options.slice(), adopted: false, editing: false }));
+    btn.disabled = false;
+    btn.innerHTML = '✦ 生成草稿';
+    renderDrafts();
+    Toast.success('已生成 2 条 AI 草稿，请人工审核');
+  }, 900);
+});
+
+qs('#draft-area').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const idx = Number(btn.dataset.idx);
+  const d = DRAFTS[idx];
+  if (!d) return;
+  const act = btn.dataset.act;
+
+  if (act === 'adopt') {
+    Confirm.open({
+      title: '采纳 AI 草稿',
+      body: '采纳后将保存为题目草稿，<b>需人工审核后方可发布</b>（AI 输出治理口径）。确定采纳吗？',
+      okText: '采纳',
+      onOk() {
+        d.adopted = true;
+        renderDrafts();
+        Toast.success('已采纳为草稿，需人工审核后发布');
+      }
+    });
+    return;
+  }
+  if (act === 'edit') { d.editing = true; renderDrafts(); return; }
+  if (act === 'cancel') { d.editing = false; renderDrafts(); return; }
+  if (act === 'save') {
+    const stemEl = qs('[data-edit="stem"]', btn.closest('.draft-card'));
+    if (!stemEl.value.trim()) { Toast.error('题干不能为空'); return; }
+    d.stem = stemEl.value.trim();
+    d.options = d.options.map((o, i) => {
+      const el = qs('[data-edit="opt' + i + '"]', btn.closest('.draft-card'));
+      return el ? el.value.trim() : o;
+    });
+    d.editing = false;
+    renderDrafts();
+    Toast.success('草稿已保存');
+    return;
+  }
+  if (act === 'discard') {
+    Confirm.open({
+      title: '丢弃草稿',
+      body: '确定丢弃这条 AI 草稿吗？丢弃后不再保留。',
+      okText: '丢弃',
+      danger: true,
+      onOk() {
+        DRAFTS.splice(idx, 1);
+        renderDrafts();
+        Toast.success('草稿已丢弃');
+      }
+    });
+  }
+});
+
+renderDrafts();
+
+/* ============================================================
+   ② 知识点标签建议（BR-P1-03）
+   ============================================================ */
+const TAG_ITEMS = [
+  { id: 't1', type: '判断题', stem: '大语言模型的温度（temperature）参数越高，输出的随机性越强。',
+    own: ['LLM 基础'], sugg: ['提示词工程', '模型参数'], state: 'idle' },
+  { id: 't2', type: '单选题', stem: '在 RAG 系统中，"检索增强生成"里检索环节最常依赖的技术是？',
+    own: ['RAG'], sugg: ['向量检索', 'Embedding'], state: 'idle' },
+  { id: 't3', type: '多选题', stem: '以下哪些属于 Agent 工具调用（Function Calling）的必要环节？',
+    own: ['工具调用'], sugg: ['Agent 基础', '参数校验'], state: 'idle' },
+  { id: 't4', type: '简答题', stem: '请简述 RAG 系统中"文档切块（Chunking）"需要考虑的关键因素。',
+    own: ['RAG'], sugg: ['向量检索', '检索优化'], state: 'idle' }
+];
+
+function renderTags() {
+  qs('#tag-list').innerHTML = TAG_ITEMS.map(t => {
+    const stateBadge = t.state === 'adopted'
+      ? '<span class="badge badge-green">已采纳</span>'
+      : t.state === 'ignored'
+        ? '<span class="badge badge-line">已忽略</span>'
+        : '<span class="badge badge-cyan">待确认</span>';
+    return `
+    <div class="tag-item">
+      <div class="tag-main">
+        <div class="flex-center gap-8" style="justify-content:flex-start">
+          <span class="badge badge-ink">${t.type}</span>${stateBadge}
+        </div>
+        <div class="mt-8" style="font-size:13px;font-weight:600">${t.stem}</div>
+        <div class="tag-label">已有知识点标签</div>
+        <div>${t.own.map(o => `<span class="tag static" style="border-style:solid">${o}</span>`).join('')}</div>
+        <div class="tag-label">AI 建议标签</div>
+        <div>${t.sugg.map(s => `<span class="tag">${s}</span>`).join('')}</div>
+      </div>
+      <div class="tag-actions">
+        ${t.state === 'idle' ? `
+          <button class="btn btn-primary btn-sm" data-tag="adopt" data-id="${t.id}">确认采纳</button>
+          <button class="btn btn-ghost btn-sm" data-tag="ignore" data-id="${t.id}">忽略</button>` : `
+          <span class="muted" style="font-size:12px">${t.state === 'adopted' ? '建议标签已并入题目' : '已忽略本次建议'}</span>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+qs('#tag-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-tag]');
+  if (!btn) return;
+  const t = TAG_ITEMS.find(x => x.id === btn.dataset.id);
+  if (!t) return;
+  if (btn.dataset.tag === 'adopt') {
+    t.own = t.own.concat(t.sugg);
+    t.sugg = [];
+    t.state = 'adopted';
+    Toast.success('已采纳 AI 建议标签，需随题目审核后生效');
+  } else {
+    t.state = 'ignored';
+    Toast.warning('已忽略该题的标签建议');
+  }
+  renderTags();
+});
+
+renderTags();
+
+/* ============================================================
+   ③ 重复题检测（BR-P1-04）
+   ============================================================ */
+const DUP_PAIRS = [
+  {
+    id: 'd1', sim: 92, state: 'idle',
+    a: { type: '单选题', stem: '在 RAG 系统中，"检索增强生成"里检索环节最常依赖的技术是？', kp: 'RAG' },
+    b: { type: '单选题', stem: 'RAG 的检索环节主要采用哪种技术召回相关文档片段？', kp: 'RAG / 向量检索' }
+  },
+  {
+    id: 'd2', sim: 78, state: 'idle',
+    a: { type: '判断题', stem: '大语言模型的温度（temperature）参数越高，输出的随机性越强。', kp: 'LLM 基础' },
+    b: { type: '判断题', stem: '调高 temperature 会让大模型输出越发散、随机性更强。', kp: 'LLM 基础 / 模型参数' }
+  }
+];
+
+function renderDup() {
+  qs('#dup-list').innerHTML = DUP_PAIRS.map(p => `
+    <div class="card card-pad dup-card">
+      <div class="flex-between wrap gap-12">
+        <div class="flex-center gap-12" style="justify-content:flex-start">
+          <span class="badge badge-amber">疑似重复</span>
+          <b>相似度对比</b>
+          ${p.state === 'merged' ? '<span class="badge badge-green">已合并</span>' : p.state === 'kept' ? '<span class="badge badge-cyan">已保留</span>' : ''}
+        </div>
+        ${p.state === 'idle' ? `
+        <div class="flex gap-8">
+          <button class="btn btn-primary btn-sm" data-dup="merge" data-id="${p.id}">合并</button>
+          <button class="btn btn-ghost btn-sm" data-dup="keep" data-id="${p.id}">保留</button>
+        </div>` : `
+        <span class="muted" style="font-size:12px">${p.state === 'merged' ? '已合并为一题，重复题逻辑删除可恢复' : '已确认两题独立保留'}</span>`}
+      </div>
+      <div class="sim-row">
+        <span class="stat-label">相似度</span>
+        <div class="progress-track"><div class="progress-fill amber" style="width:${p.sim}%"></div></div>
+        <span class="sim-val">${p.sim}%</span>
+      </div>
+      <div class="dup-pair">
+        <div class="dup-q">
+          <div class="box-label">题目 A · ${p.a.type}</div>
+          ${p.a.stem}
+          <div class="mt-8"><span class="tag static" style="border-style:solid">${p.a.kp}</span></div>
+        </div>
+        <div class="dup-q">
+          <div class="box-label">题目 B · ${p.b.type}</div>
+          ${p.b.stem}
+          <div class="mt-8"><span class="tag static" style="border-style:solid">${p.b.kp}</span></div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+qs('#dup-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-dup]');
+  if (!btn) return;
+  const p = DUP_PAIRS.find(x => x.id === btn.dataset.id);
+  if (!p) return;
+  const merge = btn.dataset.dup === 'merge';
+  Confirm.open({
+    title: merge ? '合并疑似重复题目' : '保留两道题目',
+    body: merge
+      ? '合并后仅保留题目 A，题目 B 将被逻辑删除（数据保留可恢复）。确定合并吗？'
+      : '确定两题语义不同、独立保留吗？保留后不再提示重复。',
+    okText: merge ? '合并' : '保留',
+    danger: merge,
+    onOk() {
+      p.state = merge ? 'merged' : 'kept';
+      renderDup();
+      Toast.success(merge ? '已合并，重复题逻辑删除可恢复' : '已确认保留两道题目');
+    }
+  });
+});
+
+renderDup();
+</script>
+</body>
+</html>

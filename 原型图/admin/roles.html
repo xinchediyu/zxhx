@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>角色管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-bar .input { width: 200px; height: 36px; }
+  .filter-bar .select { width: 160px; height: 36px; }
+  /* 批量操作条（同构用户管理页） */
+  .batch-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 11px 16px; margin: 14px 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    border-radius: var(--radius); font-size: 13px;
+  }
+  .batch-bar b { font-family: var(--font-num); font-size: 15px; color: var(--cyan-2); }
+  .row-check { width: 15px; height: 15px; accent-color: var(--cyan); cursor: pointer; }
+  /* 权限树 */
+  .perm-tree { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 0; max-height: 320px; overflow-y: auto; background: var(--paper-2); }
+  .perm-node { border-bottom: 1px dashed var(--line); }
+  .perm-node:last-child { border-bottom: none; }
+  .perm-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 14px; cursor: pointer; font-size: 13px; user-select: none;
+  }
+  .perm-row:hover { background: var(--cyan-tint); }
+  .perm-row input { accent-color: var(--cyan); cursor: pointer; }
+  .perm-children .perm-row { padding-left: 42px; color: var(--ink-2); }
+  .perm-row .perm-type { margin-left: auto; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="section-head rise">
+      <div class="kicker">Roles · 角色管理</div>
+      <h2>角色与权限分配</h2>
+    </div>
+
+    <div class="notice notice-cyan mb-16">
+      <span class="icon">🛡</span>
+      <div>无权限的操作入口不展示，接口侧同样拒绝（按钮级权限校验）。</div>
+    </div>
+
+    <!-- 统计卡 -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">角色总数</div>
+        <div class="stat-value num" id="stat-roles">0</div>
+        <div class="stat-foot">含系统内置角色</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">用户数合计</div>
+        <div class="stat-value num cyan" id="stat-users">0</div>
+        <div class="stat-foot">各角色下用户数之和</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">仅本人相关角色</div>
+        <div class="stat-value num amber" id="stat-scope">0</div>
+        <div class="stat-foot">数据范围 = 仅本人相关</div>
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input" id="f-keyword" placeholder="搜索角色名称 / 描述">
+        <select class="select" id="f-scope" title="数据范围（BR-SYS-04）">
+          <option value="">全部数据范围</option>
+          <option>全部</option>
+          <option>仅本人相关</option>
+        </select>
+        <select class="select" id="f-type" title="角色类型">
+          <option value="">全部类型</option>
+          <option value="builtin">内置角色</option>
+          <option value="custom">自定义角色</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-reset-filter">重置筛选</button>
+      </div>
+    </div>
+
+    <!-- 批量操作条（勾选后可用；无勾选时按钮禁用） -->
+    <div class="batch-bar" id="batch-bar">
+      <span>已选 <b id="batch-count">0</b> 个</span>
+      <button class="btn btn-ghost btn-sm" data-batch="disable" id="batch-disable" disabled>批量禁用</button>
+      <button class="btn btn-ghost btn-sm" data-batch="enable" id="batch-enable" disabled>批量启用</button>
+      <button class="link-btn" data-batch="clear">清空勾选</button>
+    </div>
+
+    <!-- 表格 -->
+    <div id="role-list"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>需求口径：BR-SYS-02 / BR-SYS-04 角色与数据权限</span>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('roles', '角色管理');
+
+  const PAGE_SIZE = 5;
+
+  /* ---------- 菜单 / 按钮权限树（演示数据） ---------- */
+  const PERM_TREE = [
+    { id: 'dashboard', name: '数据看板', type: 'menu', children: [
+      { id: 'dashboard:view', name: '数据看板-查看', type: 'button' }
+    ]},
+    { id: 'content', name: '内容管理', type: 'menu', children: [
+      { id: 'content:add', name: '内容管理-新增', type: 'button' },
+      { id: 'content:edit', name: '内容管理-编辑', type: 'button' },
+      { id: 'content:offline', name: '内容管理-下线', type: 'button' }
+    ]},
+    { id: 'question', name: '练习题库', type: 'menu', children: [
+      { id: 'question:audit', name: '题目审核-通过', type: 'button' },
+      { id: 'question:audit:reject', name: '题目审核-驳回', type: 'button' },
+      { id: 'question:import', name: '题库-批量导入', type: 'button' }
+    ]},
+    { id: 'interview-bank', name: '面试题库', type: 'menu', children: [
+      { id: 'interview-bank:audit', name: '面试题审核-通过', type: 'button' },
+      { id: 'interview-bank:audit:reject', name: '面试题审核-驳回', type: 'button' },
+      { id: 'interview-bank:import', name: '面试题库-批量导入', type: 'button' }
+    ]},
+    { id: 'students', name: '学员管理', type: 'menu', children: [
+      { id: 'students:enable', name: '学员-启用/禁用', type: 'button' }
+    ]},
+    { id: 'appeals', name: '申诉复核', type: 'menu', children: [
+      { id: 'appeals:keep', name: '申诉-维持原判', type: 'button' },
+      { id: 'appeals:rescore', name: '申诉-改分', type: 'button' }
+    ]},
+    { id: 'system', name: '系统管理', type: 'menu', children: [
+      { id: 'system:user:reset', name: '用户-重置密码', type: 'button' },
+      { id: 'system:log:export', name: '操作日志-导出', type: 'button' }
+    ]}
+  ];
+
+  const ALL_PERMS = [];
+  PERM_TREE.forEach(m => {
+    ALL_PERMS.push(m.id);
+    m.children.forEach(b => ALL_PERMS.push(b.id));
+  });
+
+  /* P1-11：四角色口径对齐需求 2.2 —— 独立「讲师」已并入「导师/讲师」 */
+  let roles = [
+    { id: 'r1', name: '超级管理员', desc: '系统内置角色，拥有全部菜单与按钮权限', scope: '全部', users: 2, status: '正常', perms: ALL_PERMS.slice(), builtin: true },
+    { id: 'r2', name: '内容运营', desc: '负责课程、题库、面试模板等内容维护与批量导入', scope: '全部', users: 5, status: '正常',
+      perms: ['dashboard', 'dashboard:view', 'content', 'content:add', 'content:edit', 'content:offline', 'question', 'question:import', 'interview-bank', 'interview-bank:import', 'system', 'system:log:export'] },
+    { id: 'r3', name: '审核员', desc: '负责题目与内容的审核（通过 / 驳回）', scope: '全部', users: 3, status: '正常',
+      perms: ['dashboard', 'dashboard:view', 'question', 'question:audit', 'interview-bank', 'interview-bank:audit'] },
+    { id: 'r4', name: '导师/讲师', desc: '学员辅导、判分复核改分与学员数据查看（原导师）；参与课程建设与题目解析编写（原讲师职责合并）', scope: '仅本人相关', users: 10, status: '正常',
+      perms: ['students', 'students:enable', 'appeals', 'appeals:keep', 'appeals:rescore', 'content', 'content:add', 'content:edit'] }
+  ];
+
+  let filters = { keyword: '', scope: '', type: '' };
+  let page = 1;
+  let selected = new Set();
+
+  /* ---------- 筛选 / 统计 / 表格 ---------- */
+  function filtered() {
+    return roles.filter(r =>
+      (!filters.keyword || r.name.indexOf(filters.keyword) >= 0 || r.desc.indexOf(filters.keyword) >= 0) &&
+      (!filters.scope || r.scope === filters.scope) &&
+      (!filters.type || (filters.type === 'builtin' ? !!r.builtin : !r.builtin))
+    );
+  }
+
+  function renderStats() {
+    qs('#stat-roles').textContent = roles.length;
+    qs('#stat-users').textContent = roles.reduce((s, r) => s + r.users, 0);
+    qs('#stat-scope').textContent = roles.filter(r => r.scope === '仅本人相关').length;
+  }
+
+  function renderTable() {
+    const rows = filtered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const host = qs('#role-list');
+
+    if (!rows.length) {
+      renderEmpty(host, '没有匹配的角色', '换个关键词试试，角色由系统管理员统一维护');
+      return;
+    }
+
+    const allChecked = slice.length > 0 && slice.every(r => selected.has(r.id));
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:42px"><input type="checkbox" class="row-check" id="check-all" ${allChecked ? 'checked' : ''}></th>
+              <th>角色名</th><th>描述</th><th>数据范围</th><th>用户数</th><th>状态</th><th style="width:180px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slice.map(r => `
+              <tr>
+                <td><input type="checkbox" class="row-check role-check" data-id="${r.id}" ${selected.has(r.id) ? 'checked' : ''}></td>
+                <td>
+                  <b style="font-size:13px">${r.name}</b>
+                  ${r.builtin ? '<span class="badge badge-amber" style="margin-left:6px">内置</span>' : ''}
+                </td>
+                <td class="muted" style="font-size:12.5px;max-width:320px">${r.desc}</td>
+                <td><span class="badge ${r.scope === '全部' ? 'badge-cyan' : 'badge-amber'}">${r.scope}</span></td>
+                <td class="num" style="font-weight:700">${r.users}</td>
+                <td><span class="badge ${r.status === '正常' ? 'badge-green' : 'badge-red'}">${r.status}</span></td>
+                <td>
+                  <button class="link-btn" data-act="perm" data-id="${r.id}">编辑权限</button>
+                  <button class="link-btn danger" data-act="del" data-id="${r.id}"
+                    style="${r.builtin ? 'opacity:.45;cursor:not-allowed' : ''}">删除</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  function renderPagination(pages) {
+    let btns = '';
+    for (let i = 1; i <= pages; i++) {
+      btns += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    return `
+      <div class="pagination">
+        <button class="page-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${btns}
+        <button class="page-btn" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+  }
+
+  /* ---------- 批量条状态：无勾选时批量按钮禁用 ---------- */
+  function renderBatchBar() {
+    const n = selected.size;
+    qs('#batch-count').textContent = n;
+    qs('#batch-disable').disabled = n === 0;
+    qs('#batch-enable').disabled = n === 0;
+  }
+
+  function render() { renderStats(); renderTable(); renderBatchBar(); }
+
+  /* ---------- 表格勾选（全选仅作用当前页，跨页保留勾选） ---------- */
+  qs('#role-list').addEventListener('change', (e) => {
+    if (e.target.id === 'check-all') {
+      const rows = filtered();
+      const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+      slice.forEach(r => e.target.checked ? selected.add(r.id) : selected.delete(r.id));
+      render();
+      return;
+    }
+    if (e.target.classList.contains('role-check')) {
+      e.target.checked ? selected.add(e.target.dataset.id) : selected.delete(e.target.dataset.id);
+      render();
+    }
+  });
+
+  /* ---------- 行内操作 ---------- */
+  qs('#role-list').addEventListener('click', (e) => {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.disabled) {
+      page = parseInt(pageBtn.dataset.page, 10) || 1;
+      renderTable();
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const role = roles.find(x => x.id === btn.dataset.id);
+    if (!role) return;
+
+    if (btn.dataset.act === 'perm') { openPermModal(role); return; }
+
+    if (btn.dataset.act === 'del') {
+      if (role.builtin) {
+        Toast.warning('超级管理员角色禁止删除');
+        return;
+      }
+      Confirm.open({
+        title: '删除角色',
+        body: `确定删除角色「${role.name}」吗？删除后其下 ${role.users} 个用户需重新分配角色（逻辑删除，可恢复）。`,
+        okText: '删除',
+        danger: true,
+        onOk() {
+          roles = roles.filter(x => x.id !== role.id);
+          selected.delete(role.id);
+          render();
+          Toast.success('角色已删除（逻辑删除，可恢复）');
+        }
+      });
+    }
+  });
+
+  /* ---------- 批量禁用 / 启用（同构用户管理页，演示直接生效） ---------- */
+  qs('#batch-bar').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-batch]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.batch;
+
+    if (act === 'clear') {
+      selected.clear();
+      render();
+      Toast.success('已清空勾选');
+      return;
+    }
+    if (selected.size === 0) {
+      Toast.warning('请先勾选要操作的角色');
+      return;
+    }
+    const ids = Array.from(selected);
+    const n = ids.length;
+    const toDisable = act === 'disable';
+
+    ids.forEach(id => {
+      const r = roles.find(x => x.id === id);
+      if (r) r.status = toDisable ? '已禁用' : '正常';
+    });
+    selected.clear();
+    render();
+    Toast.success(toDisable ? `已批量禁用 ${n} 个角色` : `已批量启用 ${n} 个角色`);
+  });
+
+  /* ---------- 筛选事件（变更后页码重置第 1 页） ---------- */
+  qs('#f-keyword').addEventListener('input', (e) => {
+    filters.keyword = e.target.value.trim();
+    page = 1;
+    renderTable();
+  });
+  qs('#f-scope').addEventListener('change', (e) => {
+    filters.scope = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#f-type').addEventListener('change', (e) => {
+    filters.type = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#btn-reset-filter').addEventListener('click', () => {
+    filters = { keyword: '', scope: '', type: '' };
+    qs('#f-keyword').value = '';
+    qs('#f-scope').value = '';
+    qs('#f-type').value = '';
+    page = 1;
+    renderTable();
+    Toast.success('已重置筛选条件');
+  });
+
+  /* ---------- 编辑权限弹窗（菜单 / 按钮权限树 + 数据范围） ---------- */
+  function openPermModal(role) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <div class="modal-title">编辑权限 · ${role.name}</div>
+        </div>
+        <div class="modal-body">
+          <div class="form-label">菜单 / 按钮权限<span class="req">*</span></div>
+          <div class="form-hint" style="margin:0 0 8px">菜单节点勾选将联动全部按钮；半选（─）表示仅勾选部分按钮。</div>
+          <div class="perm-tree">
+            ${PERM_TREE.map(m => `
+              <div class="perm-node">
+                <label class="perm-row">
+                  <input type="checkbox" data-type="menu" data-id="${m.id}">
+                  <b>${m.name}</b>
+                  <span class="badge badge-cyan perm-type">菜单</span>
+                </label>
+                <div class="perm-children">
+                  ${m.children.map(b => `
+                    <label class="perm-row">
+                      <input type="checkbox" data-type="button" data-id="${b.id}" data-parent="${m.id}">
+                      <span>${b.name}</span>
+                      <span class="badge badge-ink perm-type">按钮</span>
+                    </label>`).join('')}
+                </div>
+              </div>`).join('')}
+          </div>
+          <div class="form-item mt-16" style="margin-bottom:0">
+            <label class="form-label">数据范围<span class="req">*</span></label>
+            <select class="select" id="role-scope">
+              <option value="全部">全部</option>
+              <option value="仅本人相关">仅本人相关</option>
+            </select>
+            <div class="form-hint">数据范围字段（BR-SYS-04）：控制可查看与操作的数据边界</div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="ok">保存</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+
+    const boxes = qsa('input[type="checkbox"]', overlay);
+    const menuBox = (id) => qs('input[data-type="menu"][data-id="' + id + '"]', overlay);
+    const childBoxes = (menuId) => qsa('input[data-type="button"][data-parent="' + menuId + '"]', overlay);
+
+    /* 初始勾选状态 + 半选态演示 */
+    boxes.forEach(b => { b.checked = role.perms.indexOf(b.dataset.id) >= 0; });
+    PERM_TREE.forEach(m => {
+      const menu = menuBox(m.id);
+      const children = childBoxes(m.id);
+      const checkedCount = children.filter(c => c.checked).length;
+      if (checkedCount === 0) { menu.checked = false; menu.indeterminate = false; }
+      else if (checkedCount === children.length) { menu.checked = true; menu.indeterminate = false; }
+      else { menu.checked = false; menu.indeterminate = true; }
+    });
+
+    /* 树联动：父 → 子，子 → 父（含半选） */
+    boxes.forEach(b => {
+      b.addEventListener('change', () => {
+        if (b.dataset.type === 'menu') {
+          b.indeterminate = false;
+          childBoxes(b.dataset.id).forEach(c => { c.checked = b.checked; });
+        } else {
+          const children = childBoxes(b.dataset.parent);
+          const checkedCount = children.filter(c => c.checked).length;
+          const menu = menuBox(b.dataset.parent);
+          if (checkedCount === 0) { menu.checked = false; menu.indeterminate = false; }
+          else if (checkedCount === children.length) { menu.checked = true; menu.indeterminate = false; }
+          else { menu.checked = false; menu.indeterminate = true; }
+        }
+      });
+    });
+
+    const scopeSelect = qs('#role-scope', overlay);
+    scopeSelect.value = role.scope;
+
+    qs('[data-act="ok"]', overlay).addEventListener('click', () => {
+      role.perms = boxes.filter(b => b.checked).map(b => b.dataset.id);
+      role.scope = scopeSelect.value;
+      close();
+      render();
+      Toast.success('权限已更新（菜单与按钮级生效）');
+    });
+  }
+
+  render();
+</script>
+</body>
+</html>

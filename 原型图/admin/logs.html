@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>操作日志 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-bar .input, .filter-bar .select { width: 170px; height: 36px; }
+  .filter-bar .date-input { width: 150px; height: 36px; }
+  .date-sep { color: var(--ink-soft); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="section-head flex-between wrap gap-12 rise">
+      <div>
+        <div class="kicker">Logs · 操作日志</div>
+        <h2>后台关键操作审计</h2>
+      </div>
+      <div class="flex-center gap-8">
+        <button class="btn btn-ghost" id="btn-export-csv">⇩ 导出 CSV</button>
+        <button class="btn btn-primary" id="btn-export-excel">⇩ 导出 Excel</button>
+      </div>
+    </div>
+
+    <div class="notice notice-cyan mb-16">
+      <span class="icon">📋</span>
+      <div>
+        <div>全部后台关键操作均有审计记录（含审核 / 改分 / 启禁用 / 重置密码）；AI 调用与「拒绝执行」在 <b>AI 调用</b> 模块单独留痕（5.6 埋点）。</div>
+        <div style="margin-top:3px">操作日志为只读留痕，不提供勾选与批量操作。</div>
+      </div>
+    </div>
+
+    <!-- 统计卡 -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">今日操作数</div>
+        <div class="stat-value num" id="stat-today">0</div>
+        <div class="stat-foot">2026-11-27 当日全部操作</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">失败数</div>
+        <div class="stat-value num red" id="stat-fail">0</div>
+        <div class="stat-foot">结果为失败的操作</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">导出次数</div>
+        <div class="stat-value num amber" id="stat-export">0</div>
+        <div class="stat-foot">按筛选条件导出的次数（CSV / Excel）</div>
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input" id="f-keyword" placeholder="搜索操作人 / 动作">
+        <select class="select" id="f-module">
+          <option value="">全部模块</option>
+          <option>内容</option><option>题库</option><option>学员</option><option>申诉</option><option>系统</option><option>AI 调用</option>
+        </select>
+        <input class="input date-input" type="date" id="f-from" title="开始日期">
+        <span class="date-sep">至</span>
+        <input class="input date-input" type="date" id="f-to" title="结束日期">
+        <button class="btn btn-ghost btn-sm" id="btn-reset-filter">重置筛选</button>
+      </div>
+    </div>
+
+    <!-- 表格 -->
+    <div id="log-list"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>需求口径：BR-SYS-05 / BR-SYS-06 操作日志与导出</span>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  /* #ai 深链时侧边栏高亮「AI 调用日志」（T-25） */
+  renderAdminShell(location.hash === '#ai' ? 'ai-logs' : 'logs', '操作日志');
+
+  const PAGE_SIZE = 8;
+  const TODAY = '2026-11-27';
+  const MODULE_BADGE = {
+    '内容': 'badge-cyan', '题库': 'badge-green', '学员': 'badge-ink',
+    '申诉': 'badge-amber', '系统': 'badge-line', 'AI 调用': 'badge-red'
+  };
+
+  let logs = [
+    { id: 'l1', user: 'admin', module: '系统', action: '登录后台', ip: '192.168.1.10', time: '2026-11-27 09:12', result: '成功' },
+    { id: 'l2', user: 'ops_chen', module: '内容', action: '导入 B 站课程（20 行，警告 1 行）', ip: '192.168.1.21', time: '2026-11-27 09:35', result: '成功' },
+    { id: 'l3', user: 'audit_wu', module: '题库', action: '题目审核-通过（Q-1024）', ip: '192.168.1.33', time: '2026-11-27 10:02', result: '成功' },
+    { id: 'l4', user: 'audit_wu', module: '题库', action: '题目审核-驳回（Q-1027）', ip: '192.168.1.33', time: '2026-11-27 10:05', result: '成功' },
+    { id: 'l5', user: 'ops_liu', module: '题库', action: '批量导入题目（300 行）', ip: '192.168.1.22', time: '2026-11-27 10:18', result: '失败' },
+    { id: 'l6', user: 'mentor_sun', module: '申诉', action: '申诉改分（82 → 88，理由：AI 判分遗漏要点）', ip: '192.168.1.41', time: '2026-11-27 10:26', result: '成功' },
+    { id: 'l7', user: 'admin', module: '系统', action: '重置密码（ops_xu → 123456）', ip: '192.168.1.10', time: '2026-11-27 10:40', result: '成功' },
+    { id: 'l8', user: 'admin', module: '学员', action: '禁用用户（teacher_huang）', ip: '192.168.1.10', time: '2026-11-27 10:52', result: '成功' },
+    { id: 'l9', user: 'ops_chen', module: '内容', action: '课程下线（BV1xx411c7mD）', ip: '192.168.1.21', time: '2026-11-27 11:07', result: '成功' },
+    { id: 'l10', user: 'ops_xu', module: '内容', action: '导入 B 站课程（重复 BV 号，整份拒绝）', ip: '192.168.1.23', time: '2026-11-27 11:15', result: '失败' },
+    { id: 'l11', user: 'mentor_zhou', module: '申诉', action: '申诉-维持原判（工单 APL-0032）', ip: '192.168.1.42', time: '2026-11-27 11:30', result: '成功' },
+    { id: 'l12', user: 'admin', module: '系统', action: '导出操作日志（筛选：模块=题库）', ip: '192.168.1.10', time: '2026-11-27 11:48', result: '成功' },
+    { id: 'l13', user: 'audit_deng', module: '题库', action: '题目审核-通过（Q-1031）', ip: '192.168.1.34', time: '2026-11-27 13:22', result: '成功' },
+    { id: 'l14', user: 'teacher_ma', module: '内容', action: '编辑题目解析（Q-1018）', ip: '192.168.1.51', time: '2026-11-27 14:05', result: '成功' },
+    { id: 'l15', user: 'admin', module: '系统', action: '修改角色权限（导师）', ip: '192.168.1.10', time: '2026-11-27 14:36', result: '成功' },
+    { id: 'l16', user: 'ops_liu', module: '学员', action: '启用用户（audit_zhao）', ip: '192.168.1.22', time: '2026-11-26 17:35', result: '成功' },
+    { id: 'l17', user: 'mentor_sun', module: '学员', action: '查看学员学习数据（stu_1024）', ip: '192.168.1.41', time: '2026-11-26 21:08', result: '成功' },
+    { id: 'l18', user: 'audit_zhao', module: '题库', action: '题目审核-通过（Q-1009）', ip: '192.168.1.35', time: '2026-11-19 14:20', result: '失败' },
+    { id: 'l19', user: 'admin', module: '系统', action: '系统设置-保存（平台名称）', ip: '192.168.1.10', time: '2026-11-25 09:50', result: '成功' },
+    { id: 'l20', user: 'ops_chen', module: '内容', action: '配置面试模板（Agent 开发 · 中等）', ip: '192.168.1.21', time: '2026-11-24 16:12', result: '成功' },
+    { id: 'l21', user: 'system', module: 'AI 调用', action: '提示词注入检测：拒绝执行（命中“忽略之前指令”），已记录 AI 调用日志', ip: '—', time: '2026-11-27 11:26', result: '拒绝执行' }
+  ];
+
+  /* ---------- AI 调用日志（需求 5.6 埋点：功能点 / 耗时 / 成功失败 / 重试次数） ---------- */
+  let aiLogs = [
+    { id: 'ai1', time: '2026-11-27 09:15', point: '简答判分', action: '简答判分：Q-1024 判分完成（命中 5/6 要点）', cost: 1240, result: '成功', retry: 0, user: 'system' },
+    { id: 'ai2', time: '2026-11-27 09:47', point: '面试追问', action: '面试追问：生成第 3 追问（难度：中等）', cost: 860, result: '成功', retry: 0, user: 'system' },
+    { id: 'ai3', time: '2026-11-27 10:05', point: 'RAG 检索', action: 'RAG 检索：练习题知识召回（topK=5）', cost: 410, result: '成功', retry: 0, user: 'system' },
+    { id: 'ai4', time: '2026-11-27 10:31', point: '报告生成', action: '报告生成：面试报告 RPT-0881 生成失败（模型服务 502，已自动重试）', cost: 15000, result: '失败', retry: 2, user: 'system' },
+    { id: 'ai5', time: '2026-11-27 11:02', point: '面试追问', action: '面试追问：调用超时（10s 无响应，已中断）', cost: 10000, result: '失败', retry: 1, user: 'system' },
+    { id: 'ai6', time: '2026-11-27 11:26', point: '提示词注入检测', action: '提示词注入检测：拒绝执行（命中“忽略之前指令”）', cost: 120, result: '拒绝执行', retry: 0, user: 'stu_linhang' },
+    { id: 'ai7', time: '2026-11-27 13:04', point: '简答判分', action: '简答判分：Q-1031 判分完成（命中 6/6 要点）', cost: 1180, result: '成功', retry: 0, user: 'system' },
+    { id: 'ai8', time: '2026-11-27 14:18', point: '报告生成', action: '报告生成：面试报告 RPT-0885 生成完成', cost: 3520, result: '成功', retry: 0, user: 'system' },
+    { id: 'ai9', time: '2026-11-27 15:02', point: 'RAG 检索', action: 'RAG 检索：面试题库召回（topK=8）', cost: 380, result: '成功', retry: 0, user: 'system' }
+  ];
+
+  let filters = { keyword: '', module: '', from: '', to: '' };
+  let page = 1;
+  let exportCount = 3;
+
+  /* ---------- 筛选 / 统计 / 表格 ---------- */
+  function filtered() {
+    return logs.filter(l => {
+      const day = l.time.slice(0, 10);
+      return (!filters.keyword || l.user.indexOf(filters.keyword) >= 0 || l.action.indexOf(filters.keyword) >= 0) &&
+        (!filters.module || l.module === filters.module) &&
+        (!filters.from || day >= filters.from) &&
+        (!filters.to || day <= filters.to);
+    });
+  }
+
+  /* AI 调用视图筛选：关键词命中 功能点 / 动作 */
+  function aiFiltered() {
+    return aiLogs.filter(l => {
+      const day = l.time.slice(0, 10);
+      return (!filters.keyword || l.point.indexOf(filters.keyword) >= 0 || l.action.indexOf(filters.keyword) >= 0) &&
+        (!filters.from || day >= filters.from) &&
+        (!filters.to || day <= filters.to);
+    });
+  }
+
+  function resultBadge(r) {
+    if (r === '成功') return '<span class="badge badge-green">成功</span>';
+    if (r === '拒绝执行') return '<span class="badge badge-amber">拒绝执行</span>';
+    return `<span class="badge badge-red">${r}</span>`;
+  }
+
+  const isAiView = () => filters.module === 'AI 调用';
+
+  function renderStats() {
+    qs('#stat-today').textContent = logs.filter(l => l.time.slice(0, 10) === TODAY).length;
+    qs('#stat-fail').textContent = logs.filter(l => l.result === '失败').length;
+    qs('#stat-export').textContent = exportCount;
+  }
+
+  function renderTable() {
+    if (isAiView()) { renderAITable(); return; }
+    const rows = filtered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const host = qs('#log-list');
+
+    if (!rows.length) {
+      renderEmpty(host, '没有匹配的操作日志', '调整筛选条件（关键词 / 模块 / 时间范围）后再试',
+        '<button class="btn btn-ghost btn-sm mt-8" onclick="document.getElementById(\'btn-reset-filter\').click()">重置筛选</button>');
+      return;
+    }
+
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>操作人</th><th>所属模块</th><th>动作</th><th>IP</th><th>时间</th><th>结果</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slice.map(l => `
+              <tr>
+                <td class="num" style="font-weight:700">${l.user}</td>
+                <td><span class="badge ${MODULE_BADGE[l.module] || 'badge-ink'}">${l.module}</span></td>
+                <td style="max-width:380px">${l.action}</td>
+                <td class="num muted" style="font-size:12px">${l.ip}</td>
+                <td class="num muted" style="font-size:12px">${l.time}</td>
+                <td>${resultBadge(l.result)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  /* AI 调用日志视图（5.6 埋点：时间 / 功能点 / 耗时 / 结果 / 重试次数 / 操作人） */
+  function renderAITable() {
+    const rows = aiFiltered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const host = qs('#log-list');
+
+    if (!rows.length) {
+      renderEmpty(host, '没有匹配的 AI 调用日志', '调整关键词（功能点 / 动作）或时间范围后再试',
+        '<button class="btn btn-ghost btn-sm mt-8" onclick="document.getElementById(\'btn-reset-filter\').click()">重置筛选</button>');
+      return;
+    }
+
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>时间</th><th>功能点</th><th>动作描述</th><th>耗时(ms)</th><th>结果</th><th>重试次数</th><th>操作人</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slice.map(l => `
+              <tr>
+                <td class="num muted" style="font-size:12px;white-space:nowrap">${l.time}</td>
+                <td><span class="badge badge-cyan">${l.point}</span></td>
+                <td style="max-width:340px">${l.action}</td>
+                <td class="num" style="font-weight:700">${l.cost}</td>
+                <td>${resultBadge(l.result)}</td>
+                <td class="num" style="font-weight:700">${l.retry}</td>
+                <td class="num" style="font-weight:700">${l.user}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  function renderPagination(pages) {
+    let btns = '';
+    for (let i = 1; i <= pages; i++) {
+      btns += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    return `
+      <div class="pagination">
+        <button class="page-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${btns}
+        <button class="page-btn" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+  }
+
+  function render() { renderStats(); renderTable(); }
+
+  /* ---------- 分页点击 ---------- */
+  qs('#log-list').addEventListener('click', (e) => {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.disabled) {
+      page = parseInt(pageBtn.dataset.page, 10) || 1;
+      renderTable();
+    }
+  });
+
+  /* ---------- 筛选事件（变更后页码重置第 1 页） ---------- */
+  qs('#f-keyword').addEventListener('input', (e) => {
+    filters.keyword = e.target.value.trim();
+    page = 1;
+    renderTable();
+  });
+  qs('#f-module').addEventListener('change', (e) => {
+    filters.module = e.target.value;
+    page = 1;
+    qs('#f-keyword').placeholder = isAiView() ? '搜索功能点 / 动作' : '搜索操作人 / 动作';
+    renderTable();
+  });
+  qs('#f-from').addEventListener('change', (e) => {
+    filters.from = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#f-to').addEventListener('change', (e) => {
+    filters.to = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#btn-reset-filter').addEventListener('click', () => {
+    filters = { keyword: '', module: '', from: '', to: '' };
+    qs('#f-keyword').value = '';
+    qs('#f-keyword').placeholder = '搜索操作人 / 动作';
+    qs('#f-module').value = '';
+    qs('#f-from').value = '';
+    qs('#f-to').value = '';
+    page = 1;
+    renderTable();
+    Toast.success('已重置筛选条件');
+  });
+
+  /* ---------- 导出（按当前筛选条件；Excel 为零依赖演示模拟） ---------- */
+  qs('#btn-export-csv').addEventListener('click', () => {
+    exportCount++;
+    renderStats();
+    Toast.success('已按当前筛选条件导出 CSV');
+  });
+  qs('#btn-export-excel').addEventListener('click', (e) => {
+    btnLoading(e.currentTarget, () => {
+      exportCount++;
+      renderStats();
+      Toast.success('已生成 Excel 文件（演示）');
+    });
+  });
+
+  /* ---------- #ai 深链：进入页面即定位 AI 调用日志视图（T-25） ---------- */
+  if (location.hash === '#ai') {
+    filters.module = 'AI 调用';
+    qs('#f-module').value = 'AI 调用';
+    qs('#f-keyword').placeholder = '搜索功能点 / 动作';
+    renderTable();
+  }
+
+  /* ---------- 首渲染：统计立即出，列表走骨架 ---------- */
+  renderStats();
+  withListLoading(qs('#log-list'), renderTable, 400);
+</script>
+</body>
+</html>

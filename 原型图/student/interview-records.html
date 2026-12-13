@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试记录 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    padding: 16px 18px; margin-top: 18px;
+  }
+  .filter-bar .input { width: 240px; }
+  .filter-bar .select { width: 160px; }
+  .score-cell { font-family: var(--font-num); font-size: 19px; font-weight: 700; }
+  .score-cell.ok { color: var(--green); }
+  .score-cell.mid { color: var(--amber-deep); }
+  .score-cell.bad { color: var(--red); }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page">
+  <div class="section-head rise">
+    <div class="kicker">Records · 面试记录</div>
+    <h1>我的面试记录</h1>
+    <div class="muted mt-8" style="font-size:13.5px">面试记录与报告持久保存，可随时回看；「再来一次」将按同配置新开一场并扣 1 次配额。</div>
+  </div>
+
+  <div class="stat-grid rise rise-d1" id="stat-grid"></div>
+
+  <div class="card filter-bar rise rise-d2">
+    <input class="input" id="f-keyword" placeholder="搜索方向 / 日期关键词…">
+    <select class="select" id="f-direction">
+      <option value="">全部方向</option>
+      <option>Agent 开发</option>
+      <option>AI 全栈开发</option>
+      <option>Java 开发</option>
+    </select>
+    <select class="select" id="f-difficulty">
+      <option value="">全部难度</option>
+      <option>简单</option>
+      <option>中等</option>
+      <option>困难</option>
+    </select>
+    <button class="btn btn-primary btn-sm" id="btn-search">查询</button>
+    <button class="btn btn-ghost btn-sm" id="btn-reset">重置</button>
+    <div style="flex:1"></div>
+    <a class="btn btn-accent btn-sm" href="interview-create.html">+ 创建面试</a>
+  </div>
+
+  <div class="card mt-16 rise rise-d3" id="list-host"></div>
+
+  <div class="pagination" id="pagination"></div>
+
+  <div class="foot-note">
+    <span>智学航线 SkillRoute AI · 面试记录</span>
+    <span>报告即时生成、持久留存</span>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  /* 登录守卫：未登录跳 login.html?redirect=（requireLogin 由 common.js 提供） */
+  if (typeof requireLogin === 'function' && !requireLogin()) return;
+
+  renderTopNav('interview');
+  DemoPanel.init();
+
+  /* 记录数据：MOCK.interviews + 页面内联补充（演示分页） */
+  const EXTRA = [
+    { id: 'i4', date: '2026-11-18 20:30', direction: 'Agent 开发', difficulty: '简单', count: 5, duration: '14 分钟', score: 88, level: '优秀' },
+    { id: 'i5', date: '2026-11-15 21:12', direction: 'AI 全栈开发', difficulty: '中等', count: 10, duration: '30 分钟', score: 76, level: '良好' },
+    { id: 'i6', date: '2026-11-12 19:55', direction: 'Java 开发', difficulty: '中等', count: 8, duration: '25 分钟', score: 58, level: '待提升' },
+    { id: 'i7', date: '2026-11-10 20:08', direction: 'Agent 开发', difficulty: '困难', count: 15, duration: '46 分钟', score: 69, level: '合格' },
+    { id: 'i8', date: '2026-11-08 18:40', direction: 'AI 全栈开发', difficulty: '简单', count: 3, duration: '9 分钟', score: 91, level: '优秀' },
+    { id: 'i9', date: '2026-11-05 20:22', direction: 'Java 开发', difficulty: '困难', count: 10, duration: '33 分钟', score: 63, level: '合格' },
+    { id: 'i10', date: '2026-11-02 21:00', direction: 'Agent 开发', difficulty: '中等', count: 8, duration: '24 分钟', score: 74, level: '良好' },
+    { id: 'i11', date: '2026-10-29 19:30', direction: 'AI 全栈开发', difficulty: '中等', count: 5, duration: '16 分钟', score: 66, level: '合格' },
+    { id: 'i12', date: '2026-10-26 20:45', direction: 'Java 开发', difficulty: '简单', count: 5, duration: '13 分钟', score: 55, level: '待提升' }
+  ];
+  const PAGE_SIZE = 8;
+
+  /* ---- 会话状态联动（修复4b）：与 sr-interview-session 真实状态打通 ---- */
+  function loadSession() {
+    try { return JSON.parse(localStorage.getItem('sr-interview-session')); } catch (e) { return null; }
+  }
+  const sess = loadSession();
+  const liveActive = !!(sess && !sess.finished && !sess.terminated
+    && (sess.answered > 0 || sess.qIdx > 0 || (sess.messages || []).length > 0));
+
+  let ALL = MOCK.interviews.concat(EXTRA).map(it => Object.assign({ status: '已完成' }, it));
+  const termRec = ALL.find(x => x.id === 'i12');
+  if (termRec) termRec.status = '已终止';   /* 演示：1 条已终止 */
+
+  if (liveActive) {
+    /* 存在未完成会话：列表顶部出现一条「进行中」记录，点击可继续面试 */
+    let cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem('sr-interview-config')); } catch (e) {}
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    ALL.unshift({
+      id: 'live',
+      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      direction: (cfg && cfg.direction) || 'Agent 开发',
+      difficulty: (cfg && cfg.difficulty) || '中等',
+      count: (cfg && cfg.count) || 10,
+      duration: fmtDuration(sess.seconds || 0),
+      score: null, level: null,
+      status: '进行中', live: true,
+      answered: sess.answered || 0
+    });
+  }
+  /* T-33：无未完成会话时不再强制塞入「进行中」演示数据 */
+
+  let filters = { keyword: '', direction: '', difficulty: '' };
+  let page = 1;
+
+  function levelOf(s) { return s >= 85 ? '优秀' : s >= 70 ? '良好' : s >= 60 ? '合格' : '待提升'; }
+  function levelCls(s) { return s >= 85 ? 'badge-green' : s >= 70 ? 'badge-cyan' : s >= 60 ? 'badge-amber' : 'badge-red'; }
+  function scoreCls(s) { return s >= 80 ? 'ok' : s >= 60 ? 'mid' : 'bad'; }
+  function durationMin(d) { const m = /(\d+)/.exec(d || ''); return m ? Number(m[1]) : 0; }
+  function statusCls(st) { return st === '进行中' ? 'badge-amber' : st === '已终止' ? 'badge-red' : 'badge-green'; }
+  function hasScore(it) { return typeof it.score === 'number'; }
+
+  function filtered() {
+    return ALL.filter(it => {
+      const kw = filters.keyword.trim();
+      const kwOk = !kw || it.direction.includes(kw) || it.date.includes(kw);
+      return kwOk
+        && (!filters.direction || it.direction === filters.direction)
+        && (!filters.difficulty || it.difficulty === filters.difficulty);
+    });
+  }
+
+  function renderStats() {
+    const list = filtered();
+    const total = list.length;
+    const scored = list.filter(hasScore);   /* 进行中记录暂无最终分，不计入均分/最高分 */
+    const avg = scored.length ? Math.round(scored.reduce((a, b) => a + b.score, 0) / scored.length) : 0;
+    const max = scored.length ? Math.max.apply(null, scored.map(x => x.score)) : 0;
+    const mins = list.reduce((a, b) => a + durationMin(b.duration), 0);
+    qs('#stat-grid').innerHTML = `
+      <div class="card stat-card chart-card">
+        <div class="stat-label">面试总次数</div>
+        <div class="stat-value">${total}<span class="unit">次</span></div>
+        <div class="stat-foot">按当前筛选统计</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">平均分数</div>
+        <div class="stat-value cyan">${avg}<span class="unit">分</span></div>
+        <div class="stat-foot">百分制综合评分</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">最高分数</div>
+        <div class="stat-value amber">${max}<span class="unit">分</span></div>
+        <div class="stat-foot">历史最好成绩</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">累计时长</div>
+        <div class="stat-value">${mins}<span class="unit">分钟</span></div>
+        <div class="stat-foot">全部面试用时合计</div>
+      </div>`;
+  }
+
+  function renderList() {
+    const host = qs('#list-host');
+    const list = filtered();
+
+    if (DemoPanel.isEmpty() || list.length === 0) {
+      const isFilter = filters.keyword || filters.direction || filters.difficulty;
+      renderEmpty(host,
+        isFilter ? '没有符合条件的记录' : '暂无面试记录',
+        isFilter ? '试试调整筛选条件或重置筛选' : '完成一次 AI 模拟面试后，记录将在这里展示',
+        isFilter
+          ? '<button class="btn btn-ghost btn-sm mt-8" id="btn-empty-reset">重置筛选</button>'
+          : '<a class="btn btn-primary btn-sm mt-8" href="interview-create.html">创建第一次面试</a>');
+      const reset = qs('#btn-empty-reset');
+      if (reset) reset.addEventListener('click', resetFilters);
+      qs('#pagination').innerHTML = '';
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page > totalPages) page = totalPages;
+    const rows = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+    host.innerHTML = `
+      <div class="table-wrap" style="border:none">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>得分</th><th>方向</th><th>日期时间</th><th>时长</th><th>题数</th><th>难度</th><th>等级</th><th>状态</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(it => `
+              <tr>
+                <td>${hasScore(it)
+                  ? `<span class="score-cell ${scoreCls(it.score)}">${it.score}</span><span class="muted" style="font-size:11px"> 分</span>`
+                  : '<span class="muted">—</span>'}</td>
+                <td><b>${it.direction}</b></td>
+                <td class="num">${it.date}</td>
+                <td class="num">${it.duration}</td>
+                <td class="num">${it.live && it.answered !== undefined ? `${it.answered}/${it.count} 题` : it.count + ' 题'}</td>
+                <td><span class="badge ${it.difficulty === '简单' ? 'badge-green' : it.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${it.difficulty}</span></td>
+                <td>${hasScore(it) ? `<span class="badge ${levelCls(it.score)}">${levelOf(it.score)}</span>` : '<span class="muted">—</span>'}</td>
+                <td><span class="badge ${statusCls(it.status)}">${it.status}</span></td>
+                <td>
+                  ${it.status === '进行中'
+                    ? `<button class="link-btn" data-continue="${it.id}">继续面试</button>`
+                    : `<button class="link-btn" data-report="${it.id}">查看报告</button>
+                       <span class="muted">·</span>
+                       <button class="link-btn" data-again="${it.id}">再来一次</button>`}
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+
+    qsa('[data-report]', host).forEach(el => el.addEventListener('click', () => {
+      localStorage.setItem('sr-report-from', el.dataset.report);
+      location.href = 'interview-report.html';
+    }));
+    /* 进行中记录：点击继续面试（断点续答，不扣配额） */
+    qsa('[data-continue]', host).forEach(el => el.addEventListener('click', () => {
+      location.href = 'interview-room.html';
+    }));
+    qsa('[data-again]', host).forEach(el => el.addEventListener('click', () => {
+      const it = ALL.find(x => x.id === el.dataset.again);
+      Confirm.open({
+        title: '再来一次',
+        body: '将按同配置新开一场面试并扣 1 次配额，是否继续？',
+        okText: '新开一场',
+        onOk() {
+          /* 先写入该场配置，创建页加载时自动回填（修复2a） */
+          if (it) {
+            try {
+              localStorage.setItem('sr-interview-config', JSON.stringify({
+                direction: it.direction,
+                difficulty: it.difficulty,
+                count: it.count
+              }));
+            } catch (e) {}
+          }
+          Toast.success('正在创建新场次…');
+          setTimeout(() => { location.href = 'interview-create.html'; }, 400);
+        }
+      });
+    }));
+
+    /* 分页 */
+    let pg = `<button class="page-btn" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>‹</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      pg += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    pg += `<button class="page-btn" data-page="${page + 1}" ${page === totalPages ? 'disabled' : ''}>›</button>`;
+    qs('#pagination').innerHTML = pg;
+    qsa('#pagination [data-page]').forEach(el => el.addEventListener('click', () => {
+      const p = Number(el.dataset.page);
+      if (p < 1 || p > totalPages || p === page) return;
+      page = p;
+      renderList();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+  }
+
+  function render() {
+    renderStats();
+    renderList();
+  }
+
+  function resetFilters() {
+    filters = { keyword: '', direction: '', difficulty: '' };
+    qs('#f-keyword').value = '';
+    qs('#f-direction').value = '';
+    qs('#f-difficulty').value = '';
+    page = 1;
+    render();
+    Toast.success('筛选条件已重置');
+  }
+
+  /* 筛选变更后页码重置为第 1 页 */
+  function applyFilters() {
+    filters = {
+      keyword: qs('#f-keyword').value,
+      direction: qs('#f-direction').value,
+      difficulty: qs('#f-difficulty').value
+    };
+    page = 1;
+    render();
+  }
+
+  qs('#btn-search').addEventListener('click', applyFilters);
+  qs('#btn-reset').addEventListener('click', resetFilters);
+  qs('#f-keyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyFilters(); });
+  qs('#f-direction').addEventListener('change', applyFilters);
+  qs('#f-difficulty').addEventListener('change', applyFilters);
+
+  /* T-27② 首屏列表加载：先骨架 400ms 再渲染；开关开启且首载 → 失败态块，点「重试」后成功 */
+  withListLoading(qs('#list-host'), () => { renderStats(); renderList(); }, 400, { failFirst: true });
+  /* 筛选 / 分页 / 演示面板刷新仍直接渲染 */
+  window.SRRefresh = render;
+  })();
+</script>
+</body>
+</html>

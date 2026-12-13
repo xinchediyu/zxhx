@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学员管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-bar .input { width: 240px; }
+  .filter-bar .select { width: 150px; }
+  #scope-sel { width: 215px; }
+  .scope-note { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--cyan-2); }
+  .batch-bar {
+    display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 11px 16px; margin: 14px 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    border-radius: var(--radius); font-size: 13px;
+  }
+  .batch-bar.show { display: flex; }
+  .batch-bar.on { border-style: solid; box-shadow: var(--shadow); }
+  .batch-bar b { font-family: var(--font-num); font-size: 15px; color: var(--cyan-2); }
+  .super-tag { height: 17px; font-size: 9px; padding: 0 6px; letter-spacing: .06em; vertical-align: middle; }
+  .row-check { width: 15px; height: 15px; accent-color: var(--cyan); cursor: pointer; }
+  .stu-name { display: flex; align-items: center; gap: 10px; }
+  .stu-avatar {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan); color: var(--cyan-2);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
+  }
+  .mini-stats {
+    display: flex; gap: 26px; padding: 11px 14px;
+    background: var(--paper-3); border-radius: 6px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .mini-stat .v { font-family: var(--font-num); font-size: 18px; font-weight: 700; }
+  .mini-stat .l { font-size: 11px; color: var(--ink-soft); letter-spacing: .06em; }
+  .op-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="stat-grid rise" id="stu-stats"></div>
+
+    <div class="card card-pad mt-16 rise rise-d1">
+      <div class="filter-bar">
+        <input class="input" id="kw" type="text" placeholder="搜索学员昵称 / 账号">
+        <select class="select" id="status-sel">
+          <option value="all">全部状态</option>
+          <option value="normal">正常</option>
+          <option value="disabled">已禁用</option>
+        </select>
+        <select class="select" id="scope-sel" title="数据范围（BR-SYS-04）">
+          <option value="all">全部数据</option>
+          <option value="self">仅本人相关（导师视角）</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="reset-btn">重置</button>
+        <span class="scope-note">当前数据范围：<b id="scope-text">全部</b>（由角色数据权限控制）</span>
+        <span class="muted" style="font-size:12px">启禁用 / 删除为超级管理员操作，均需二次确认 · 删除为逻辑删除</span>
+      </div>
+    </div>
+
+    <div class="batch-bar" id="batch-bar">
+      <span>已选 <b id="batch-count">0</b> 项</span>
+      <button class="btn btn-ghost btn-sm" data-batch="enable">批量启用</button>
+      <button class="btn btn-ghost btn-sm" data-batch="disable">批量禁用</button>
+      <button class="btn btn-danger btn-sm" data-batch="delete">批量删除</button>
+      <button class="link-btn" data-batch="clear">清空勾选</button>
+    </div>
+
+    <!-- 列表区（首屏由 withListLoading 渲染骨架，之后整块渲染） -->
+    <div class="rise rise-d2" id="stu-list-host"></div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+renderAdminShell('students', '学员管理');
+
+/* ---------- 页面内联模拟数据（BR-STU-01~06） ---------- */
+const STUDENTS = [
+  { id:'s1', owner:'self', nick:'林航同学', account:'linhang@126.com', status:'normal', join:'2026-09-12', route:'Agent 开发', quiz:128, active:true, acc:0.72,
+    routes:[['Agent 开发',2,8]], itv:[['2026-11-26 20:15','Agent 开发','中等',10,82,'良好'],['2026-11-23 19:40','Agent 开发','中等',5,71,'良好']],
+    wrongKps:[['RAG',4],['工作流编排',2],['安全防护',1]] },
+  { id:'s2', nick:'苏晓桐', account:'suxiaotong@163.com', status:'normal', join:'2026-09-20', route:'AI 全栈开发', quiz:96, active:true, acc:0.68,
+    routes:[['AI 全栈开发',1,4]], itv:[['2026-11-22 21:10','AI 全栈开发','简单',5,66,'合格']],
+    wrongKps:[['前端基础',3],['API 设计',2]] },
+  { id:'s3', owner:'self', nick:'陈默', account:'chenmo@qq.com', status:'normal', join:'2026-10-02', route:'Java 开发', quiz:210, active:true, acc:0.81,
+    routes:[['Java 开发',2,4]], itv:[['2026-11-25 20:40','Java 开发','中等',8,78,'良好']],
+    wrongKps:[['并发',3],['集合',1]] },
+  { id:'s4', nick:'周雨菲', account:'zhouyufei@126.com', status:'normal', join:'2026-10-08', route:'Agent 开发', quiz:54, active:false, acc:0.63,
+    routes:[['Agent 开发',1,8]], itv:[], wrongKps:[['向量检索',2],['RAG',1]] },
+  { id:'s5', owner:'self', nick:'李承泽', account:'lichengze@gmail.com', status:'normal', join:'2026-10-15', route:'Agent 开发', quiz:142, active:true, acc:0.75,
+    routes:[['Agent 开发',3,8]], itv:[['2026-11-26 22:05','Agent 开发','困难',10,69,'合格'],['2026-11-18 20:30','Agent 开发','中等',5,73,'良好']],
+    wrongKps:[['工作流编排',3],['多智能体',1]] },
+  { id:'s6', nick:'吴桐', account:'wutong@163.com', status:'disabled', join:'2026-10-18', route:'AI 全栈开发', quiz:38, active:false, acc:0.55,
+    routes:[['AI 全栈开发',0,4]], itv:[], wrongKps:[['前端基础',2],['LLM 基础',2]] },
+  { id:'s7', nick:'郑一帆', account:'zhengyifan@qq.com', status:'normal', join:'2026-10-22', route:'Java 开发', quiz:76, active:true, acc:0.7,
+    routes:[['Java 开发',1,4]], itv:[], wrongKps:[['集合',2],['Spring',1]] },
+  { id:'s8', owner:'self', nick:'何思远', account:'hesiyuan@126.com', status:'normal', join:'2026-10-26', route:'Agent 开发', quiz:61, active:false, acc:0.66,
+    routes:[['Agent 开发',1,8]], itv:[], wrongKps:[['提示词工程',3]] },
+  { id:'s9', nick:'罗清月', account:'luoqingyue@gmail.com', status:'normal', join:'2026-11-01', route:'AI 全栈开发', quiz:45, active:true, acc:0.74,
+    routes:[['AI 全栈开发',1,4]], itv:[['2026-11-24 19:50','AI 全栈开发','简单',5,62,'合格']],
+    wrongKps:[['API 设计',1]] },
+  { id:'s10', nick:'高子航', account:'gaozihang@163.com', status:'disabled', join:'2026-11-05', route:'Java 开发', quiz:12, active:false, acc:0.42,
+    routes:[['Java 开发',0,4]], itv:[], wrongKps:[['Java 基础',4],['集合',2]] },
+  { id:'s11', owner:'self', nick:'叶知秋', account:'yezhiqiu@qq.com', status:'normal', join:'2026-11-12', route:'Agent 开发', quiz:33, active:true, acc:0.69,
+    routes:[['Agent 开发',0,8]], itv:[], wrongKps:[['LLM 基础',1]] },
+  { id:'s12', nick:'顾南乔', account:'gunanqiao@126.com', status:'normal', join:'2026-11-18', route:'AI 全栈开发', quiz:21, active:true, acc:0.77,
+    routes:[['AI 全栈开发',0,4]], itv:[], wrongKps:[] }
+];
+
+const PAGE_SIZE = 8;
+const state = { kw: '', status: 'all', scope: 'all', page: 1, selected: new Set(), barShown: false };
+
+function levelBadge(n) {
+  if (n >= 3) return '<span class="badge badge-red">高频易错</span>';
+  if (n === 2) return '<span class="badge badge-amber">多次错误</span>';
+  return '<span class="badge badge-line">偶尔错误</span>';
+}
+function statusBadge(s) {
+  return s === 'normal'
+    ? '<span class="badge badge-green">正常</span>'
+    : '<span class="badge badge-red">已禁用</span>';
+}
+function filtered() {
+  return STUDENTS
+    .filter(s => state.scope === 'all' || s.owner === 'self')
+    .filter(s => state.status === 'all' || s.status === state.status)
+    .filter(s => !state.kw || (s.nick + s.account).toLowerCase().includes(state.kw.toLowerCase()));
+}
+
+/* ---------- 统计卡 ---------- */
+function renderStats() {
+  const total = STUDENTS.length;
+  const normal = STUDENTS.filter(s => s.status === 'normal').length;
+  const active = STUDENTS.filter(s => s.active).length;
+  qs('#stu-stats').innerHTML = `
+    <div class="card stat-card chart-card"><div class="stat-label">学员总数</div><div class="stat-value num">${total}</div><div class="stat-foot">全部注册学员</div></div>
+    <div class="card stat-card chart-card"><div class="stat-label">正常</div><div class="stat-value num cyan">${normal}</div><div class="stat-foot">可正常登录学习</div></div>
+    <div class="card stat-card chart-card"><div class="stat-label">已禁用</div><div class="stat-value num red">${total - normal}</div><div class="stat-foot">禁用后 token 立即失效</div></div>
+    <div class="card stat-card chart-card"><div class="stat-label">今日活跃</div><div class="stat-value num amber">${active}</div><div class="stat-foot">今日有任意学习行为</div></div>`;
+}
+
+/* ---------- 表格 + 分页（整块渲染进 #stu-list-host，支持首屏骨架） ---------- */
+function renderTable() {
+  const list = filtered();
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (state.page > pages) state.page = pages;
+  const pageList = list.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+  const host = qs('#stu-list-host');
+
+  if (total === 0) {
+    renderEmpty(host, '没有匹配的学员', '试试调整关键词 / 状态 / 数据范围筛选',
+      '<button class="btn btn-ghost btn-sm mt-8" id="stu-reset">重置筛选</button>');
+    qs('#stu-reset').addEventListener('click', resetFilter);
+    return;
+  }
+
+  const rows = pageList.map(s => `
+    <tr>
+      <td><input type="checkbox" class="row-check stu-check" data-id="${s.id}" ${state.selected.has(s.id) ? 'checked' : ''}></td>
+      <td><div class="stu-name"><div class="stu-avatar">${s.nick.slice(0, 1)}</div><b>${s.nick}</b></div></td>
+      <td class="muted">${s.account}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td class="num muted">${s.join}</td>
+      <td>${s.route}</td>
+      <td class="num">${s.quiz}</td>
+      <td>
+        <div class="op-cell">
+          <button class="link-btn" data-act="detail" data-id="${s.id}">查看数据</button>
+          <span class="badge badge-line super-tag">仅超管</span>
+          <button class="link-btn" data-act="toggle" data-id="${s.id}">${s.status === 'normal' ? '禁用' : '启用'}</button>
+          <span class="badge badge-line super-tag">仅超管</span>
+          <button class="link-btn danger" data-act="del" data-id="${s.id}">删除</button>
+        </div>
+      </td>
+    </tr>`).join('');
+
+  const allChecked = pageList.length > 0 && pageList.every(s => state.selected.has(s.id));
+
+  let pg = `<button class="page-btn" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>上一页</button>`;
+  for (let i = 1; i <= pages; i++) {
+    pg += `<button class="page-btn ${i === state.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+  }
+  pg += `<button class="page-btn" data-page="${state.page + 1}" ${state.page >= pages ? 'disabled' : ''}>下一页</button>`;
+  pg += `<span class="muted" style="margin-left:8px;font-size:12px">共 ${total} 位学员</span>`;
+
+  host.innerHTML = `
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:42px"><input type="checkbox" class="row-check" id="check-all" ${allChecked ? 'checked' : ''}></th>
+            <th>学员昵称</th><th>账号</th><th>状态</th><th>加入时间</th><th>在学路线</th><th>做题数</th>
+            <th style="width:300px">操作</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="pagination">${pg}</div>`;
+}
+
+/* ---------- 批量操作条（勾选后出现，跨页保留勾选） ---------- */
+function renderBatchBar() {
+  const bar = qs('#batch-bar');
+  if (state.selected.size > 0) state.barShown = true;
+  bar.classList.toggle('show', state.barShown);
+  bar.classList.toggle('on', state.selected.size > 0);
+  qs('#batch-count').textContent = state.selected.size;
+}
+
+function render() {
+  renderStats();
+  qs('#scope-text').textContent = state.scope === 'all' ? '全部' : '仅本人相关';
+  renderTable();
+  renderBatchBar();
+}
+
+function resetFilter() {
+  state.kw = ''; state.status = 'all'; state.scope = 'all'; state.page = 1;
+  qs('#kw').value = ''; qs('#status-sel').value = 'all'; qs('#scope-sel').value = 'all';
+  render();
+}
+
+/* ---------- 筛选 / 分页 / 勾选 / 行操作事件（统一委托到列表宿主） ---------- */
+qs('#kw').addEventListener('input', (e) => { state.kw = e.target.value.trim(); state.page = 1; render(); });
+qs('#status-sel').addEventListener('change', (e) => { state.status = e.target.value; state.page = 1; render(); });
+qs('#scope-sel').addEventListener('change', (e) => {
+  state.scope = e.target.value;
+  state.page = 1;
+  render();
+  Toast.info(state.scope === 'all' ? '已切换：当前数据范围为全部' : '已切换：当前数据范围为仅本人相关（导师视角）');
+});
+qs('#reset-btn').addEventListener('click', resetFilter);
+
+qs('#stu-list-host').addEventListener('change', (e) => {
+  if (e.target.id === 'check-all') {
+    const list = filtered().slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+    list.forEach(s => e.target.checked ? state.selected.add(s.id) : state.selected.delete(s.id));
+    render();
+    return;
+  }
+  if (e.target.classList.contains('stu-check')) {
+    const id = e.target.dataset.id;
+    e.target.checked ? state.selected.add(id) : state.selected.delete(id);
+    render();
+  }
+});
+
+qs('#stu-list-host').addEventListener('click', (e) => {
+  const pageBtn = e.target.closest('.page-btn');
+  if (pageBtn && !pageBtn.disabled) {
+    state.page = Number(pageBtn.dataset.page);
+    renderTable();
+    return;
+  }
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const stu = STUDENTS.find(s => s.id === btn.dataset.id);
+  if (!stu) return;
+
+  if (btn.dataset.act === 'detail') { openDetail(stu); return; }
+
+  if (btn.dataset.act === 'toggle') {
+    const toDisable = stu.status === 'normal';
+    Confirm.open({
+      title: toDisable ? '禁用学员（超管）' : '启用学员（超管）',
+      body: toDisable
+        ? `确定禁用学员「${stu.nick}」吗？<br>禁用后该学员无法登录，已登录 token 立即失效。`
+        : `确定启用学员「${stu.nick}」吗？启用后可正常登录。`,
+      okText: toDisable ? '禁用' : '启用',
+      danger: toDisable,
+      onOk() {
+        stu.status = toDisable ? 'disabled' : 'normal';
+        if (toDisable) stu.active = false;
+        Toast.success(toDisable ? '已禁用：该学员无法登录，已登录 token 立即失效' : '已启用：该学员可正常登录');
+        render();
+      }
+    });
+    return;
+  }
+
+  if (btn.dataset.act === 'del') {
+    Confirm.open({
+      title: '删除学员（超管 · 逻辑删除）',
+      body: `确定删除学员「${stu.nick}」吗？<br><b>删除为逻辑删除，数据保留可恢复</b>。`,
+      okText: '删除',
+      danger: true,
+      onOk() {
+        const idx = STUDENTS.findIndex(s => s.id === stu.id);
+        if (idx > -1) STUDENTS.splice(idx, 1);
+        state.selected.delete(stu.id);
+        Toast.success('已逻辑删除');
+        render();
+      }
+    });
+  }
+});
+
+/* ---------- 批量操作 ---------- */
+qs('#batch-bar').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-batch]');
+  if (!btn) return;
+  const act = btn.dataset.batch;
+
+  if (act === 'clear') {
+    state.selected.clear();
+    render();
+    Toast.success('已清空勾选');
+    return;
+  }
+  if (state.selected.size === 0) {
+    Toast.warning('请先勾选要操作的学员');
+    return;
+  }
+  const ids = Array.from(state.selected);
+  const n = ids.length;
+
+  if (act === 'enable' || act === 'disable') {
+    const toDisable = act === 'disable';
+    Confirm.open({
+      title: toDisable ? `批量禁用 ${n} 位学员（超管）` : `批量启用 ${n} 位学员（超管）`,
+      body: toDisable
+        ? `确定批量禁用已勾选的 ${n} 位学员吗？<br>禁用后无法登录，已登录 token 立即失效。`
+        : `确定批量启用已勾选的 ${n} 位学员吗？`,
+      okText: toDisable ? '批量禁用' : '批量启用',
+      danger: toDisable,
+      onOk() {
+        ids.forEach(id => {
+          const s = STUDENTS.find(x => x.id === id);
+          if (s) { s.status = toDisable ? 'disabled' : 'normal'; if (toDisable) s.active = false; }
+        });
+        Toast.success(toDisable ? '已禁用：该学员无法登录，已登录 token 立即失效' : '已启用：该学员可正常登录');
+        render();
+      }
+    });
+    return;
+  }
+
+  if (act === 'delete') {
+    Confirm.open({
+      title: `批量删除 ${n} 位学员（超管 · 逻辑删除）`,
+      body: `确定删除已勾选的 ${n} 位学员吗？<br><b>删除为逻辑删除，数据保留可恢复</b>。`,
+      okText: '批量删除',
+      danger: true,
+      onOk() {
+        ids.forEach(id => {
+          const idx = STUDENTS.findIndex(x => x.id === id);
+          if (idx > -1) STUDENTS.splice(idx, 1);
+        });
+        state.selected.clear();
+        Toast.success('已逻辑删除');
+        render();
+      }
+    });
+  }
+});
+
+/* ---------- 查看数据弹窗（BR-STU-02~05） ---------- */
+function openDetail(stu) {
+  const accPct = Math.round(stu.acc * 100);
+  const doneCourses = stu.routes.reduce((sum, r) => sum + r[1], 0);
+  const totalCourses = stu.routes.reduce((sum, r) => sum + r[2], 0);
+  const itvScores = stu.itv.map(i => i[4]);
+  const bestScore = itvScores.length ? Math.max.apply(null, itvScores) : 0;
+  const avgScore = itvScores.length ? Math.round(itvScores.reduce((a, b) => a + b, 0) / itvScores.length) : 0;
+  const wrongTotal = stu.wrongKps.reduce((s, w) => s + w[1], 0);
+
+  const progressRows = stu.routes.map(r => {
+    const pct = Math.round(r[1] / r[2] * 100);
+    return `<tr><td>${r[0]}</td><td class="num">${r[1]} / ${r[2]} 门</td>
+      <td style="width:170px"><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></td>
+      <td class="num" style="font-weight:700">${pct}%</td></tr>`;
+  }).join('');
+
+  const practiceRows = [
+    ['专项练习', Math.round(stu.quiz * 0.6), Math.min(96, accPct + 6), '11-27'],
+    ['模拟考试', Math.round(stu.quiz * 0.25), Math.max(35, accPct - 8), '11-25'],
+    ['错题重做', Math.round(stu.quiz * 0.15), Math.min(98, accPct + 12), '11-26']
+  ].map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]} 题</td>
+      <td style="width:170px"><div class="progress-track"><div class="progress-fill" style="width:${r[2]}%"></div></div></td>
+      <td class="num" style="font-weight:700">${r[2]}%</td><td class="num muted">${r[3]}</td></tr>`).join('');
+
+  /* 逐条练习记录明细（模拟 5 条，首屏 3 条 + 查看更多示意） */
+  const pracAll = [
+    ['2026-11-27 20:15', '专项练习', 20, Math.min(97, accPct + 6),
+      `得分 ${Math.min(97, accPct + 6)} · AI 判分命中 ${Math.round(Math.min(97, accPct + 6) / 100 * 20)}/20 要点`],
+    ['2026-11-26 19:42', '错题重做', 10, Math.min(100, accPct + 12),
+      `正确 ${Math.round(Math.min(100, accPct + 12) / 10)}/10 · 逐题判分`],
+    ['2026-11-25 21:03', '模拟考试', 30, Math.max(40, accPct - 6),
+      `得分 ${Math.max(40, accPct - 6)}/100 · 客观题自动判分`],
+    ['2026-11-24 18:20', '专项练习', 15, Math.max(40, accPct - 2),
+      `得分 ${Math.max(40, accPct - 2)} · AI 判分命中 ${Math.round(Math.max(40, accPct - 2) / 100 * 15)}/15 要点`],
+    ['2026-11-23 20:11', '错题重做', 8, Math.min(100, accPct + 8),
+      `正确 ${Math.round(Math.min(100, accPct + 8) / 100 * 8)}/8 · 逐题判分`]
+  ];
+  const pracRowHtml = r => `<tr>
+      <td class="num muted" style="font-size:12px;white-space:nowrap">${r[0]}</td>
+      <td>${r[1]}</td>
+      <td class="num">${r[2]} 题</td>
+      <td class="num" style="font-weight:700">${r[3]}%</td>
+      <td class="muted" style="font-size:12px">${r[4]}</td>
+    </tr>`;
+
+  const itvRows = stu.itv.length
+    ? stu.itv.map(i => `<tr><td class="num muted">${i[0]}</td><td>${i[1]}</td><td>${i[2]}</td>
+        <td class="num">${i[3]} 题</td><td class="num" style="font-weight:700">${i[4]}</td>
+        <td><span class="badge badge-cyan">${i[5]}</span></td>
+        <td><button class="link-btn" data-act="report">查看报告</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="muted" style="text-align:center;padding:22px">暂无面试记录</td></tr>';
+
+  const wrongRows = stu.wrongKps.length
+    ? stu.wrongKps.map(w => `<tr><td>${w[0]}</td><td class="num">${w[1]} 题</td><td>${levelBadge(w[1])}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted" style="text-align:center;padding:22px">暂无错题，继续保持</td></tr>';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div class="flex-between">
+          <div class="modal-title">学员数据 · ${stu.nick}</div>
+          <button class="link-btn" data-close>关闭</button>
+        </div>
+        <div class="muted" style="font-size:12px">${stu.account} · 加入时间 ${stu.join} · 在学路线 ${stu.route}</div>
+      </div>
+      <div class="modal-body" style="color:var(--ink)">
+        <div class="tabs">
+          <div class="tab active" data-tab="progress">学习进度</div>
+          <div class="tab" data-tab="practice">练习数据</div>
+          <div class="tab" data-tab="interview">面试记录</div>
+          <div class="tab" data-tab="wrong">错题统计</div>
+        </div>
+        <div class="tab-pane active" data-pane="progress">
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="v num">${stu.routes.length}</div><div class="l">在学路线</div></div>
+            <div class="mini-stat"><div class="v num">${doneCourses} / ${totalCourses}</div><div class="l">已完成课程</div></div>
+            <div class="mini-stat"><div class="v num">${totalCourses ? Math.round(doneCourses / totalCourses * 100) : 0}%</div><div class="l">平均进度</div></div>
+          </div>
+          <div class="table-wrap"><table class="tbl">
+            <thead><tr><th>路线</th><th>课程完成</th><th>进度</th><th>完成度</th></tr></thead>
+            <tbody>${progressRows}</tbody>
+          </table></div>
+        </div>
+        <div class="tab-pane" data-pane="practice">
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="v num">${stu.quiz}</div><div class="l">累计做题</div></div>
+            <div class="mini-stat"><div class="v num">${accPct}%</div><div class="l">总正确率</div></div>
+            <div class="mini-stat"><div class="v num">${Math.round(stu.quiz * 0.25 / 10)}</div><div class="l">模拟考试场次</div></div>
+          </div>
+          <div class="table-wrap"><table class="tbl">
+            <thead><tr><th>练习类型</th><th>题量</th><th>正确率</th><th>百分比</th><th>最近练习</th></tr></thead>
+            <tbody>${practiceRows}</tbody>
+          </table></div>
+          <!-- 逐条练习记录明细（类型级汇总下方） -->
+          <div class="flex-between mt-16 wrap gap-8">
+            <label class="form-label" style="margin:0">逐条练习记录明细</label>
+            <span class="muted" style="font-size:11.5px">原型模拟数据</span>
+          </div>
+          <div class="table-wrap mt-8"><table class="tbl">
+            <thead><tr><th>时间</th><th>练习类型</th><th>题量</th><th>正确率</th><th>得分 / 判分摘要</th></tr></thead>
+            <tbody id="prac-detail-body">${pracAll.slice(0, 3).map(pracRowHtml).join('')}</tbody>
+          </table></div>
+          <div class="flex-between mt-8 wrap gap-8">
+            <span class="muted" style="font-size:12px" id="prac-detail-info">已展示 3 / ${pracAll.length} 条</span>
+            <button class="btn btn-ghost btn-sm" id="btn-more-prac">查看更多</button>
+          </div>
+        </div>
+        <div class="tab-pane" data-pane="interview">
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="v num">${stu.itv.length}</div><div class="l">面试场次</div></div>
+            <div class="mini-stat"><div class="v num">${bestScore}</div><div class="l">最好成绩</div></div>
+            <div class="mini-stat"><div class="v num">${avgScore}</div><div class="l">平均分</div></div>
+          </div>
+          <div class="table-wrap"><table class="tbl">
+            <thead><tr><th>时间</th><th>方向</th><th>难度</th><th>题量</th><th>得分</th><th>等级</th><th>操作</th></tr></thead>
+            <tbody>${itvRows}</tbody>
+          </table></div>
+        </div>
+        <div class="tab-pane" data-pane="wrong">
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="v num">${wrongTotal}</div><div class="l">错题总数</div></div>
+            <div class="mini-stat"><div class="v num">${stu.wrongKps.length}</div><div class="l">涉及知识点</div></div>
+            <div class="mini-stat"><div class="v num">${stu.wrongKps.filter(w => w[1] >= 3).length}</div><div class="l">高频易错知识点</div></div>
+          </div>
+          <div class="table-wrap"><table class="tbl">
+            <thead><tr><th>知识点</th><th>错题数</th><th>错误等级</th></tr></thead>
+            <tbody>${wrongRows}</tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  initTabs(overlay);
+
+  /* 练习明细：查看更多（分页示意，展开剩余条目） */
+  qs('#btn-more-prac', overlay).addEventListener('click', (e) => {
+    qs('#prac-detail-body', overlay).innerHTML = pracAll.map(pracRowHtml).join('');
+    qs('#prac-detail-info', overlay).textContent = `已展示 ${pracAll.length} / ${pracAll.length} 条`;
+    e.target.textContent = '已展示全部';
+    e.target.disabled = true;
+  });
+
+  overlay.addEventListener('click', (e) => {
+    /* 面试记录 → 查看报告（跳学员端面试报告） */
+    if (e.target.closest('[data-act="report"]')) {
+      location.href = '../student/interview-report.html';
+      return;
+    }
+    if (e.target === overlay || e.target.hasAttribute('data-close')) overlay.remove();
+  });
+}
+
+/* ---------- 首渲染：统计 / 批量条立即出，列表走骨架 ---------- */
+renderStats();
+renderBatchBar();
+withListLoading(qs('#stu-list-host'), renderTable, 400);
+</script>
+</body>
+</html>

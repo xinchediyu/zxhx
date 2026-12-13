@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的记录 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .record-desc { max-width: 560px; font-size: 13px; line-height: 1.8; }
+  .filter-bar {
+    display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap;
+    padding: 16px 20px; margin-bottom: 14px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .filter-bar .f-item { display: flex; flex-direction: column; gap: 5px; }
+  .filter-bar .f-item .form-hint { margin: 0; }
+  .filter-bar .input, .filter-bar select { height: 34px; width: 200px; }
+
+  /* 练习记录详情展开 */
+  .rec-details summary {
+    cursor: pointer; list-style: none; user-select: none;
+    color: var(--ink-soft); font-size: 12.5px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .rec-details summary::-webkit-details-marker { display: none; }
+  .rec-details summary::before { content: '▸ '; }
+  .rec-details[open] summary { color: var(--cyan-2); }
+  .rec-details[open] summary::before { content: '▾ '; }
+  .rec-detail-box {
+    margin-top: 8px; padding: 12px; min-width: 430px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+
+  /* 成长趋势（P1 · FR-P1-03） */
+  .trend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .trend-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .trend-sub { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
+  .trend-canvas { position: relative; margin-top: 14px; }
+  .trend-canvas svg { width: 100%; height: auto; display: block; }
+  .trend-tip {
+    position: absolute; display: none; z-index: 8; pointer-events: none;
+    background: var(--ink); color: var(--paper);
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+    white-space: nowrap; transform: translate(-50%, -135%);
+    box-shadow: var(--shadow-lg);
+  }
+  .trend-details { margin-top: 10px; font-size: 12px; }
+  .trend-details summary { cursor: pointer; list-style: none; color: var(--ink-soft); }
+  .trend-details summary::-webkit-details-marker { display: none; }
+  .trend-details summary::before { content: '▸ '; }
+  .trend-details[open] summary::before { content: '▾ '; }
+  .trend-tbl { margin-top: 8px; }
+  .trend-tbl th, .trend-tbl td { padding: 7px 10px; font-size: 12px; }
+  @media (max-width: 1020px) { .trend-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="records-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  renderTopNav('records');
+
+  /* ================= 模拟流水数据（页面内联自定义） ================= */
+  const RECORDS = {
+    study: [
+      { time: '2026-11-27 09:12', action: '完成课程「RAG 检索增强实战」，手动标记已学完', kps: ['RAG', '向量检索'] },
+      { time: '2026-11-26 21:40', action: '学习课程「Embedding 与向量数据库」 45 分钟', kps: ['向量检索', 'Embedding'] },
+      { time: '2026-11-26 20:02', action: '加入学习路线「Agent 开发」', kps: ['Agent 开发'] },
+      { time: '2026-11-25 19:36', action: '完成课程「大模型基础与提示词工程」，手动标记已学完', kps: ['LLM 基础', '提示词工程'] },
+      { time: '2026-11-24 22:15', action: '观看 B 站课程「Function Calling 与工具调用」', kps: ['工具调用'] },
+      { time: '2026-11-23 20:48', action: '学习课程「Agent 记忆与上下文管理」 30 分钟', kps: ['记忆', '上下文'] },
+      { time: '2026-11-22 21:05', action: '退出学习路线「Java 开发」（学习进度保留）', kps: ['Java 基础'] },
+      { time: '2026-11-21 19:20', action: '完成课程「Java 语法与面向对象」，手动标记已学完', kps: ['Java 基础'] },
+      { time: '2026-11-20 20:33', action: '加入学习路线「Java 开发」', kps: ['Java 开发'] }
+    ],
+    practice: [
+      { time: '2026-11-27 10:26', action: '练习模式 · 随机抽题 10 题 · 正确 8 题 · 用时 08:32', kps: ['RAG', '工具调用'] },
+      { time: '2026-11-27 09:50', action: '模拟考试 · 5 题 · 得分 78（百分制）· 用时 11:20', kps: ['LLM 基础', 'RAG'] },
+      { time: '2026-11-26 22:08', action: '练习模式 · 顺序练习 5 题 · 正确 4 题 · 用时 05:41', kps: ['提示词工程'] },
+      { time: '2026-11-26 21:15', action: '简答题「RAG 文档切块」AI 判分 5.5 分（3 次未通过，记入错题本）', kps: ['RAG'] },
+      { time: '2026-11-25 20:40', action: '练习模式 · 随机抽题 10 题 · 正确 7 题 · 用时 09:12', kps: ['记忆', '可观测性'] },
+      { time: '2026-11-24 21:32', action: '错题重做 · 2 题 · 纠正 2 题', kps: ['工具调用', '安全防护'] },
+      { time: '2026-11-23 20:05', action: '练习模式 · 顺序练习 5 题 · 正确 5 题 · 用时 04:26', kps: ['向量检索'] }
+    ],
+    wrong: [
+      { time: '2026-11-27 10:31', action: '「提示词注入与防护」答错，自动进入错题本（错误次数 4）', kps: ['安全防护'] },
+      { time: '2026-11-26 21:15', action: '「RAG 文档切块的关键因素与影响」简答 3 次未通过，记入错题本', kps: ['RAG'] },
+      { time: '2026-11-25 20:52', action: '「AI 面试工作流失败可控性设计」答错（错误次数 2）', kps: ['工作流编排'] },
+      { time: '2026-11-24 21:32', action: '「Function Calling 必要环节」重做纠正 +1（已纠正 3/3，标记已掌握）', kps: ['工具调用'] },
+      { time: '2026-11-23 20:18', action: '「衡量向量相似度的常用指标」答错，自动进入错题本（错误次数 2）', kps: ['向量检索'] },
+      { time: '2026-11-22 19:44', action: '「Agent 长期记忆与会话上下文区别」答错，自动进入错题本（错误次数 1）', kps: ['记忆'] }
+    ]
+  };
+
+  const TAB_LABELS = { study: '学习记录', practice: '练习记录', wrong: '错题记录' };
+  const PAGE_SIZE = 5;
+
+  const listState = {
+    tab: 'study',
+    page: { study: 1, practice: 1, wrong: 1 },
+    keyword: { study: '', practice: '', wrong: '' },
+    kp: { study: '全部知识点', practice: '全部知识点', wrong: '全部知识点' }
+  };
+
+  /* ================= 练习作答明细（sr-quiz-records，练习页写入） ================= */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function loadLatestQuizRecord() {
+    try {
+      const arr = JSON.parse(localStorage.getItem('sr-quiz-records'));
+      return Array.isArray(arr) && arr.length ? arr[0] : null;
+    } catch (e) { return null; }
+  }
+
+  function renderQuizDetailHtml() {
+    const rec = loadLatestQuizRecord();
+    if (!rec) {
+      return '<div class="muted" style="font-size:12px;line-height:1.8">演示数据仅展示汇总（作答明细在真实练习后可回看）</div>';
+    }
+    const rows = (rec.details || []).map(d => `
+      <tr>
+        <td class="num">${esc(d.no)}</td>
+        <td>${esc(d.type)}</td>
+        <td style="max-width:200px"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d.your)}">${esc(d.your)}</span></td>
+        <td>${esc(d.verdict)}</td>
+        <td class="num">${esc(d.score)}</td>
+      </tr>`).join('');
+    return `
+      <div class="muted" style="font-size:11.5px;margin-bottom:6px">最近一次练习 · 结束于 ${esc(rec.endedAt)} · 正确 ${esc(rec.correct)}/${esc(rec.total)}</div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>题号</th><th>题型</th><th>你的作答</th><th>判分</th><th>得分</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  /* ================= 渲染 ================= */
+  function render() {
+    const root = qs('#records-root');
+    const empty = DemoPanel.isEmpty();
+    const data = empty ? { study: [], practice: [], wrong: [] } : RECORDS;
+
+    const stats = `
+      <div class="stat-grid">
+        <div class="card chart-card stat-card"><div class="stat-label">学习记录</div><div class="stat-value cyan">${data.study.length}<span class="unit">条</span></div><div class="stat-foot">课程学习与路线行为流水</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">练习记录</div><div class="stat-value">${data.practice.length}<span class="unit">条</span></div><div class="stat-foot">作答与判分记录（FR-MY-02）</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">错题记录</div><div class="stat-value amber">${data.wrong.length}<span class="unit">条</span></div><div class="stat-foot">与错题本联动（FR-MY-03）</div></div>
+      </div>`;
+
+    root.innerHTML = `
+      <div class="section-head rise">
+        <div class="kicker">My Records · 我的记录</div>
+        <h2>你的学习流水</h2>
+        <div class="muted mt-8" style="font-size:13px">学习、练习、错题行为全程留痕：时间戳 + 行为描述 + 知识点标签。</div>
+      </div>
+      <div class="rise rise-d1">${stats}</div>
+
+      <section class="mt-24">
+        <div class="tabs">
+          ${Object.keys(TAB_LABELS).map(k => `<div class="tab ${listState.tab === k ? 'active' : ''}" data-tab="${k}">${TAB_LABELS[k]}</div>`).join('')}
+        </div>
+        ${Object.keys(TAB_LABELS).map(k => `
+          <div class="tab-pane ${listState.tab === k ? 'active' : ''}" data-pane="${k}">
+            ${renderPane(k, data[k], empty)}
+          </div>`).join('')}
+      </section>
+
+      ${trendSectionHtml()}
+
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+
+    bindEvents(data);
+    mountTrendCharts();
+  }
+
+  function renderPane(key, rows, empty) {
+    const kpOptions = ['全部知识点'].concat(Array.from(new Set(rows.map(r => r.kps[0]))));
+    const kw = listState.keyword[key];
+    const kpSel = listState.kp[key];
+    const filtered = rows.filter(r => {
+      const hitKw = !kw || r.action.includes(kw) || r.time.includes(kw) || r.kps.some(t => t.includes(kw));
+      const hitKp = kpSel === '全部知识点' || r.kps.includes(kpSel);
+      return hitKw && hitKp;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (listState.page[key] > totalPages) listState.page[key] = totalPages;
+    const pageRows = filtered.slice((listState.page[key] - 1) * PAGE_SIZE, listState.page[key] * PAGE_SIZE);
+
+    const table = filtered.length === 0
+      ? `<div class="card card-pad">${renderEmptyCardInner(
+          empty ? '暂无' + TAB_LABELS[key] : '没有符合条件的记录',
+          empty ? '完成学习、练习后这里会出现流水记录' : '试试调整关键词或知识点筛选',
+          empty ? '<a class="btn btn-primary btn-sm mt-8" href="quiz-setup.html">去刷题</a>' : '')}</div>`
+      : `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:170px">时间戳</th>
+              <th>行为描述</th>
+              <th style="width:240px">知识点</th>
+              ${key === 'practice' ? '<th style="width:80px">详情</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>
+            ${pageRows.map(r => `
+              <tr>
+                <td class="num" style="font-size:12px;color:var(--ink-soft)">${r.time}</td>
+                <td class="record-desc">${r.action}</td>
+                <td>${r.kps.map(t => `<span class="tag static">🏷 ${t}</span>`).join('')}</td>
+                ${key === 'practice' ? `<td><details class="rec-details"><summary>详情</summary><div class="rec-detail-box">${renderQuizDetailHtml()}</div></details></td>` : ''}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button class="page-btn" data-page="${key}-prev" ${listState.page[key] <= 1 ? 'disabled' : ''}>上一页</button>
+        ${Array.from({ length: totalPages }, (_, i) => `<button class="page-btn ${listState.page[key] === i + 1 ? 'active' : ''}" data-page="${key}-${i + 1}">${i + 1}</button>`).join('')}
+        <button class="page-btn" data-page="${key}-next" ${listState.page[key] >= totalPages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+
+    return `
+      <div class="filter-bar">
+        <div class="f-item">
+          <div class="form-hint">关键词</div>
+          <input class="input" id="kw-${key}" placeholder="搜索行为描述 / 知识点" value="${kw}">
+        </div>
+        <div class="f-item">
+          <div class="form-hint">知识点</div>
+          <select class="select" id="kp-${key}">
+            ${kpOptions.map(o => `<option ${kpSel === o ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <button class="btn btn-primary btn-sm" data-search="${key}">查询</button>
+        <button class="btn btn-ghost btn-sm" data-reset="${key}">重置</button>
+      </div>
+      ${table}`;
+  }
+
+  function renderEmptyCardInner(title, desc, action = '') {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ================= 成长趋势（P1 · FR-P1-03） =================
+     纯 HTML/CSS/内联 SVG + 原生 JS，零外部依赖；
+     系列色固定：学习 #0F8FA8 / 练习 #B87514 / 面试 #1E6FC4（暖纸底已过对比度与色盲校验）。 */
+  const TREND_WEEKS = ['第1周', '第2周', '第3周', '第4周', '第5周', '第6周'];
+  const TREND_SERIES = [
+    { key: 'study', title: '学习趋势', sub: '每周完成课程数（门）', color: '#0F8FA8', unit: '门', form: 'bar', values: [2, 3, 2, 4, 3, 5] },
+    { key: 'practice', title: '练习正确率', sub: '每周练习正确率（%）', color: '#B87514', unit: '%', form: 'line', values: [68, 72, 70, 76, 79, 82] },
+    { key: 'interview', title: '面试得分', sub: '每周面试得分（分）', color: '#1E6FC4', unit: '分', form: 'line', values: [65, 71, 68, 75, 78, 82] }
+  ];
+
+  /* 图表几何（viewBox 坐标系）与弱化色 / 墨色（对应设计令牌，文字不用系列色） */
+  const TW = 340, TH = 190, TPL = 40, TPR = 14, TPT = 18, TPB = 30;
+  const GRID_COLOR = '#DCD5C2';   /* var(--line) */
+  const AXIS_TEXT = '#5A6E80';    /* var(--ink-soft) */
+  const INK = '#12283F';          /* var(--ink) */
+  const DOT_FILL = '#FFFDF8';     /* var(--paper-2) */
+
+  function trendUnitText(s, v) {
+    return s.unit === '%' ? v + '%' : v + ' ' + s.unit;
+  }
+
+  function trendGridHtml(maxV, minV) {
+    let html = '';
+    for (let g = 0; g <= 3; g++) {
+      const y = TPT + g * (TH - TPT - TPB) / 3;
+      const lab = Math.round(maxV - g * (maxV - minV) / 3);
+      html += `<line x1="${TPL}" y1="${y.toFixed(1)}" x2="${TW - TPR}" y2="${y.toFixed(1)}" stroke="${GRID_COLOR}" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="${TPL - 7}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${AXIS_TEXT}" font-family="Bahnschrift, sans-serif">${lab}</text>`;
+    }
+    html += `<line x1="${TPL}" y1="${(TH - TPB).toFixed(1)}" x2="${TW - TPR}" y2="${(TH - TPB).toFixed(1)}" stroke="${GRID_COLOR}" stroke-width="1"/>`;
+    return html;
+  }
+
+  function trendXLabels(X) {
+    return TREND_WEEKS.map((w, i) =>
+      `<text x="${X(i).toFixed(1)}" y="${TH - 10}" text-anchor="middle" font-size="9.5" fill="${AXIS_TEXT}" font-family="Bahnschrift, sans-serif">${w}</text>`).join('');
+  }
+
+  function trendTableHtml(s) {
+    return `
+      <table class="tbl trend-tbl">
+        <thead><tr><th>周次</th><th>${s.title}（${s.unit}）</th></tr></thead>
+        <tbody>${TREND_WEEKS.map((w, i) => `<tr><td>${w}</td><td class="num">${s.values[i]}</td></tr>`).join('')}</tbody>
+      </table>`;
+  }
+
+  function trendSectionHtml() {
+    const cards = TREND_SERIES.map(s => `
+      <div class="card card-pad chart-card">
+        <div class="trend-title">${s.title}</div>
+        <div class="trend-sub">${s.sub}</div>
+        <div class="trend-canvas" id="trend-${s.key}"></div>
+        <details class="trend-details">
+          <summary>查看数据表</summary>
+          ${trendTableHtml(s)}
+        </details>
+      </div>`).join('');
+    return `
+      <section class="mt-24">
+        <div class="section-head">
+          <div class="kicker">Growth · 成长趋势</div>
+          <h2 style="font-size:17px">成长趋势（P1）</h2>
+          <div class="muted mt-8" style="font-size:13px">近 6 周学习 / 练习 / 面试三维趋势（FR-P1-03），悬停查看逐周数值。</div>
+        </div>
+        <div class="trend-grid">${cards}</div>
+      </section>`;
+  }
+
+  /* 柱顶 4px 圆角路径 */
+  function barTopPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, Math.max(0, h));
+    return `M${x.toFixed(1)},${(y + h).toFixed(1)} L${x.toFixed(1)},${(y + r).toFixed(1)} ` +
+      `Q${x.toFixed(1)},${y.toFixed(1)} ${(x + r).toFixed(1)},${y.toFixed(1)} ` +
+      `L${(x + w - r).toFixed(1)},${y.toFixed(1)} ` +
+      `Q${(x + w).toFixed(1)},${y.toFixed(1)} ${(x + w).toFixed(1)},${(y + r).toFixed(1)} ` +
+      `L${(x + w).toFixed(1)},${(y + h).toFixed(1)} Z`;
+  }
+
+  /* ---- 折线图：2px 线宽 + ≥8px 数据点 + 十字准星 / tooltip ---- */
+  function mountLineChart(host, s) {
+    const vals = s.values, n = vals.length;
+    const max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+    const span = Math.max(1, max - min);
+    const yMax = max + span * 0.3;
+    const yMin = Math.max(0, min - span * 0.4);
+    const plotW = TW - TPL - TPR;
+    const X = i => TPL + i * plotW / (n - 1);
+    const Y = v => TPT + (TH - TPT - TPB) * (1 - (v - yMin) / (yMax - yMin));
+    const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    const areaD = `M${X(0).toFixed(1)},${(TH - TPB).toFixed(1)} L` +
+      vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' L') +
+      ` L${X(n - 1).toFixed(1)},${(TH - TPB).toFixed(1)} Z`;
+    const dots = vals.map((v, i) =>
+      `<circle class="tpt" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" fill="${DOT_FILL}" stroke="${s.color}" stroke-width="2"/>`).join('');
+    /* 只对最后一个数据点做直接标注 */
+    const lastLabel = `<text x="${(X(n - 1) - 7).toFixed(1)}" y="${(Y(vals[n - 1]) - 10).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="700" fill="${INK}" font-family="Bahnschrift, sans-serif">${trendUnitText(s, vals[n - 1])}</text>`;
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${TW} ${TH}" role="img" aria-label="${s.title}">
+        ${trendGridHtml(yMax, yMin)}
+        ${trendXLabels(X)}
+        <path d="${areaD}" fill="${s.color}" opacity="0.10"/>
+        <polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <line class="txhair" x1="0" y1="${TPT}" x2="0" y2="${TH - TPB}" stroke="#C3B99F" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+        ${dots}
+        ${lastLabel}
+        <rect class="thover" x="${TPL}" y="${TPT}" width="${plotW}" height="${TH - TPT - TPB}" fill="transparent" style="cursor:crosshair"/>
+      </svg>
+      <div class="trend-tip"></div>`;
+
+    const svg = host.querySelector('svg');
+    const tip = host.querySelector('.trend-tip');
+    const xhair = svg.querySelector('.txhair');
+    const dotEls = Array.from(svg.querySelectorAll('.tpt'));
+    const layer = svg.querySelector('.thover');
+    const step = plotW / (n - 1);
+    const hide = () => {
+      xhair.setAttribute('visibility', 'hidden');
+      dotEls.forEach(c => c.setAttribute('r', '4.5'));
+      tip.style.display = 'none';
+    };
+    layer.addEventListener('mousemove', ev => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const sx = rect.width / TW, sy = rect.height / TH;
+      let idx = Math.round(((ev.clientX - rect.left) / sx - TPL) / step);
+      idx = Math.max(0, Math.min(n - 1, idx));
+      const cx = X(idx), cy = Y(vals[idx]);
+      xhair.setAttribute('x1', cx); xhair.setAttribute('x2', cx);
+      xhair.setAttribute('visibility', 'visible');
+      dotEls.forEach((c, i) => c.setAttribute('r', i === idx ? '6.5' : '4.5'));
+      tip.textContent = TREND_WEEKS[idx] + ' · ' + trendUnitText(s, vals[idx]);
+      tip.style.display = 'block';
+      tip.style.left = (cx * sx) + 'px';
+      tip.style.top = (cy * sy) + 'px';
+    });
+    layer.addEventListener('mouseleave', hide);
+  }
+
+  /* ---- 柱状图：柱顶 4px 圆角 + 柱间距 ≥2px + hover 高亮 / tooltip ---- */
+  function mountBarChart(host, s) {
+    const vals = s.values, n = vals.length;
+    const max = Math.max.apply(null, vals);
+    const yMax = Math.max(2, Math.ceil(max * 1.25));
+    const plotW = TW - TPL - TPR, plotH = TH - TPT - TPB;
+    const gap = 6;
+    const barW = (plotW - gap * (n - 1)) / n;
+    const Xc = i => TPL + i * (barW + gap) + barW / 2;
+    const Y = v => TPT + plotH * (1 - v / yMax);
+    const bars = vals.map((v, i) => {
+      const x = TPL + i * (barW + gap);
+      const y = Y(v);
+      return `<path class="tbar" d="${barTopPath(x, y, barW, (TH - TPB) - y, 4)}" fill="${s.color}" fill-opacity="0.92"/>`;
+    }).join('');
+    /* 只对最后一根柱做直接标注 */
+    const lastLabel = `<text x="${Xc(n - 1).toFixed(1)}" y="${(Y(vals[n - 1]) - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${INK}" font-family="Bahnschrift, sans-serif">${trendUnitText(s, vals[n - 1])}</text>`;
+    const cols = vals.map((v, i) => {
+      const x = TPL + i * (barW + gap);
+      return `<rect class="tcol" data-i="${i}" x="${x.toFixed(1)}" y="${TPT}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:pointer"/>`;
+    }).join('');
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${TW} ${TH}" role="img" aria-label="${s.title}">
+        ${trendGridHtml(yMax, 0)}
+        ${trendXLabels(Xc)}
+        ${bars}
+        ${lastLabel}
+        ${cols}
+      </svg>
+      <div class="trend-tip"></div>`;
+
+    const svg = host.querySelector('svg');
+    const tip = host.querySelector('.trend-tip');
+    const barEls = Array.from(svg.querySelectorAll('.tbar'));
+    const hide = () => {
+      barEls.forEach(b => b.setAttribute('fill-opacity', '0.92'));
+      tip.style.display = 'none';
+    };
+    Array.from(svg.querySelectorAll('.tcol')).forEach(col => {
+      col.addEventListener('mousemove', ev => {
+        const idx = Number(col.dataset.i);
+        barEls.forEach((b, i) => b.setAttribute('fill-opacity', i === idx ? '1' : '0.4'));
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const sx = rect.width / TW, sy = rect.height / TH;
+        tip.textContent = TREND_WEEKS[idx] + ' · ' + trendUnitText(s, vals[idx]);
+        tip.style.display = 'block';
+        tip.style.left = (Xc(idx) * sx) + 'px';
+        tip.style.top = (Y(vals[idx]) * sy) + 'px';
+      });
+      col.addEventListener('mouseleave', hide);
+    });
+  }
+
+  function mountTrendCharts() {
+    TREND_SERIES.forEach(s => {
+      const host = qs('#trend-' + s.key);
+      if (!host) return;
+      if (s.form === 'bar') mountBarChart(host, s);
+      else mountLineChart(host, s);
+    });
+  }
+
+  /* ================= 交互 ================= */
+  function bindEvents(data) {
+    /* Tab 切换（保留各自筛选与页码） */
+    qsa('.tab').forEach(tab => tab.addEventListener('click', () => {
+      qsa('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      listState.tab = tab.dataset.tab;
+      qsa('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === listState.tab));
+    }));
+
+    /* 查询 / 重置（筛选变更页码重置第 1 页） */
+    qsa('[data-search]').forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.search;
+      listState.keyword[key] = (qs('#kw-' + key) || {}).value || '';
+      listState.kp[key] = (qs('#kp-' + key) || {}).value || '全部知识点';
+      listState.page[key] = 1;
+      render();
+    }));
+
+    qsa('[data-reset]').forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.reset;
+      listState.keyword[key] = '';
+      listState.kp[key] = '全部知识点';
+      listState.page[key] = 1;
+      render();
+      Toast.success('筛选条件已重置');
+    }));
+
+    /* 关键词回车查询 */
+    Object.keys(TAB_LABELS).forEach(key => {
+      const input = qs('#kw-' + key);
+      input && input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          listState.keyword[key] = input.value;
+          listState.kp[key] = (qs('#kp-' + key) || {}).value || '全部知识点';
+          listState.page[key] = 1;
+          render();
+        }
+      });
+    });
+
+    /* 分页 */
+    qsa('[data-page]').forEach(btn => btn.addEventListener('click', () => {
+      const raw = btn.dataset.page;
+      const sep = raw.lastIndexOf('-');
+      const key = raw.slice(0, sep);
+      const v = raw.slice(sep + 1);
+      if (v === 'prev') listState.page[key]--;
+      else if (v === 'next') listState.page[key]++;
+      else listState.page[key] = Number(v);
+      render();
+    }));
+  }
+
+  /* ================= 空态 / 刷新 ================= */
+  window.SRRefresh = () => {
+    renderTopNav('records');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  /* 首次渲染：先显 400ms 骨架再渲染真实数据（P0-08③；空态仍由 render 内空态逻辑处理） */
+  withListLoading(qs('#records-root'), render, 400);
+  DemoPanel.init();
+  })();
+</script>
+</body>
+</html>

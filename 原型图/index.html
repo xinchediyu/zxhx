@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智学航线 SkillRoute AI — 交互原型导航</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .hero { position: relative; padding: 64px 0 40px; overflow: hidden; }
+  .hero h1 { font-size: 44px; letter-spacing: .04em; line-height: 1.3; }
+  .hero .slogan { font-size: 16px; color: var(--ink-soft); margin-top: 14px; max-width: 560px; }
+  .hero-route { position: absolute; right: 0; top: 30px; opacity: .9; pointer-events: none; }
+  .page-group { margin-top: 40px; }
+  .page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .page-card {
+    display: block; padding: 18px 20px; color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper-2); transition: all .2s ease; position: relative;
+  }
+  .page-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--cyan); color: var(--ink); }
+  .page-card .pc-name { font-weight: 700; font-size: 15px; }
+  .page-card .pc-file { font-family: var(--font-num); font-size: 11px; color: var(--cyan-2); letter-spacing: .08em; margin-top: 3px; }
+  .page-card .pc-desc { font-size: 12.5px; color: var(--ink-soft); margin-top: 8px; line-height: 1.7; }
+  .page-card.disabled { opacity: .55; pointer-events: none; filter: grayscale(.3); }
+  .page-card .pc-badge { position: absolute; top: 14px; right: 14px; }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page">
+  <!-- Hero -->
+  <section class="hero">
+    <div class="kicker">Interactive Prototype · 交互原型</div>
+    <h1 class="mt-12">智学航线 <span style="color:var(--cyan-2)">SkillRoute AI</span></h1>
+    <p class="slogan">「学 → 练 → 测 → 评 → 荐」完整学习闭环的可交互页面原型。纯 HTML / CSS / JS，
+      所有数据为模拟数据，所有 AI 行为为前端模拟。点击下方任意页面开始体验。</p>
+    <div class="flex gap-12 mt-24 wrap">
+      <a class="btn btn-primary btn-lg" href="student/home.html">进入学员前台 →</a>
+      <a class="btn btn-ghost btn-lg" href="admin/login.html">进入管理后台 →</a>
+      <a class="btn btn-accent btn-lg" href="student/quiz-practice.html">体验刷题判分 ↓</a>
+    </div>
+    <svg class="hero-route" width="420" height="240" viewBox="0 0 420 240" fill="none">
+      <path d="M20 200 C 120 200, 140 60, 240 60 S 380 140, 400 40" stroke="#0F8FA8" stroke-width="2.5" stroke-dasharray="8 7"/>
+      <circle cx="20" cy="200" r="8" fill="#12283F"/>
+      <circle cx="240" cy="60" r="8" fill="#E39B2D"/>
+      <circle cx="400" cy="40" r="8" fill="#0F8FA8"/>
+      <path d="M388 34l8-16 8 16-8 22-8-22z" fill="#E39B2D" opacity=".25"/>
+    </svg>
+  </section>
+
+  <div class="route-divider"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+
+  <!-- C 端 -->
+  <section class="page-group">
+    <div class="section-head">
+      <div class="kicker">Student · C 端学员前台</div>
+      <h2>学员前台（含访客只读视角）</h2>
+    </div>
+    <div class="page-grid" id="grid-student"></div>
+  </section>
+
+  <!-- B 端 -->
+  <section class="page-group">
+    <div class="section-head">
+      <div class="kicker kicker-amber">Admin · B 端管理后台</div>
+      <h2>管理后台（内容运营 / 审核员 / 导师 / 超管）</h2>
+    </div>
+    <div class="page-grid" id="grid-admin"></div>
+  </section>
+
+  <div class="foot-note">
+    <span>智学航线 SkillRoute AI · 交互原型 V1（基于需求文档 V1.5）</span>
+    <span>原型说明：双击 HTML 即可浏览 · 演示状态切换见右下角「原型演示」面板</span>
+  </div>
+</div>
+
+<script src="assets/js/common.js"></script>
+<script>
+  renderTopNav('');
+
+  /* 页面清单：done = 本批已交付 */
+  const PAGES = {
+    student: [
+      { name: '首页（访客/登录态）', file: 'home.html', desc: '继续学习、进度概览、待复习错题、近期面试、轻推荐、新手引导', done: true },
+      { name: '登录', file: 'login.html', desc: '表单校验、连错锁定、频控提示', done: true },
+      { name: '刷题练习（作答页）', file: 'quiz-practice.html', desc: '答题卡四态、即时判分、简答 AI 评分卡、3 次重答、断点续做', done: true },
+      { name: '注册', file: 'register.html', desc: '密码强度条、协议勾选、注册即登录', done: true },
+      { name: '找回密码（P1）', file: 'forgot-password.html', desc: '三步流程：验证身份 → 重置密码 → 完成', done: true },
+      { name: '路线列表', file: 'routes.html', desc: '路线卡、加入路线', done: true },
+      { name: '路线详情', file: 'route-detail.html', desc: '阶段/课程层级、进度、退出路线', done: true },
+      { name: '课程详情', file: 'course-detail.html', desc: 'B 站跳转、标记已学完、知识点', done: true },
+      { name: '刷题配置', file: 'quiz-setup.html', desc: '练习/考试模式、筛选组卷、每轮题量', done: true },
+      { name: '模拟考试', file: 'quiz-exam.html', desc: '限时倒计时、自动交卷、百分制回顾', done: true },
+      { name: '错题本', file: 'wrongbook.html', desc: '统计/徽章/批量、重做模式、已纠正 N/3', done: true },
+      { name: '创建面试', file: 'interview-create.html', desc: '模板/参数/JD、今日剩余配额', done: true },
+      { name: '面试间', file: 'interview-room.html', desc: '流式对话、动态追问、超时、断线恢复', done: true },
+      { name: '面试报告', file: 'interview-report.html', desc: '综合/分项评分、逐题反馈、推荐理由、相比上次', done: true },
+      { name: '面试记录', file: 'interview-records.html', desc: '统计卡 + 列表 + 分页', done: true },
+      { name: '我的记录', file: 'my-records.html', desc: '学习/练习/错题流水（P1 成长趋势）', done: true },
+      { name: '个人中心', file: 'profile.html', desc: '资料编辑、统计卡、申诉入口（P1 画像/简历）', done: true },
+      { name: '题库中心（P1）', file: 'question-center.html', desc: '学科 → 阶段 → 题目三级浏览', done: true },
+      { name: '面试回放（P1）', file: 'interview-replay.html', desc: '历史面试对话回放', done: true }
+    ],
+    admin: [
+      { name: '后台登录', file: 'login.html', desc: '首次登录改密提示', done: true },
+      { name: '内容管理', file: 'content.html', desc: '学科/阶段/课程/知识点/路线、状态机、删除约束', done: true },
+      { name: 'B 站课程库', file: 'bilibili.html', desc: 'BV 校验、重复检测、失效标红、Excel 导入向导', done: true },
+      { name: '练习题库', file: 'question-bank.html', desc: '筛选/审核/批量/导入导出', done: true },
+      { name: '面试题库', file: 'interview-bank.html', desc: '面试向题目独立管理、审核状态机', done: true },
+      { name: '题目编辑', file: 'question-edit.html', desc: '四题型、评分要点清单、版本提示', done: true },
+      { name: '面试模板', file: 'interview-templates.html', desc: '模板配置与状态', done: true },
+      { name: 'AI 配置', file: 'ai-config.html', desc: '提示词版本、功能开关、模型参数', done: true },
+      { name: '学员管理', file: 'students.html', desc: '启禁用/删除/批量、数据查看', done: true },
+      { name: '申诉复核', file: 'appeals.html', desc: '待复核工单、改分留痕', done: true },
+      { name: '数据看板（P1）', file: 'dashboard.html', desc: '六指标看板', done: true },
+      { name: 'AI 辅助（P1）', file: 'ai-assist.html', desc: 'AI 出题草稿 / 标签建议 / 重复题检测', done: true },
+      { name: '模型评测（P1）', file: 'model-eval.html', desc: '判分准确性 / 评分一致性评测', done: true },
+      { name: '系统设置（P1）', file: 'system-settings.html', desc: '平台名称/描述/Logo/默认头像', done: true },
+      { name: '实验分组（P1）', file: 'experiments.html', desc: 'A/B 分组配置（不做分流）', done: true },
+      { name: '用户管理', file: 'users.html', desc: '重置密码、启禁用', done: true },
+      { name: '角色权限', file: 'roles.html', desc: '菜单/按钮权限树、数据范围', done: true },
+      { name: '菜单管理', file: 'menus.html', desc: '菜单/按钮权限维护', done: true },
+      { name: '操作日志', file: 'logs.html', desc: '审计查询、导出', done: true }
+    ]
+  };
+
+  function renderGrid(hostId, items, base) {
+    qs('#' + hostId).innerHTML = items.map((p, i) => `
+      <a class="page-card rise rise-d${(i % 6) + 1} ${p.done ? '' : 'disabled'}" href="${base}/${p.file}">
+        <span class="pc-badge badge ${p.done ? 'badge-green' : 'badge-line'}">${p.done ? '可体验' : '待交付'}</span>
+        <div class="pc-name">${p.name}</div>
+        <div class="pc-file">${p.file}</div>
+        <div class="pc-desc">${p.desc}</div>
+      </a>`).join('');
+  }
+  renderGrid('grid-student', PAGES.student, 'student');
+  renderGrid('grid-admin', PAGES.admin, 'admin');
+
+  DemoPanel.init();
+</script>
+</body>
+</html>

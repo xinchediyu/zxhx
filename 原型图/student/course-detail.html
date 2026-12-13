@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课程详情 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .cd-head {
+    background: var(--ink); color: var(--paper);
+    border-radius: var(--radius-lg); padding: 30px 38px;
+    position: relative; overflow: hidden;
+  }
+  .cd-head::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(246,242,233,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(246,242,233,.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .cd-head h1 { font-size: 24px; }
+  .cd-cover {
+    width: 220px; height: 124px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(246,242,233,.1); border: 1.5px solid rgba(246,242,233,.25);
+    position: relative; overflow: hidden;
+  }
+  .cd-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cd-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; position: relative; }
+  .cd-meta .badge { background: rgba(246,242,233,.12); color: rgba(246,242,233,.9); border: 1px solid rgba(246,242,233,.25); }
+  .info-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; margin-top: 18px; }
+  .info-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 0; border-bottom: 1px dashed var(--line);
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-row .k { width: 92px; flex-shrink: 0; font-size: 12.5px; color: var(--ink-soft); }
+  .info-row .v { font-size: 13.5px; font-weight: 600; }
+  .action-box {
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius);
+    padding: 20px; background: rgba(255,253,248,.6);
+  }
+  @media (max-width: 960px) { .info-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="cd-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderTopNav('routes');
+
+  /* ---------- 课程扩展信息（原型内联数据：UP 主 / 时长） ---------- */
+  const COURSE_META = {
+    c11: { up: 'AI 研习社', dur: 2340 },
+    c12: { up: '向量引擎实验室', dur: 1980 },
+    c13: { up: 'RAG 实战派', dur: 2760 },
+    c21: { up: 'Agent 工坊', dur: 1860 },
+    c22: { up: 'Agent 工坊', dur: 2100 },
+    c23: { up: '多智能体观察站', dur: 2520 },
+    c31: { up: '工程化笔记', dur: 2280 },
+    c32: { up: '安全屋 Security', dur: 1920 },
+    c41: { up: '前端起航', dur: 3120 },
+    c42: { up: '前端起航', dur: 2640 },
+    c51: { up: '后端老司机', dur: 2040 },
+    c52: { up: 'LLM 接口实验室', dur: 1740 },
+    c61: { up: 'Java 航海图', dur: 2880 },
+    c62: { up: 'Java 航海图', dur: 2460 },
+    c71: { up: '并发编程屋', dur: 2940 },
+    c72: { up: 'Spring 领航员', dur: 3060 }
+  };
+
+  /* ---------- 课程定位（?id=，默认 c13） ---------- */
+  const courseId = new URLSearchParams(location.search).get('id') || 'c13';
+  let course = null, ownerRoute = null, ownerStage = null;
+  MOCK.routes.forEach(r => r.stages.forEach(st => st.courses.forEach(c => {
+    if (c.id === courseId) { course = c; ownerRoute = r; ownerStage = st; }
+  })));
+  if (!course) {
+    ownerRoute = MOCK.routes[0];
+    ownerStage = ownerRoute.stages[0];
+    course = ownerStage.courses[0];
+  }
+  const meta = COURSE_META[course.id] || { up: '知识航线 UP 主', dur: 1800 };
+
+  /* ---------- 学习状态（跨页共享） ---------- */
+  const LEARN_KEY = 'sr-learn';
+  function learnGet() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(LEARN_KEY)); } catch (e) {}
+    if (!s || typeof s !== 'object') {
+      s = {};
+      MOCK.routes.forEach(r => r.stages.forEach(st => st.courses.forEach(c => {
+        if (c.done) s[c.id] = 'done';
+      })));
+      localStorage.setItem(LEARN_KEY, JSON.stringify(s));
+    }
+    return s;
+  }
+  function learnSet(id, val) {
+    const s = learnGet();
+    s[id] = val;
+    localStorage.setItem(LEARN_KEY, JSON.stringify(s));
+  }
+
+  /* 完成度（失效隐藏课程不计入分母；原型数据均为有效课程） */
+  function routePct() {
+    const all = ownerRoute.stages.reduce((acc, s) => acc.concat(s.courses), []);
+    const done = all.filter(c => (learnGet()[c.id] || (c.done ? 'done' : '')) === 'done').length;
+    return { done, total: all.length, pct: all.length ? Math.round(done / all.length * 100) : 0 };
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    const logged = Auth.isLogged();
+    const status = learnGet()[course.id] || (course.done ? 'done' : 'none');
+    const badge = status === 'done'
+      ? '<span class="badge badge-green" id="status-badge">已学完</span>'
+      : status === 'started'
+        ? '<span class="badge badge-cyan" id="status-badge">已开始</span>'
+        : '<span class="badge badge-line" id="status-badge">未开始</span>';
+    const r = routePct();
+
+    /* 操作区：访客只读（B 站外链放行），标记学完需登录 */
+    const actionBox = logged
+      ? `
+        <div class="action-box">
+          <div class="kicker">Actions · 学习操作</div>
+          <button class="btn btn-accent btn-lg btn-block mt-16" id="btn-watch">▶ 去 B 站观看</button>
+          <button class="btn btn-primary btn-block mt-12" id="btn-done" ${status === 'done' ? 'disabled' : ''}>${status === 'done' ? '已标记学完 ✓' : '标记已学完'}</button>
+          <div class="muted mt-12" style="font-size:11.5px">点击跳转即记「已开始」；学完后手动标记「已学完」计入进度</div>
+        </div>`
+      : `
+        <div class="action-box">
+          <div class="kicker">Guest · 访客只读</div>
+          <button class="btn btn-accent btn-lg btn-block mt-16" id="btn-watch">▶ 去 B 站观看</button>
+          <a class="btn btn-primary btn-block mt-12" href="login.html?redirect=course-detail.html${location.search}">登录后可标记已学完</a>
+          <div class="muted mt-12" style="font-size:11.5px">B 站外链对访客放行；学习进度记录需登录</div>
+        </div>`;
+
+    qs('#cd-root').innerHTML = `
+      <section class="cd-head rise">
+        <div style="position:relative;display:flex;gap:22px;align-items:flex-start">
+          <div class="cd-cover">
+            <img src="../assets/img/covers/${course.cover || ''}" alt="${course.title}" onerror="this.style.display='none'">
+          </div>
+          <div style="flex:1">
+            <div class="kicker" style="color:var(--amber)">Course · 课程详情</div>
+            <h1 class="mt-12">${course.title}</h1>
+            <div class="cd-meta">
+              <span class="badge num">BV：${course.bv}</span>
+              <span class="badge">UP 主：${meta.up}</span>
+              <span class="badge num">时长：${fmtDuration(meta.dur)}</span>
+              ${badge}
+              <span class="badge badge-green">本课程视频有效</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="info-grid">
+        <div class="card card-pad rise rise-d1">
+          <div class="kicker">Info · 课程信息</div>
+          <div class="mt-12">
+            <div class="info-row">
+              <div class="k">课程标题</div>
+              <div class="v">${course.title}</div>
+            </div>
+            <div class="info-row">
+              <div class="k">B 站视频</div>
+              <div class="v num">${course.bv}</div>
+            </div>
+            <div class="info-row">
+              <div class="k">UP 主</div>
+              <div class="v">${meta.up}</div>
+            </div>
+            <div class="info-row">
+              <div class="k">视频时长</div>
+              <div class="v num">${fmtDuration(meta.dur)}</div>
+            </div>
+            <div class="info-row">
+              <div class="k">所属路线</div>
+              <div class="v"><a href="route-detail.html?id=${ownerRoute.id}">${ownerRoute.cover} ${ownerRoute.name}</a></div>
+            </div>
+            <div class="info-row">
+              <div class="k">所属阶段</div>
+              <div class="v">${ownerStage.name}</div>
+            </div>
+            <div class="info-row">
+              <div class="k">知识点</div>
+              <div class="v">${course.kps.map(k => '<span class="tag">' + k + '</span>').join('')}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex" style="flex-direction:column;gap:18px">
+          ${actionBox}
+
+          <div class="card card-pad rise rise-d2">
+            <div class="kicker">Progress · 进度联动</div>
+            <div class="flex-between mt-12">
+              <div>
+                <div class="stat-label">路线「${ownerRoute.name}」总进度</div>
+                <div class="stat-value cyan" id="pct-num">${r.pct}<span class="unit">%</span></div>
+                <div class="stat-foot">${r.done} / ${r.total} 门课程已完成</div>
+              </div>
+            </div>
+            <div class="progress-track mt-12"><div class="progress-fill" id="pct-bar" style="width:${r.pct}%"></div></div>
+          </div>
+
+          <div class="notice notice-cyan rise rise-d3">
+            <span class="icon">🛡</span>
+            <div style="font-size:12px">
+              <b>失效隐藏口径</b>：课程视频失效时前台<b>直接隐藏</b>该课程（不展示、不可学），
+              且<b>不计入</b>阶段 / 路线完成度分母，不影响你的进度统计。
+              本课程状态：<span class="badge badge-green">本课程视频有效</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-note" style="flex-direction:column;gap:6px">
+        <span>进度口径：点击跳转 B 站记「已开始」；学员手动标记「已学完」计课程完成；阶段 / 路线完成度 = 课程完成比例（失效隐藏课程不计入分母）。</span>
+        <span>智学航线 SkillRoute AI · 交互原型 · 右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+  }
+
+  /* ---------- 交互 ---------- */
+  qs('#cd-root').addEventListener('click', (e) => {
+    /* 去 B 站观看：按 BV 号拼视频地址新窗口跳转 + 记「已开始」（访客不写入，仅提示） */
+    if (e.target.closest('#btn-watch')) {
+      const bv = course.bv || '';
+      window.open(bv ? 'https://www.bilibili.com/video/' + bv : 'https://www.bilibili.com', '_blank');
+      if (Auth.isLogged()) {
+        const status = learnGet()[course.id];
+        if (!status || status === 'none') learnSet(course.id, 'started');
+        Toast.success('已记录学习开始');
+      } else {
+        Toast.warning('登录后才会记录你的学习进度');
+      }
+      render();
+      return;
+    }
+
+    /* 标记已学完：直接标记 + Toast + 状态与进度联动 */
+    if (e.target.closest('#btn-done')) {
+      learnSet(course.id, 'done');
+      Toast.success('已标记学完');
+      render();
+      const r = routePct();
+      setTimeout(() => Toast.success('进度已联动：路线「' + ownerRoute.name + '」完成度更新为 ' + r.pct + '%'), 800);
+    }
+  });
+
+  /* ---------- 供演示面板调用的刷新 ---------- */
+  window.SRRefresh = () => {
+    renderTopNav('routes');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  /* 首屏：整体 root 骨架 + 失败重试（T-27①）；标记学完 / 去 B 站 / SRRefresh 仍直接 render */
+  withListLoading(qs('#cd-root'), render, 400, { failFirst: true });
+  DemoPanel.init();
+</script>
+</body>
+</html>

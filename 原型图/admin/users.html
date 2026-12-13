@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户管理 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-bar .input, .filter-bar .select { width: 180px; height: 36px; }
+  .batch-bar {
+    display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 11px 16px; margin: 14px 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    border-radius: var(--radius); font-size: 13px;
+  }
+  .batch-bar.show { display: flex; }
+  .batch-bar.on { border-style: solid; box-shadow: var(--shadow); }
+  .batch-bar b { font-family: var(--font-num); font-size: 15px; color: var(--cyan-2); }
+  .row-check { width: 15px; height: 15px; accent-color: var(--cyan); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+
+    <div class="section-head flex-between wrap gap-12 rise">
+      <div>
+        <div class="kicker">Users · 用户管理</div>
+        <h2>后台系统用户</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-create">＋ 新建用户</button>
+    </div>
+
+    <div class="notice notice-cyan mb-16">
+      <span class="icon">ℹ</span>
+      <div>首次登录提示修改密码；重置密码统一为 <b>123456</b>。</div>
+    </div>
+
+    <!-- 统计卡 -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">用户总数</div>
+        <div class="stat-value num" id="stat-total">0</div>
+        <div class="stat-foot">全部后台系统用户</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">正常</div>
+        <div class="stat-value num cyan" id="stat-normal">0</div>
+        <div class="stat-foot">可正常登录后台</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">已禁用</div>
+        <div class="stat-value num red" id="stat-disabled">0</div>
+        <div class="stat-foot">禁用后无法登录</div>
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input" id="f-keyword" placeholder="搜索用户名 / 姓名">
+        <select class="select" id="f-role">
+          <option value="">全部角色</option>
+          <option>超级管理员</option>
+          <option>内容运营</option>
+          <option>审核员</option>
+          <option>导师/讲师</option>
+        </select>
+        <select class="select" id="f-status">
+          <option value="">全部状态</option>
+          <option>正常</option>
+          <option>已禁用</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-reset-filter">重置筛选</button>
+      </div>
+    </div>
+
+    <!-- 批量操作条（勾选后出现） -->
+    <div class="batch-bar" id="batch-bar">
+      <span>已选 <b id="batch-count">0</b> 项</span>
+      <button class="btn btn-ghost btn-sm" data-batch="disable">批量禁用</button>
+      <button class="btn btn-ghost btn-sm" data-batch="enable">批量启用</button>
+      <button class="link-btn" data-batch="clear">清空勾选</button>
+    </div>
+
+    <!-- 表格 -->
+    <div id="user-list"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>需求口径：BR-SYS-01 用户管理</span>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderAdminShell('users', '用户管理');
+
+  const PAGE_SIZE = 6;
+  const ROLE_BADGE = {
+    '超级管理员': 'badge-amber', '内容运营': 'badge-cyan',
+    '审核员': 'badge-green', '导师/讲师': 'badge-ink'
+  };
+
+  let users = [
+    { id: 'u1', username: 'admin', name: '系统管理员', role: '超级管理员', status: '正常', lastLogin: '2026-11-27 09:12' },
+    { id: 'u2', username: 'ops_chen', name: '陈运营', role: '内容运营', status: '正常', lastLogin: '2026-11-27 08:47' },
+    { id: 'u3', username: 'ops_liu', name: '刘内容', role: '内容运营', status: '正常', lastLogin: '2026-11-26 17:35' },
+    { id: 'u4', username: 'audit_wu', name: '吴审核', role: '审核员', status: '正常', lastLogin: '2026-11-27 10:02' },
+    { id: 'u5', username: 'audit_zhao', name: '赵审', role: '审核员', status: '已禁用', lastLogin: '2026-11-19 14:20' },
+    { id: 'u6', username: 'mentor_sun', name: '孙导师', role: '导师/讲师', status: '正常', lastLogin: '2026-11-26 21:08' },
+    { id: 'u7', username: 'mentor_zhou', name: '周辅导', role: '导师/讲师', status: '正常', lastLogin: '2026-11-25 19:44' },
+    { id: 'u8', username: 'teacher_ma', name: '马讲师', role: '导师/讲师', status: '正常', lastLogin: '2026-11-24 11:30' },
+    { id: 'u9', username: 'teacher_huang', name: '黄老师', role: '导师/讲师', status: '已禁用', lastLogin: '2026-11-10 09:55' },
+    { id: 'u10', username: 'ops_xu', name: '徐运营', role: '内容运营', status: '正常', lastLogin: '2026-11-27 07:41' },
+    { id: 'u11', username: 'mentor_he', name: '何导师', role: '导师/讲师', status: '正常', lastLogin: '2026-11-23 16:12' },
+    { id: 'u12', username: 'audit_deng', name: '邓审核', role: '审核员', status: '正常', lastLogin: '2026-11-26 10:26' }
+  ];
+
+  let filters = { keyword: '', role: '', status: '' };
+  let page = 1;
+  let seq = 13;
+  let selected = new Set();
+  let batchShown = false;
+
+  /* ---------- 筛选 / 统计 / 表格 ---------- */
+  function filtered() {
+    return users.filter(u =>
+      (!filters.keyword || u.username.indexOf(filters.keyword) >= 0 || u.name.indexOf(filters.keyword) >= 0) &&
+      (!filters.role || u.role === filters.role) &&
+      (!filters.status || u.status === filters.status)
+    );
+  }
+
+  function renderStats() {
+    qs('#stat-total').textContent = users.length;
+    qs('#stat-normal').textContent = users.filter(u => u.status === '正常').length;
+    qs('#stat-disabled').textContent = users.filter(u => u.status === '已禁用').length;
+  }
+
+  function renderTable() {
+    const rows = filtered();
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const host = qs('#user-list');
+
+    if (!rows.length) {
+      renderEmpty(host, '没有匹配的用户', '调整筛选条件，或点击右上角「新建用户」添加后台账号',
+        '<button class="btn btn-primary btn-sm mt-8" onclick="openUserModal()">新建用户</button>');
+      return;
+    }
+
+    const allChecked = slice.length > 0 && slice.every(u => selected.has(u.id));
+    host.innerHTML = `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:42px"><input type="checkbox" class="row-check" id="check-all" ${allChecked ? 'checked' : ''}></th>
+              <th>用户名</th><th>姓名</th><th>角色</th><th>状态</th><th>最后登录</th><th style="width:270px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slice.map(u => `
+              <tr>
+                <td><input type="checkbox" class="row-check user-check" data-id="${u.id}" ${selected.has(u.id) ? 'checked' : ''}></td>
+                <td class="num" style="font-weight:700">${u.username}</td>
+                <td>${u.name}</td>
+                <td><span class="badge ${ROLE_BADGE[u.role] || 'badge-ink'}">${u.role}</span></td>
+                <td><span class="badge ${u.status === '正常' ? 'badge-green' : 'badge-red'}">${u.status}</span></td>
+                <td class="num muted" style="font-size:12px">${u.lastLogin}</td>
+                <td>
+                  <button class="link-btn" data-act="edit" data-id="${u.id}">编辑</button>
+                  <button class="link-btn" data-act="reset" data-id="${u.id}">重置密码</button>
+                  <button class="link-btn ${u.status === '正常' ? 'danger' : ''}" data-act="toggle" data-id="${u.id}">${u.status === '正常' ? '禁用' : '启用'}</button>
+                  <button class="link-btn danger" data-act="del" data-id="${u.id}">删除</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pages)}`;
+  }
+
+  function renderPagination(pages) {
+    let btns = '';
+    for (let i = 1; i <= pages; i++) {
+      btns += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    return `
+      <div class="pagination">
+        <button class="page-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${btns}
+        <button class="page-btn" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+  }
+
+  /* ---------- 批量操作条（勾选后出现，跨页保留勾选） ---------- */
+  function renderBatchBar() {
+    const bar = qs('#batch-bar');
+    if (selected.size > 0) batchShown = true;
+    bar.classList.toggle('show', batchShown);
+    bar.classList.toggle('on', selected.size > 0);
+    qs('#batch-count').textContent = selected.size;
+  }
+
+  function render() { renderStats(); renderTable(); renderBatchBar(); }
+
+  /* ---------- 表格勾选 ---------- */
+  qs('#user-list').addEventListener('change', (e) => {
+    if (e.target.id === 'check-all') {
+      const rows = filtered();
+      const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+      slice.forEach(u => e.target.checked ? selected.add(u.id) : selected.delete(u.id));
+      render();
+      return;
+    }
+    if (e.target.classList.contains('user-check')) {
+      const id = e.target.dataset.id;
+      e.target.checked ? selected.add(id) : selected.delete(id);
+      render();
+    }
+  });
+
+  /* ---------- 行内操作 ---------- */
+  qs('#user-list').addEventListener('click', (e) => {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.disabled) {
+      page = parseInt(pageBtn.dataset.page, 10) || 1;
+      renderTable();
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const user = users.find(x => x.id === btn.dataset.id);
+    if (!user) return;
+    const act = btn.dataset.act;
+
+    if (act === 'edit') { openUserModal(user); return; }
+
+    if (act === 'reset') {
+      Confirm.open({
+        title: '重置密码',
+        body: '将重置为初始密码 123456，确定吗？',
+        okText: '重置',
+        danger: true,
+        onOk() {
+          Toast.success('已重置为初始密码，请提醒用户首次登录修改');
+        }
+      });
+      return;
+    }
+
+    if (act === 'toggle') {
+      const disabling = user.status === '正常';
+      Confirm.open({
+        title: disabling ? '禁用用户' : '启用用户',
+        body: disabling
+          ? `确定禁用用户「${user.name}（${user.username}）」吗？禁用后该账号无法登录后台。`
+          : `确定启用用户「${user.name}（${user.username}）」吗？启用后账号恢复登录。`,
+        okText: disabling ? '禁用' : '启用',
+        danger: disabling,
+        onOk() {
+          user.status = disabling ? '已禁用' : '正常';
+          render();
+          Toast.success(disabling ? '用户已禁用' : '用户已启用');
+        }
+      });
+      return;
+    }
+
+    if (act === 'del') {
+      Confirm.open({
+        title: '删除用户（逻辑删除）',
+        body: `确定删除用户「${user.name}（${user.username}）」吗？<br><b>删除后该用户不可登录，操作留痕</b>（逻辑删除，可恢复）。`,
+        okText: '删除',
+        danger: true,
+        onOk() {
+          const idx = users.findIndex(x => x.id === user.id);
+          if (idx > -1) users.splice(idx, 1);
+          selected.delete(user.id);
+          render();
+          Toast.success('已删除：该用户不可登录，操作已留痕');
+        }
+      });
+    }
+  });
+
+  /* ---------- 批量禁用 / 启用（参照学员管理页） ---------- */
+  qs('#batch-bar').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-batch]');
+    if (!btn) return;
+    const act = btn.dataset.batch;
+
+    if (act === 'clear') {
+      selected.clear();
+      render();
+      Toast.success('已清空勾选');
+      return;
+    }
+    if (selected.size === 0) {
+      Toast.warning('请先勾选要操作的用户');
+      return;
+    }
+    const ids = Array.from(selected);
+    const n = ids.length;
+    const toDisable = act === 'disable';
+
+    Confirm.open({
+      title: toDisable ? `批量禁用 ${n} 个用户` : `批量启用 ${n} 个用户`,
+      body: toDisable
+        ? `确定批量禁用已勾选的 ${n} 个用户吗？<br>禁用后这些账号无法登录后台。`
+        : `确定批量启用已勾选的 ${n} 个用户吗？启用后账号恢复登录。`,
+      okText: toDisable ? '批量禁用' : '批量启用',
+      danger: toDisable,
+      onOk() {
+        ids.forEach(id => {
+          const u = users.find(x => x.id === id);
+          if (u) u.status = toDisable ? '已禁用' : '正常';
+        });
+        render();
+        Toast.success(toDisable ? `已批量禁用 ${n} 个用户` : `已批量启用 ${n} 个用户`);
+      }
+    });
+  });
+
+  /* ---------- 筛选事件（变更后页码重置第 1 页） ---------- */
+  qs('#f-keyword').addEventListener('input', (e) => {
+    filters.keyword = e.target.value.trim();
+    page = 1;
+    renderTable();
+  });
+  qs('#f-role').addEventListener('change', (e) => {
+    filters.role = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#f-status').addEventListener('change', (e) => {
+    filters.status = e.target.value;
+    page = 1;
+    renderTable();
+  });
+  qs('#btn-reset-filter').addEventListener('click', () => {
+    filters = { keyword: '', role: '', status: '' };
+    qs('#f-keyword').value = '';
+    qs('#f-role').value = '';
+    qs('#f-status').value = '';
+    page = 1;
+    renderTable();
+    Toast.success('已重置筛选条件');
+  });
+
+  /* ---------- 新建 / 编辑弹窗 ---------- */
+  function openUserModal(user) {
+    const isEdit = !!user;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head"><div class="modal-title">${isEdit ? '编辑用户' : '新建用户'}</div></div>
+        <div class="modal-body">
+          <div class="form-item" id="mu-username">
+            <label class="form-label">用户名<span class="req">*</span></label>
+            <input class="input" id="user-username" placeholder="登录用户名（全局唯一）" value="${isEdit ? user.username : ''}">
+            <div class="form-error" id="mu-username-err">用户名不能为空</div>
+          </div>
+          <div class="form-item" id="mu-name">
+            <label class="form-label">姓名<span class="req">*</span></label>
+            <input class="input" id="user-name" placeholder="真实姓名 / 昵称" value="${isEdit ? user.name : ''}">
+            <div class="form-error">姓名不能为空</div>
+          </div>
+          <div class="form-item" id="mu-role">
+            <label class="form-label">角色<span class="req">*</span></label>
+            <select class="select" id="user-role">
+              <option value="">请选择角色</option>
+              <option>超级管理员</option><option>内容运营</option><option>审核员</option><option>导师/讲师</option>
+            </select>
+            <div class="form-error">请选择角色</div>
+          </div>
+          <div class="notice notice-cyan" style="padding:10px 13px">
+            <span class="icon">🔑</span>
+            <div style="font-size:12px">初始密码说明：<b>默认 123456</b>，首次登录提示修改。</div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="cancel">取消</button>
+          <button class="btn btn-primary" data-act="ok">${isEdit ? '保存' : '创建'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+
+    const uInput = qs('#user-username', overlay);
+    const nInput = qs('#user-name', overlay);
+    const rSelect = qs('#user-role', overlay);
+    if (isEdit) rSelect.value = user.role;
+
+    /* 表单即时校验 */
+    const mark = (item, input, ok, show) => {
+      item.classList.toggle('has-error', !ok && !!show);
+      input.classList.toggle('error', !ok && !!show);
+    };
+    const checkUsername = (show) => {
+      const v = uInput.value.trim();
+      let ok = v.length > 0;
+      qs('#mu-username-err', overlay).textContent = '用户名不能为空';
+      if (ok && users.some(x => x.username === v && (!isEdit || x.id !== user.id))) {
+        ok = false;
+        qs('#mu-username-err', overlay).textContent = '用户名已存在，请更换';
+      }
+      mark(qs('#mu-username', overlay), uInput, ok, show);
+      return ok;
+    };
+    const checkName = (show) => {
+      const ok = nInput.value.trim().length > 0;
+      mark(qs('#mu-name', overlay), nInput, ok, show);
+      return ok;
+    };
+    const checkRole = (show) => {
+      const ok = !!rSelect.value;
+      mark(qs('#mu-role', overlay), rSelect, ok, show);
+      return ok;
+    };
+    uInput.addEventListener('input', () => checkUsername(false));
+    uInput.addEventListener('blur', () => checkUsername(true));
+    nInput.addEventListener('input', () => checkName(false));
+    nInput.addEventListener('blur', () => checkName(true));
+    rSelect.addEventListener('change', () => checkRole(true));
+
+    qs('[data-act="ok"]', overlay).addEventListener('click', () => {
+      const okU = checkUsername(true), okN = checkName(true), okR = checkRole(true);
+      if (!okU || !okN || !okR) {
+        Toast.error('保存失败：请完善必填项');
+        return;
+      }
+      const data = {
+        username: uInput.value.trim(),
+        name: nInput.value.trim(),
+        role: rSelect.value
+      };
+      if (isEdit) {
+        Object.assign(user, data);
+        Toast.success('用户信息已更新');
+      } else {
+        users.unshift({
+          id: 'u' + (seq++),
+          username: data.username, name: data.name, role: data.role,
+          status: '正常', lastLogin: '—'
+        });
+        page = 1;
+        Toast.success('用户已创建，初始密码 123456，首次登录提示修改');
+      }
+      close();
+      render();
+    });
+  }
+  window.openUserModal = openUserModal;
+
+  qs('#btn-create').addEventListener('click', () => openUserModal(null));
+
+  render();
+</script>
+</body>
+</html>

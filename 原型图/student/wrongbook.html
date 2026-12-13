@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>错题本 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .top3-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .top3-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .top3-rank {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+    background: var(--amber); color: #2B1B00;
+    font-family: var(--font-num); font-weight: 700; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .filter-bar {
+    display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap;
+    padding: 16px 20px; margin-bottom: 14px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .filter-bar .f-item { display: flex; flex-direction: column; gap: 5px; }
+  .filter-bar .f-item .form-hint { margin: 0; }
+  .filter-bar select { height: 34px; min-width: 132px; }
+  .batch-bar {
+    display: none; align-items: center; gap: 12px;
+    padding: 11px 18px; margin-bottom: 12px;
+    border: 1.5px dashed var(--cyan); border-radius: var(--radius);
+    background: var(--cyan-tint); font-size: 13px;
+  }
+  .batch-bar.show { display: flex; animation: rise .25s ease both; }
+  .mini-progress { width: 110px; }
+  .redo-layout {
+    max-width: 900px; margin: 0 auto;
+  }
+  .q-stem { font-size: 17px; font-weight: 700; line-height: 1.9; }
+  .action-bar {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line-strong);
+  }
+  .opt.selected { border-color: var(--cyan); background: var(--cyan-tint); box-shadow: inset 0 0 0 1px var(--cyan); }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="wrongbook-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  renderTopNav('wrongbook');
+
+  /* ================= 数据源：WrongStore（共享错题存储） + 页面内联演示补充 ================= */
+  const EXTRA_WRONG = [
+    { id: 'w5', qid: 'q2', stem: 'RAG 检索环节核心技术（单选）', kp: 'RAG', wrongCount: 2, status: '薄弱', corrected: 1, lastWrong: '11-26', reason: '单选题误选「SQL 全表扫描」，检索环节应为向量相似度检索', redoCount: 1 },
+    { id: 'w6', qid: 'q6', stem: 'Agent 长期记忆与会话上下文区别', kp: '记忆', wrongCount: 1, status: '薄弱', corrected: 2, lastWrong: '11-24', reason: '混淆了会话上下文与长期记忆的生命周期', redoCount: 0 },
+    { id: 'w7', qid: 'q7', stem: 'AI 调用日志应记录的信息（多选）', kp: '可观测性', wrongCount: 1, status: '已掌握', corrected: 3, lastWrong: '11-20', reason: '多选题漏选「重试次数」，且误选了隐私信息项', redoCount: 1 },
+    { id: 'w8', qid: 'q9', stem: '衡量向量相似度的常用指标（单选）', kp: '向量检索', wrongCount: 2, status: '薄弱', corrected: 0, lastWrong: '11-23', reason: '未掌握余弦相似度是向量检索最常用指标', redoCount: 2 },
+    { id: 'w9', qid: 'q5', stem: 'Few-shot 稳定输出格式（判断）', kp: '提示词工程', wrongCount: 1, status: '已掌握', corrected: 3, lastWrong: '11-18', reason: '判断题误判为错，忽略了 Few-shot 对格式稳定的作用', redoCount: 0 }
+  ];
+
+  /* 数据源统一走 WrongStore.list()；页面演示补充题并入共享存储（已存在则仅补展示字段） */
+  function loadWrongs() {
+    const list = WrongStore.list();
+    const byKey = {};
+    list.forEach(w => { byKey[w.qid || w.id] = w; });
+    let changed = false;
+    EXTRA_WRONG.forEach(e => {
+      const cur = byKey[e.qid];
+      if (cur) {
+        if (!cur.stem) { cur.stem = e.stem; changed = true; }
+        if (!cur.kp) { cur.kp = e.kp; changed = true; }
+        if (!cur.lastWrong && !cur.lastAt) { cur.lastWrong = e.lastWrong; changed = true; }
+        if (!cur.reason || cur.reason === '—') { cur.reason = e.reason; changed = true; }
+        if (cur.redoCount == null) { cur.redoCount = e.redoCount; changed = true; }
+      } else {
+        list.push(Object.assign({}, e, { id: e.qid }));
+        byKey[e.qid] = list[list.length - 1];
+        changed = true;
+      }
+    });
+    if (changed) {
+      try { localStorage.setItem(WrongStore.KEY, JSON.stringify(list)); } catch (err) { /* 忽略 */ }
+    }
+    /* 展示兜底：add() 入本的新题只有 lastAt（如「今天」），补到 lastWrong 口径 */
+    list.forEach(w => { if (!w.lastWrong && w.lastAt) w.lastWrong = w.lastAt; });
+    return list;
+  }
+  let WRONGS = loadWrongs();
+  const QMAP = {}; MOCK.questions.forEach(q => QMAP[q.id] = q);
+
+  const PAGE_SIZE = 5;
+  const TODAY = '11-27';   /* 演示用“今天” */
+
+  const listState = {
+    page: 1,
+    filters: { status: '全部状态', kp: '全部知识点', time: '全部时间' },
+    sort: 'lastWrong',
+    selected: new Set(),      /* 跨页保留勾选 */
+    barShown: false
+  };
+
+  const redoState = { queue: [], idx: 0, answers: {}, results: {} };
+
+  /* ================= 工具 ================= */
+  /* T-34 掌握状态与已纠正次数统一口径：置「已掌握」→ corrected=3；置「薄弱」→ corrected=0；其它状态不动 corrected */
+  function applyStatus(w, status) {
+    w.status = status;
+    if (status === '已掌握') w.corrected = 3;
+    else if (status === '薄弱') w.corrected = 0;
+  }
+
+  function wrongBadge(count) {
+    if (count >= 3) return '<span class="badge badge-red">高频易错 · ' + count + ' 次</span>';
+    if (count === 2) return '<span class="badge badge-amber">多次错误 · 2 次</span>';
+    return '<span class="badge badge-green">偶尔错误 · 1 次</span>';
+  }
+
+  function daysAgo(md) {
+    /* '11-26' -> 距今天的天数（演示用固定今天 11-27）；非日期文案（如「今天」）视为最近 */
+    const m = /^(\d{1,2})-(\d{1,2})$/.exec(md || '');
+    if (!m) return 0;
+    const t = Number(TODAY.split('-')[1]);
+    const d = Number(m[2]);
+    return t - d >= 0 ? t - d : t + 30 - d;
+  }
+
+  function mockAIScore(q, text) {
+    const t = (text || '').trim();
+    const len = t.length;
+    const hits = q.points.filter(p => {
+      const key = p.replace(/[与/和]/g, '').slice(0, 2);
+      return t.includes(key) || t.includes(p.slice(0, 3));
+    });
+    let score;
+    if (len < 12) score = 3;
+    else score = Math.min(9, 4 + hits.length * 1.5 + (len > 40 ? 1 : 0));
+    score = Math.round(score * 10) / 10;
+    return { score, hits, misses: q.points.filter(p => !hits.includes(p)) };
+  }
+
+  /* ================= 列表视图 ================= */
+  function filteredWrongs() {
+    let arr = WRONGS.slice();
+    const f = listState.filters;
+    if (f.status !== '全部状态') arr = arr.filter(w => w.status === f.status);
+    if (f.kp !== '全部知识点') arr = arr.filter(w => w.kp === f.kp);
+    if (f.time !== '全部时间') {
+      const limit = f.time === '近 3 天' ? 3 : 7;
+      arr = arr.filter(w => daysAgo(w.lastWrong) < limit);
+    }
+    if (listState.sort === 'wrongCount') arr.sort((a, b) => b.wrongCount - a.wrongCount);
+    else arr.sort((a, b) => daysAgo(a.lastWrong) - daysAgo(b.lastWrong));
+    return arr;
+  }
+
+  function renderList() {
+    const root = qs('#wrongbook-root');
+    const empty = DemoPanel.isEmpty();
+    const data = empty ? [] : WRONGS;
+
+    /* ---- 统计卡 ---- */
+    const total = data.length;
+    const review = data.filter(w => w.status !== '已掌握').length;
+    const mastered = data.filter(w => w.status === '已掌握').length;
+    const rate = total ? Math.round(mastered / total * 100) : 0;
+
+    const stats = `
+      <div class="stat-grid">
+        <div class="card chart-card stat-card"><div class="stat-label">错题总数</div><div class="stat-value">${total}<span class="unit">题</span></div><div class="stat-foot">自动入本 · 答错即记录</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">待复习</div><div class="stat-value amber">${review}<span class="unit">题</span></div><div class="stat-foot">掌握状态为「薄弱」</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">已掌握</div><div class="stat-value cyan">${mastered}<span class="unit">题</span></div><div class="stat-foot">连续答对 3 次自动流转</div></div>
+        <div class="card chart-card stat-card"><div class="stat-label">掌握率</div><div class="stat-value ${rate >= 60 ? 'cyan' : 'red'}">${rate}<span class="unit">%</span></div><div class="stat-foot">已掌握 / 错题总数</div></div>
+      </div>`;
+
+    /* ---- 高频错题 Top3 ---- */
+    const top3 = data.slice().sort((a, b) => b.wrongCount - a.wrongCount).slice(0, 3);
+    const top3Html = `
+      <section class="mt-24">
+        <div class="section-head">
+          <div class="kicker kicker-amber">Top 3 · 高频错题</div>
+          <h2 style="font-size:17px">按错误次数降序，优先攻克</h2>
+        </div>
+        ${top3.length ? `<div class="top3-grid">
+          ${top3.map((w, i) => `
+            <div class="card top3-card card-hover">
+              <div class="flex-center gap-8" style="justify-content:flex-start">
+                <div class="top3-rank">${i + 1}</div>
+                ${wrongBadge(w.wrongCount)}
+              </div>
+              <b style="font-size:13.5px;line-height:1.7">${w.stem}</b>
+              <div><span class="tag static">🏷 ${w.kp}</span><span class="badge ${w.status === '已掌握' ? 'badge-green' : 'badge-amber'}">${w.status}</span></div>
+              <div class="flex-between mt-8">
+                <span class="muted num" style="font-size:11px">最近答错 ${w.lastWrong}</span>
+                <button class="btn btn-accent btn-sm" data-redo-one="${w.id}">去重做</button>
+              </div>
+            </div>`).join('')}
+        </div>` : renderEmptyCardInner('暂无高频错题', '错题会按错误次数自动排序到这里')}
+      </section>`;
+
+    /* ---- 筛选 + 排序 ---- */
+    const kpOptions = ['全部知识点'].concat(Array.from(new Set(WRONGS.map(w => w.kp))));
+    const filterBar = `
+      <div class="filter-bar">
+        <div class="f-item">
+          <div class="form-hint">掌握状态</div>
+          <select class="select" id="f-status">
+            ${['全部状态', '薄弱', '已掌握'].map(o => `<option ${listState.filters.status === o ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="f-item">
+          <div class="form-hint">知识点</div>
+          <select class="select" id="f-kp">
+            ${kpOptions.map(o => `<option ${listState.filters.kp === o ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="f-item">
+          <div class="form-hint">时间</div>
+          <select class="select" id="f-time">
+            ${['全部时间', '近 3 天', '近 7 天'].map(o => `<option ${listState.filters.time === o ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="f-item">
+          <div class="form-hint">排序</div>
+          <select class="select" id="f-sort">
+            <option value="lastWrong" ${listState.sort === 'lastWrong' ? 'selected' : ''}>最近答错</option>
+            <option value="wrongCount" ${listState.sort === 'wrongCount' ? 'selected' : ''}>错误次数</option>
+          </select>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary" id="btn-start-redo">▶ 开始重做</button>
+      </div>`;
+
+    /* ---- 批量操作条 ---- */
+    const batchBar = `
+      <div class="batch-bar ${listState.barShown ? 'show' : ''}" id="batch-bar">
+        <b>已选 <span class="num" id="sel-count">${listState.selected.size}</span> 项</b>
+        <button class="btn btn-ghost btn-sm" id="btn-batch-master">批量标记已掌握</button>
+        <button class="btn btn-danger btn-sm" id="btn-batch-remove">批量移除</button>
+        <button class="link-btn" id="btn-clear-sel">清空选择</button>
+        <div style="flex:1"></div>
+        <span class="muted" style="font-size:11.5px">勾选支持跨页保留 · 全选仅当前页</span>
+      </div>`;
+
+    /* ---- 表格 + 分页 ---- */
+    const all = empty ? [] : filteredWrongs();
+    const totalPages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+    if (listState.page > totalPages) listState.page = totalPages;
+    const pageRows = all.slice((listState.page - 1) * PAGE_SIZE, listState.page * PAGE_SIZE);
+    const pageIds = pageRows.map(w => w.id);
+    const allChecked = pageIds.length > 0 && pageIds.every(id => listState.selected.has(id));
+
+    const tableHtml = all.length === 0
+      ? `<div class="card card-pad">${renderEmptyCardInner(
+          DemoPanel.isEmpty() ? '错题本空空如也' : '没有符合条件的错题',
+          DemoPanel.isEmpty() ? '刷题答错的题目会自动进入错题本' : '试试调整筛选条件',
+          '<button class="btn btn-primary btn-sm mt-8" id="btn-empty-redo">去刷题</button>')}</div>`
+      : `
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:38px"><input type="checkbox" id="check-all" ${allChecked ? 'checked' : ''}></th>
+              <th>题干摘要</th>
+              <th>知识点</th>
+              <th style="width:170px">错误原因</th>
+              <th>错误次数</th>
+              <th>重做次数</th>
+              <th>掌握状态</th>
+              <th>已纠正进度</th>
+              <th>最近答错</th>
+              <th style="width:80px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pageRows.map(w => `
+              <tr>
+                <td><input type="checkbox" class="row-check" data-id="${w.id}" ${listState.selected.has(w.id) ? 'checked' : ''}></td>
+                <td style="max-width:280px"><b style="font-size:13px">${w.stem}</b></td>
+                <td><span class="tag static">🏷 ${w.kp}</span></td>
+                <td style="max-width:170px"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-soft)" title="${String(w.reason || '—').replace(/"/g, '&quot;')}">${w.reason || '—'}</span></td>
+                <td>${wrongBadge(w.wrongCount)}</td>
+                <td class="num" style="font-size:12.5px">${w.redoCount || 0} 次</td>
+                <td>
+                  <select class="select row-status" data-id="${w.id}" style="height:30px;font-size:12px;min-width:92px">
+                    <option ${w.status === '薄弱' ? 'selected' : ''}>薄弱</option>
+                    <option ${w.status === '已掌握' ? 'selected' : ''}>已掌握</option>
+                  </select>
+                </td>
+                <td>
+                  <div class="mini-progress">
+                    <div class="flex-between" style="font-size:11px"><span class="muted">已纠正</span><b class="num">${w.corrected} / 3</b></div>
+                    <div class="progress-track mt-8" style="height:6px"><div class="progress-fill ${w.corrected >= 3 ? '' : 'amber'}" style="width:${w.corrected / 3 * 100}%"></div></div>
+                  </div>
+                </td>
+                <td class="num" style="font-size:12px">${w.lastWrong}</td>
+                <td><button class="link-btn danger" data-remove="${w.id}">移除</button></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button class="page-btn" data-page="prev" ${listState.page <= 1 ? 'disabled' : ''}>上一页</button>
+        ${Array.from({ length: totalPages }, (_, i) => `<button class="page-btn ${listState.page === i + 1 ? 'active' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}
+        <button class="page-btn" data-page="next" ${listState.page >= totalPages ? 'disabled' : ''}>下一页</button>
+      </div>`;
+
+    root.innerHTML = `
+      <div class="section-head rise">
+        <div class="kicker">Wrong Book · 错题本</div>
+        <h2>把薄弱点，逐个变成得分点</h2>
+        <div class="muted mt-8" style="font-size:13px">连续答对 3 次自动标记「已掌握」；再次答错退回「薄弱」并清零重计。</div>
+      </div>
+      <div class="rise rise-d1">${stats}</div>
+      ${top3Html}
+      <section class="mt-24">
+        <div class="section-head">
+          <div class="kicker">List · 错题列表</div>
+          <h2 style="font-size:17px">全部错题</h2>
+        </div>
+        ${filterBar}
+        ${batchBar}
+        <div class="muted" style="font-size:11.5px;margin:6px 0 0">掌握状态可手动或批量调整；纠正进度同口径联动（置「已掌握」= 3、置「薄弱」= 0）</div>
+        ${tableHtml}
+      </section>
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+
+    bindListEvents();
+  }
+
+  function renderEmptyCardInner(title, desc, action = '') {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ================= 列表交互 ================= */
+  function bindListEvents() {
+    /* 筛选 / 排序（变更重置第 1 页） */
+    const onFilter = (id, key) => {
+      const el = qs(id);
+      el && el.addEventListener('change', () => {
+        listState.filters[key] = el.value;
+        if (key === 'sort') listState.sort = el.value;
+        listState.page = 1;
+        renderList();
+      });
+    };
+    onFilter('#f-status', 'status');
+    onFilter('#f-kp', 'kp');
+    onFilter('#f-time', 'time');
+    const sortEl = qs('#f-sort');
+    sortEl && sortEl.addEventListener('change', () => {
+      listState.sort = sortEl.value;
+      listState.page = 1;
+      renderList();
+    });
+
+    /* 分页 */
+    qsa('[data-page]').forEach(btn => btn.addEventListener('click', () => {
+      const v = btn.dataset.page;
+      if (v === 'prev') listState.page--;
+      else if (v === 'next') listState.page++;
+      else listState.page = Number(v);
+      renderList();
+    }));
+
+    /* 全选（仅当前页） */
+    const checkAll = qs('#check-all');
+    checkAll && checkAll.addEventListener('change', () => {
+      qsa('.row-check').forEach(cb => {
+        if (checkAll.checked) listState.selected.add(cb.dataset.id);
+        else listState.selected.delete(cb.dataset.id);
+      });
+      listState.barShown = true;
+      renderList();
+    });
+
+    /* 行勾选 */
+    qsa('.row-check').forEach(cb => cb.addEventListener('change', () => {
+      if (cb.checked) listState.selected.add(cb.dataset.id);
+      else listState.selected.delete(cb.dataset.id);
+      listState.barShown = true;
+      renderList();
+    }));
+
+    /* 手动修改掌握状态（与批量标记同一 corrected 口径） */
+    qsa('.row-status').forEach(sel => sel.addEventListener('change', () => {
+      const w = WRONGS.find(x => x.id === sel.dataset.id);
+      if (!w) return;
+      applyStatus(w, sel.value);
+      Toast.success(`「${w.stem.slice(0, 10)}…」掌握状态已更新为「${w.status}」`);
+      renderList();
+    }));
+
+    /* 单个移除 */
+    qsa('[data-remove]').forEach(btn => btn.addEventListener('click', () => {
+      const w = WRONGS.find(x => x.id === btn.dataset.remove);
+      if (!w) return;
+      Confirm.open({
+        title: '移除错题',
+        body: `确定将「${w.stem}」移出错题本吗？（演示为逻辑删除，数据保留可恢复）`,
+        okText: '移除',
+        danger: true,
+        onOk() {
+          WRONGS = WRONGS.filter(x => x.id !== w.id);
+          listState.selected.delete(w.id);
+          Toast.success('已移出错题本');
+          renderList();
+        }
+      });
+    }));
+
+    /* 批量操作 */
+    const btnMaster = qs('#btn-batch-master');
+    btnMaster && btnMaster.addEventListener('click', () => {
+      if (!listState.selected.size) { Toast.warning('请先勾选要操作的错题'); return; }
+      Confirm.open({
+        title: '批量标记已掌握',
+        body: `已勾选 <b>${listState.selected.size}</b> 道错题，确定批量标记为「已掌握」吗？`,
+        okText: '标记已掌握',
+        onOk() {
+          WRONGS.forEach(w => {
+            if (listState.selected.has(w.id)) applyStatus(w, '已掌握');
+          });
+          listState.selected.clear();
+          Toast.success('批量标记已掌握成功');
+          renderList();
+        }
+      });
+    });
+    const btnRemove = qs('#btn-batch-remove');
+    btnRemove && btnRemove.addEventListener('click', () => {
+      if (!listState.selected.size) { Toast.warning('请先勾选要操作的错题'); return; }
+      Confirm.open({
+        title: '批量移除',
+        body: `已勾选 <b>${listState.selected.size}</b> 道错题，移除后将从错题本消失（逻辑删除）。确定移除吗？`,
+        okText: '批量移除',
+        danger: true,
+        onOk() {
+          WRONGS = WRONGS.filter(w => !listState.selected.has(w.id));
+          listState.selected.clear();
+          Toast.success('批量移除成功');
+          renderList();
+        }
+      });
+    });
+    const btnClear = qs('#btn-clear-sel');
+    btnClear && btnClear.addEventListener('click', () => {
+      listState.selected.clear();
+      renderList();
+      Toast.success('已清空选择');
+    });
+
+    /* 重做入口 */
+    const btnRedo = qs('#btn-start-redo');
+    btnRedo && btnRedo.addEventListener('click', () => startRedo());
+    qsa('[data-redo-one]').forEach(btn => btn.addEventListener('click', () => startRedo(btn.dataset.redoOne)));
+    const btnEmptyRedo = qs('#btn-empty-redo');
+    btnEmptyRedo && btnEmptyRedo.addEventListener('click', () => location.href = 'quiz-setup.html');
+  }
+
+  /* ================= 重做模式（同页切换视图） ================= */
+  function startRedo(focusId) {
+    /* 按待复习顺序（薄弱优先、最近答错在前） */
+    let queue = WRONGS
+      .filter(w => w.status !== '已掌握')
+      .sort((a, b) => daysAgo(a.lastWrong) - daysAgo(b.lastWrong))
+      .map(w => w.id);
+    if (focusId) {
+      queue = [focusId].concat(queue.filter(id => id !== focusId));
+    }
+    if (!queue.length) {
+      Toast.warning('当前没有待复习的错题');
+      return;
+    }
+    redoState.queue = queue;
+    redoState.idx = 0;
+    redoState.answers = {};
+    redoState.results = {};
+    renderRedo();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderRedo() {
+    const root = qs('#wrongbook-root');
+    const w = WRONGS.find(x => x.id === redoState.queue[redoState.idx]);
+    if (!w) { renderList(); return; }
+    const q = QMAP[w.qid];
+    const ans = redoState.answers[w.id];
+    const result = redoState.results[w.id];
+
+    /* 选项渲染（提交后标出正确 / 错选） */
+    let body = '';
+    if (q.type === 'judge') {
+      body = [['true', '对', true], ['false', '错', false]].map(([val, label, v]) => {
+        let cls = 'opt';
+        if (String(ans) === val) cls += ' selected';
+        if (result) {
+          cls = 'opt disabled';
+          if (q.answer === v) cls += ' is-correct';
+          else if (String(ans) === val) cls += ' is-wrong';
+        }
+        return `<div class="${cls}" data-val="${val}"><div class="opt-key">${v ? '✓' : '✕'}</div><div style="padding-top:2px">${label}</div></div>`;
+      }).join('');
+    } else if (q.type === 'single') {
+      body = q.options.map((op, i) => {
+        let cls = 'opt';
+        if (ans === i) cls += ' selected';
+        if (result) {
+          cls = 'opt disabled';
+          if (q.answer === i) cls += ' is-correct';
+          else if (ans === i) cls += ' is-wrong';
+        }
+        return `<div class="${cls}" data-val="${i}"><div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div></div>`;
+      }).join('');
+    } else if (q.type === 'multi') {
+      const arr = ans || [];
+      body = q.options.map((op, i) => {
+        let cls = 'opt';
+        if (arr.includes(i)) cls += ' selected';
+        if (result) {
+          cls = 'opt disabled';
+          if (q.answer.includes(i)) cls += ' is-correct';
+          else if (arr.includes(i)) cls += ' is-wrong';
+        }
+        return `<div class="${cls}" data-val="${i}"><div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div></div>`;
+      }).join('') + (result ? '' : `<div class="muted mt-8" style="font-size:12px">* 多选题：少选按比例得分，错选零分</div>`);
+    } else {
+      const disabled = !!result;
+      body = `
+        <textarea class="textarea" id="redo-short" rows="6" placeholder="请输入你的作答…" ${disabled ? 'disabled' : ''}>${(ans || '').replace(/</g, '&lt;')}</textarea>
+        <div class="notice notice-amber mt-8" style="padding:9px 13px">
+          <span class="icon">⚠</span>
+          <div style="font-size:12px"><b>重做模式简答不享 3 次作答机会</b>：单次判定，得分 &lt;6 记错并重新计数。</div>
+        </div>`;
+    }
+
+    /* 结果卡 */
+    let resultHtml = '';
+    if (result) {
+      const rightAns = q.type === 'judge' ? `<b>${q.answerText}</b>`
+        : q.type === 'single' ? `<b>${'ABCDEF'[q.answer]}</b>`
+        : q.type === 'multi' ? `<b>${q.answer.map(x => 'ABCDEF'[x]).join('')}</b>`
+        : `<span style="white-space:pre-wrap">${q.refAnswer.replace(/</g, '&lt;')}</span>`;
+      resultHtml = `
+        <div class="result-card ${result.correct ? 'ok' : 'bad'}">
+          <div class="result-head">
+            ${result.correct ? '<span class="badge badge-green">✓ 回答正确</span>' : '<span class="badge badge-red">✕ 回答错误</span>'}
+            <span class="result-score ${result.correct ? 'score-ok' : 'score-bad'} num">${result.score} <span style="font-size:12px;color:var(--ink-soft)">/ 10 分</span></span>
+            <span class="muted" style="font-size:12px">${result.correct ? `已纠正 ${w.corrected} / 3 次` : '已纠正次数清零重计'}</span>
+          </div>
+          <div class="mt-8" style="font-size:13px">
+            <div>正确答案：${rightAns}</div>
+            <div class="muted mt-8" style="font-size:12.5px;line-height:1.9"><b style="color:var(--ink-2)">📖 解析：</b>${q.explain}</div>
+            ${result.correct
+              ? (w.status === '已掌握' ? '<div class="notice notice-cyan mt-12" style="padding:9px 13px"><span class="icon">🎉</span><div style="font-size:12px">连续纠正满 3 次，本题已自动标记为<b>「已掌握」</b>。</div></div>' : '')
+              : '<div class="notice notice-red mt-12" style="padding:9px 13px"><span class="icon">⚠</span><div style="font-size:12px">再次答错：退回「薄弱」，连对计数<b>清零重计</b>。</div></div>'}
+          </div>
+        </div>`;
+    }
+
+    root.innerHTML = `
+      <div class="redo-layout">
+        <div class="flex-between wrap gap-12">
+          <div>
+            <div class="kicker kicker-amber">Redo · 错题重做</div>
+            <h2 class="mt-8" style="font-size:19px">按待复习顺序逐题巩固</h2>
+          </div>
+          <button class="btn btn-ghost" id="btn-redo-exit">退出重做</button>
+        </div>
+
+        <div class="notice notice-cyan mt-16">
+          <span class="icon">🔁</span>
+          <div>本题 <b class="num">${redoState.idx + 1} / ${redoState.queue.length}</b> · 答对「已纠正」+1（满 3 次自动标记已掌握），答错清零重计。</div>
+        </div>
+
+        <div class="card card-pad mt-16" id="redo-question">
+          <div class="flex-between wrap gap-12">
+            <div class="flex-center gap-8 wrap">
+              <span class="badge badge-ink">${q.typeText}</span>
+              <span class="badge ${q.difficulty === '简单' ? 'badge-green' : q.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${q.difficulty}</span>
+              <span class="tag static">🏷 ${q.kp}</span>
+              ${wrongBadge(w.wrongCount)}
+            </div>
+            <div class="flex-center gap-8">
+              <span class="muted" style="font-size:12px">掌握状态</span>
+              <b style="font-size:13px">${w.status}</b>
+              <span class="muted" style="font-size:12px">· 已纠正</span>
+              <b class="num" style="font-size:13px">${w.corrected} / 3</b>
+            </div>
+          </div>
+          <div class="q-stem mt-16"><span class="num" style="color:var(--cyan-2)">Q${redoState.idx + 1}.</span> ${q.stem}</div>
+          <div class="mt-16">${body}</div>
+          ${resultHtml}
+          <div class="action-bar">
+            <button class="btn btn-ghost" id="btn-redo-prev" ${redoState.idx === 0 ? 'disabled' : ''}>← 上一题</button>
+            <div style="flex:1"></div>
+            ${result ? '' : '<button class="btn btn-primary" id="btn-redo-submit">提交本题</button>'}
+            <button class="btn btn-primary" id="btn-redo-next" ${redoState.idx >= redoState.queue.length - 1 ? 'disabled' : ''}>下一题 →</button>
+          </div>
+        </div>
+      </div>`;
+
+    bindRedoEvents(w, q);
+  }
+
+  function bindRedoEvents(w, q) {
+    /* 选项 */
+    qsa('#redo-question .opt').forEach(el => el.addEventListener('click', () => {
+      if (redoState.results[w.id]) return;
+      const val = el.dataset.val;
+      if (q.type === 'judge') redoState.answers[w.id] = val === 'true';
+      else if (q.type === 'single') redoState.answers[w.id] = Number(val);
+      else if (q.type === 'multi') {
+        const arr = redoState.answers[w.id] || [];
+        const i = Number(val);
+        redoState.answers[w.id] = arr.includes(i) ? arr.filter(x => x !== i) : [...arr, i];
+      }
+      renderRedo();
+    }));
+
+    const short = qs('#redo-short');
+    if (short) short.addEventListener('input', () => { redoState.answers[w.id] = short.value; });
+
+    const bind = (id, fn) => { const el = qs(id); el && el.addEventListener('click', fn); };
+    bind('#btn-redo-submit', () => submitRedo(w, q));
+    bind('#btn-redo-prev', () => {
+      if (redoState.idx <= 0) return;
+      redoState.idx--;
+      renderRedo();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    bind('#btn-redo-next', () => {
+      if (redoState.idx >= redoState.queue.length - 1) return;
+      redoState.idx++;
+      renderRedo();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    bind('#btn-redo-exit', () => {
+      Confirm.open({
+        title: '退出重做',
+        body: '退出后本轮重做进度不再保留，已产生的纠正计数会保存。确定退出吗？',
+        okText: '退出重做',
+        danger: true,
+        onOk() {
+          Toast.success('已退出重做模式');
+          renderList();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
+  }
+
+  function submitRedo(w, q) {
+    const ans = redoState.answers[w.id];
+    let correct = false, score = 0;
+
+    if (q.type === 'judge' || q.type === 'single') {
+      if (ans === undefined) { Toast.warning('请先选择答案'); return; }
+      correct = ans === q.answer;
+      score = correct ? 10 : 0;
+    } else if (q.type === 'multi') {
+      const arr = ans || [];
+      if (!arr.length) { Toast.warning('请先选择答案'); return; }
+      const hasWrong = arr.some(i => !q.answer.includes(i));
+      const selCorrect = arr.filter(i => q.answer.includes(i)).length;
+      score = hasWrong ? 0 : Math.round(selCorrect / q.answer.length * 10 * 10) / 10;
+      correct = score >= 6;
+    } else {
+      const text = (ans || '').trim();
+      if (!text) { Toast.warning('请先输入你的作答'); return; }
+      const ai = mockAIScore(q, text);   /* 单次判定，不享 3 次作答机会 */
+      score = ai.score;
+      correct = ai.score >= 6;
+    }
+
+    /* 连对 / 答错流转：调用 WrongStore 共享存储，并用返回值刷新 UI */
+    if (correct) {
+      const res = WrongStore.hit(w.qid);
+      if (res) {
+        w.corrected = res.corrected;
+        w.status = res.status;
+      } else {
+        w.corrected = Math.min(3, (w.corrected || 0) + 1);
+        if (w.corrected >= 3) w.status = '已掌握';
+      }
+      if (w.corrected >= 3) Toast.success('连续纠正满 3 次，已自动标记「已掌握」');
+    } else {
+      const reason = redoMissReason(q);
+      const res = WrongStore.miss(w.qid, reason);
+      if (res) {
+        w.wrongCount = res.wrongCount;
+        w.corrected = res.corrected;
+        w.status = res.status;
+        w.reason = res.reason;
+      } else {
+        w.corrected = 0;
+        w.status = '薄弱';
+        w.wrongCount = (w.wrongCount || 0) + 1;
+        w.reason = reason;
+      }
+      w.lastWrong = TODAY;
+    }
+
+    /* 重做次数 +1（共享存储，返回新值展示） */
+    const bumped = WrongStore.bumpRedo(w.qid);
+    if (bumped) w.redoCount = bumped.redoCount;
+    else w.redoCount = (w.redoCount || 0) + 1;
+
+    redoState.results[w.id] = { correct, score };
+    renderRedo();
+  }
+
+  function redoMissReason(q) {
+    if (q.type === 'multi') return '错题重做：多选题仍未全对';
+    if (q.type === 'short') return '错题重做：简答未达通过线';
+    if (q.type === 'judge') return '错题重做：判断题再次判断错误';
+    return '错题重做：单选题再次选择错误';
+  }
+
+  /* ================= 空态 / 刷新 ================= */
+  window.SRRefresh = () => {
+    renderTopNav('wrongbook');
+    renderList();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  /* 首次渲染：先显 400ms 骨架再渲染真实数据（P0-08③；空态仍由 renderList 内 renderEmpty 处理） */
+  withListLoading(qs('#wrongbook-root'), renderList, 400, { failFirst: true });
+  DemoPanel.init();
+  })();
+</script>
+</body>
+</html>

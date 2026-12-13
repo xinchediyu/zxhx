@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 面试间 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  /* 专注面试布局：自定义顶部条 + 主对话区 + 右侧边栏（参考 quiz-practice） */
+  .room-top {
+    position: sticky; top: 0; z-index: 60;
+    background: rgba(246,242,233,.95); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .room-top-inner {
+    max-width: 1320px; margin: 0 auto; height: 62px;
+    display: flex; align-items: center; gap: 18px; padding: 0 24px;
+  }
+  .timer-num { font-family: var(--font-num); font-size: 18px; font-weight: 700; letter-spacing: .05em; }
+  .net-badge {
+    border: none; cursor: pointer; background: none; padding: 0;
+    display: inline-flex; align-items: center;
+  }
+  .room-layout {
+    max-width: 1320px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 300px; gap: 20px;
+    padding: 22px 24px 40px;
+  }
+  .room-layout.collapsed { grid-template-columns: 1fr 0; }
+  .room-layout.collapsed #room-side { display: none; }
+  .room-side { position: sticky; top: 86px; align-self: start; }
+  .progress-line { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pl-item { font-size: 12.5px; }
+  .pl-item .v { font-family: var(--font-num); font-size: 19px; font-weight: 700; }
+  .chat-card { display: flex; flex-direction: column; min-height: 380px; }
+  .score-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 1px 9px; border-radius: 999px; font-family: var(--font-num);
+    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  }
+  .score-green { background: var(--green-tint); color: var(--green); }
+  .score-amber { background: var(--amber-tint); color: var(--amber-deep); }
+  .score-red { background: var(--red-tint); color: var(--red); }
+  .input-bar {
+    display: flex; gap: 12px; align-items: flex-end;
+    margin-top: 14px;
+  }
+  .input-bar textarea { min-height: 76px; }
+  .q-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    font-size: 12.5px; transition: background .15s;
+  }
+  .q-item:hover { background: var(--cyan-tint); }
+  .q-item.current { background: var(--amber-tint); box-shadow: inset 3px 0 0 var(--amber); }
+  .q-item .qn {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: var(--paper-3); color: var(--ink-soft);
+    font-family: var(--font-num); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .q-item .qb { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-item .qs { font-family: var(--font-num); font-weight: 700; font-size: 12px; }
+  .countdown {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 4px 12px; border-radius: 999px;
+    background: var(--cyan-tint); color: var(--cyan-2);
+    font-family: var(--font-num); font-size: 13px; font-weight: 700;
+  }
+  .countdown.warn { background: var(--red-tint); color: var(--red); }
+  .retry-bar {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 12px; padding: 10px 14px; border-radius: var(--radius);
+    font-size: 12.5px; font-weight: 600; animation: rise .3s ease both;
+  }
+  /* 每题维度分行（修复3） */
+  .dim-line { margin-top: 5px; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+  /* AI 消息单条重播按钮（修复5） */
+  .b-voice { margin-left: 8px; height: 20px; padding: 0 7px; font-size: 12px; line-height: 1; }
+  /* 语音输入按钮 */
+  #btn-mic { height: 76px; width: 54px; flex-shrink: 0; font-size: 18px; }
+  #btn-mic.btn-off { opacity: .4; cursor: not-allowed; }
+  #btn-mic.listening { background: var(--red-tint); border-color: var(--red); color: var(--red); }
+  /* 注入拒绝态气泡（P0-07①）：红描边提示，不发送给 AI */
+  .bubble.reject {
+    border: 1.5px solid var(--red);
+    background: var(--red-tint);
+    color: var(--red);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶部条 -->
+<div class="room-top">
+  <div class="room-top-inner">
+    <button class="btn btn-ghost btn-sm" id="btn-exit">退出面试</button>
+    <div class="flex-center gap-8 wrap">
+      <b style="font-size:15px">AI 模拟面试</b>
+      <span class="badge badge-cyan" id="top-meta">Agent 开发 · 中等</span>
+    </div>
+    <button class="net-badge" id="net-toggle" title="点击切换网络状态（演示）">
+      <span class="badge badge-green" id="net-badge">● 在线</span>
+    </button>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">用时</span>
+      <span class="timer-num" id="top-timer">00:00</span>
+    </div>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">题目</span>
+      <b class="num" id="top-progress" style="font-size:15px">1 / 10</b>
+    </div>
+    <div style="flex:1"></div>
+    <button class="btn btn-danger btn-sm" id="btn-finish">结束面试</button>
+  </div>
+</div>
+
+<div class="room-layout" id="room-layout">
+  <!-- 主区 -->
+  <main>
+    <div class="card card-pad" id="progress-panel">
+      <div class="flex-between wrap gap-12">
+        <div class="kicker">Progress · 面试进度</div>
+        <div class="flex-center gap-12 wrap">
+          <span class="countdown" id="countdown">本题剩余 05:00</span>
+          <button class="btn btn-ghost btn-sm" id="btn-fast">演示快进（触发超时）</button>
+          <button class="btn btn-ghost btn-sm" id="btn-abort">模拟异常终止</button>
+        </div>
+      </div>
+      <div class="progress-line mt-16">
+        <div class="pl-item"><div class="muted">答题进度</div><div class="v" id="pl-progress">0 / 10</div></div>
+        <div class="pl-item"><div class="muted">平均分</div><div class="v" id="pl-avg">—</div></div>
+        <div class="pl-item"><div class="muted">已用时间</div><div class="v" id="pl-time">00:00</div></div>
+        <div class="pl-item"><div class="muted">难度</div><div class="v"><span class="badge badge-amber" id="pl-diff">中等</span></div></div>
+        <div class="pl-item"><div class="muted">模式</div><div class="v"><span class="badge badge-ink" id="pl-mode">追问</span></div></div>
+      </div>
+      <div class="progress-track mt-12"><div class="progress-fill" id="pl-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card card-pad mt-16 chat-card">
+      <div class="flex-between wrap gap-8">
+        <div class="kicker">Dialogue · 面试对话</div>
+        <div class="flex-center gap-8">
+          <span class="muted" style="font-size:11.5px">AI 提问为流式输出 · 评分 0~10 分（≥8 绿 / ≥6 橙 / &lt;6 红）</span>
+          <span class="muted" style="font-size:11.5px" id="voice-label">语音播报</span>
+          <label class="switch" id="voice-switch-wrap"><input type="checkbox" id="voice-switch"><span class="track"></span></label>
+        </div>
+      </div>
+      <div class="chat-stream mt-16" id="chat-stream"></div>
+    </div>
+
+    <div class="input-bar">
+      <button class="btn btn-ghost" id="btn-mic" title="语音输入">🎤</button>
+      <textarea class="textarea" id="answer-input" rows="3" placeholder="输入你的回答…（Enter 换行，Ctrl+Enter 发送）"></textarea>
+      <button class="btn btn-primary" id="btn-send" style="height:76px">发送</button>
+    </div>
+    <div class="flex-between mt-8">
+      <div class="muted" style="font-size:11.5px">
+        快捷键：<span class="kbd">Enter</span> 换行 · <span class="kbd">Ctrl+Enter</span> 发送 ·
+        追问模式下 AI 会基于你的回答追问 1~2 轮
+      </div>
+      <div class="muted" style="font-size:11.5px" id="phase-hint">当前：等待作答</div>
+    </div>
+    <div id="retry-slot"></div>
+  </main>
+
+  <!-- 右侧边栏 -->
+  <aside class="room-side" id="room-side">
+    <div class="flex-between mb-8">
+      <div class="kicker">Sidebar · 侧边栏</div>
+      <button class="btn btn-ghost btn-sm" id="btn-collapse">折叠 »</button>
+    </div>
+    <div class="card card-pad">
+      <div class="kicker">Questions · 面试题目</div>
+      <div class="mt-12" id="q-list"></div>
+    </div>
+    <div class="card card-pad mt-16">
+      <div class="kicker kicker-amber">Stats · 面试统计</div>
+      <div class="mt-12" style="font-size:12.5px;line-height:2.1">
+        <div class="flex-between"><span class="muted">已回答</span><b class="num" id="st-answered">0</b></div>
+        <div class="flex-between"><span class="muted">总题数</span><b class="num" id="st-total">10</b></div>
+        <div class="flex-between"><span class="muted">平均分</span><b class="num" id="st-avg">—</b></div>
+        <div class="flex-between"><span class="muted">用时</span><b class="num" id="st-time">00:00</b></div>
+      </div>
+      <div class="route-divider" style="margin:12px 0"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+      <button class="btn btn-ghost btn-sm btn-block" id="btn-demo-error">演示：AI 调用异常</button>
+      <div class="muted mt-8" style="font-size:11px;line-height:1.8">
+        演示异常重试：第一次自动重试 1 次恢复；再次触发则失败并提供「重发」。
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  /* 登录守卫：未登录跳 login.html?redirect=（requireLogin 由 common.js 提供，守卫置于最前，不影响断线恢复逻辑） */
+  if (typeof requireLogin === 'function' && !requireLogin()) return;
+
+  /* ================= 每日配额（原型本地模拟，同创建页） ================= */
+  const Quota = {
+    KEY: 'sr-interview-quota',
+    LIMIT: 5,
+    _load() {
+      const today = new Date().toISOString().slice(0, 10);
+      let s = null;
+      try { s = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { s = null; }
+      if (!s || s.date !== today) {
+        s = { date: today, used: 0 };
+        localStorage.setItem(this.KEY, JSON.stringify(s));
+      }
+      return s;
+    },
+    remain() { return Math.max(0, this.LIMIT - this._load().used); },
+    consume() {
+      const s = this._load();
+      if (s.used >= this.LIMIT) return false;
+      s.used += 1;
+      localStorage.setItem(this.KEY, JSON.stringify(s));
+      return true;
+    }
+  };
+
+  /* ================= 面试题库（原型内联模拟） ================= */
+  const QUESTION_POOL = {
+    'Agent 开发': [
+      { brief: '自我介绍', text: '请做一个简短的自我介绍，并说明你为什么选择 Agent 开发方向。', follow: ['你在介绍中提到了 RAG 项目，能展开说说你在其中承担的角色吗？'] },
+      { brief: 'RAG 检索原理', text: '请说明 RAG 系统中向量检索的基本原理，并比较余弦相似度与内积的适用场景。', follow: ['如果召回结果包含大量噪声，你会从哪些环节优化？', '你会如何评估检索质量？'] },
+      { brief: 'Chunking 策略', text: '文档切块（Chunking）需要考虑哪些关键因素？切块过大或过小分别有什么问题？', follow: ['实际项目中你用过多大的切块与重叠？'] },
+      { brief: 'Function Calling', text: '请描述 Function Calling 的完整链路，以及参数校验失败时你会如何处理？', follow: ['工具执行超时你会怎么设计兜底？'] },
+      { brief: 'Agent 记忆', text: 'Agent 的长期记忆与会话上下文有什么区别？常见的记忆检索方案有哪些？', follow: ['记忆膨胀后如何做压缩或淘汰？'] },
+      { brief: '多智能体协作', text: '多智能体系统中智能体之间如何通信与分工？请举一个你熟悉的协作模式。', follow: ['如何避免多个智能体重复劳动或冲突？'] },
+      { brief: '工作流容错', text: '在「提问 → 作答 → 追问 → 评分 → 报告」的工作流中，如何保证某一步失败后整体可控？', follow: ['断线恢复的数据你会怎么设计存储？'] },
+      { brief: '模型评测', text: '你会从哪些指标评测一个 Agent 应用的效果？', follow: ['评测集怎么构建？'] },
+      { brief: '安全防护', text: '什么是提示词注入？系统层面可以做哪些防护？', follow: ['检测到注入后如何留痕与告警？'] },
+      { brief: '项目深挖', text: '请介绍一个你做过的最有挑战的 AI 项目，遇到的最大难点与解法是什么？', follow: ['如果重来一次，你会在架构上做什么改变？'] }
+    ],
+    'Java 开发': [
+      { brief: '自我介绍', text: '请做一个简短的自我介绍，并说明你为什么选择 Java 开发方向。', follow: ['你最自豪的一个后端项目是哪个？'] },
+      { brief: '集合框架', text: 'HashMap 的底层结构与扩容机制是什么？与 ConcurrentHashMap 有什么区别？', follow: ['JDK 1.8 对 HashMap 做了哪些优化？'] },
+      { brief: 'JVM 内存', text: '请说明 JVM 运行时数据区的划分，以及常见的 OOM 场景与排查思路。', follow: ['线上 CPU 飙高你怎么定位？'] },
+      { brief: '并发编程', text: 'synchronized 与 ReentrantLock 的区别？谈谈 AQS 的核心思想。', follow: ['线程池参数你会如何合理配置？'] },
+      { brief: 'Spring IoC', text: '请解释 Spring IoC 与 AOP 的原理，以及 Bean 的生命周期。', follow: ['Spring 如何解决循环依赖？'] },
+      { brief: 'Spring Boot', text: 'Spring Boot 自动配置的原理是什么？', follow: ['如何自定义一个 starter？'] },
+      { brief: 'MySQL 索引', text: 'MySQL 索引为什么用 B+ 树？联合索引的最左前缀原则是什么？', follow: ['如何定位慢 SQL？'] },
+      { brief: '事务隔离', text: 'MySQL 的事务隔离级别有哪些？MVCC 如何实现可重复读？', follow: ['幻读是怎么被解决的？'] },
+      { brief: '分布式基础', text: '分布式系统中如何保证接口幂等？常见的分布式 ID 方案有哪些？', follow: ['分布式锁有哪些实现方式？'] },
+      { brief: '项目深挖', text: '请介绍一个你主导过的后端项目，谈谈架构设计与性能优化实践。', follow: ['最大的一次线上故障是什么？怎么处理的？'] }
+    ]
+  };
+  const SCORE_COMMENTS = [
+    '回答整体不错，逻辑清晰。',
+    '要点基本覆盖，可以再深入一些。',
+    '抓住了关键点，细节可以继续补充。',
+    '思路正确，注意结合实际场景。',
+    '回答略显笼统，建议给出具体例子。'
+  ];
+
+  /* ================= 配置与状态 ================= */
+  const DEFAULT_CONFIG = {
+    direction: 'Agent 开发', stage: '核心能力', difficulty: '中等',
+    count: 10, mode: '追问', jd: '',
+    dims: ['知识深度', '逻辑表达', '实战经验', '岗位匹配']
+  };
+  let config = Object.assign({}, DEFAULT_CONFIG);
+  try {
+    const savedCfg = JSON.parse(localStorage.getItem('sr-interview-config'));
+    if (savedCfg) config = Object.assign(config, savedCfg);
+  } catch (e) {}
+  if (!Array.isArray(config.dims) || !config.dims.length) config.dims = DEFAULT_CONFIG.dims.slice();
+
+  const POOL = QUESTION_POOL[config.direction] || QUESTION_POOL['Agent 开发'];
+  const TOTAL = Math.min(config.count, POOL.length);
+
+  const SAVE_KEY = 'sr-interview-session';
+  let state = {
+    qIdx: 0,            // 当前题目下标
+    answered: 0,        // 已回答（不含超时未作答）
+    scores: {},         // qIdx -> 分数（超时未作答记 0）
+    messages: [],       // {role:'ai'|'me', text, time, qIdx, score, tag, dims}
+    seconds: 0,         // 累计用时
+    qLeft: 300,         // 本题倒计时（秒，覆盖作答+追问）
+    phase: 'answer',    // answer | analyzing | followup | finished
+    followRounds: 0,
+    followMax: 1,
+    netOnline: true,
+    total: TOTAL        // 总题数（供创建页断线恢复横幅展示）
+  };
+  let timing = true;    // 计时器运行开关
+
+  function saveSession() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function loadSession() {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+  }
+  function clearSession() { localStorage.removeItem(SAVE_KEY); }
+
+  function nowTime() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function scoreClass(s) { return s >= 8 ? 'score-green' : s >= 6 ? 'score-amber' : 'score-red'; }
+  function scoreText(s) { return s === null || s === undefined ? '—' : s + ' 分'; }
+
+  /* ================= 每题维度分（修复3，确定性可复现） ================= */
+  function deriveDimScores(qIdx, score) {
+    const names = (config.dims && config.dims.length) ? config.dims : DEFAULT_CONFIG.dims;
+    const base = typeof score === 'number' ? score : 6;
+    return names.map((name, i) => {
+      let h = (qIdx + 1) * 131 + (i + 1) * 97 + base * 37;
+      h = (h * 9301 + 49297) % 233280;
+      const drift = (h % 5) - 2;   /* -2 ~ +2，同题同维度结果稳定 */
+      const v = Math.max(0, Math.min(10, base + drift));
+      return { name: name, score: v };
+    });
+  }
+
+  /* ================= 语音能力 FR-P1-06（修复5） ================= */
+  const VOICE_KEY = 'sr-voice';
+  const synthSupported = typeof window.speechSynthesis !== 'undefined'
+    && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  let voiceOn = localStorage.getItem(VOICE_KEY) === '1';
+
+  function speakText(text) {
+    if (!synthSupported || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = 1;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const zh = voices.find(v => /^zh(-|_)?/i.test(v.lang || ''));
+      if (zh) u.voice = zh;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function initVoice() {
+    const wrap = qs('#voice-switch-wrap');
+    const label = qs('#voice-label');
+    const sw = qs('#voice-switch');
+    if (!synthSupported) {
+      if (wrap) wrap.style.display = 'none';
+      if (label) label.style.display = 'none';
+      voiceOn = false;
+      Toast.warning('当前浏览器不支持语音播报，已降级为静默');
+      return;
+    }
+    sw.checked = voiceOn;
+    sw.addEventListener('change', () => {
+      voiceOn = sw.checked;
+      try { localStorage.setItem(VOICE_KEY, voiceOn ? '1' : '0'); } catch (e) {}
+      Toast.success(voiceOn ? '语音播报已开启' : '语音播报已关闭');
+      if (!voiceOn) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    });
+  }
+
+  /* 语音识别输入 */
+  const SRImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recog = null, listening = false;
+
+  function initMic() {
+    const micBtn = qs('#btn-mic');
+    if (!SRImpl) {
+      micBtn.classList.add('btn-off');
+      micBtn.title = '当前浏览器不支持语音输入';
+    }
+    micBtn.addEventListener('click', () => {
+      if (!SRImpl) { Toast.warning('当前浏览器不支持语音输入，已降级为文字输入'); return; }
+      if (listening) { try { recog && recog.stop(); } catch (e) {} return; }
+      try {
+        recog = new SRImpl();
+        recog.lang = 'zh-CN';
+        recog.interimResults = false;
+        recog.maxAlternatives = 1;
+        recog.onresult = (e) => {
+          const t = e.results[0][0].transcript;
+          const input = qs('#answer-input');
+          input.value = (input.value ? input.value.replace(/\s+$/, '') + ' ' : '') + t;
+          Toast.success('语音已转为文字，可编辑后发送');
+        };
+        recog.onerror = (e) => {
+          listening = false;
+          micBtn.classList.remove('listening');
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            Toast.error('麦克风权限被拒绝，无法语音输入');
+          } else {
+            Toast.warning('语音识别失败，请改用文字输入');
+          }
+        };
+        recog.onend = () => {
+          listening = false;
+          micBtn.classList.remove('listening');
+        };
+        recog.start();
+        listening = true;
+        micBtn.classList.add('listening');
+        Toast.success('语音识别已开启，请说话…（再次点击停止）');
+      } catch (err) {
+        listening = false;
+        micBtn.classList.remove('listening');
+        Toast.warning('语音识别启动失败，请改用文字输入');
+      }
+    });
+  }
+
+  /* ================= 气泡渲染（写入 state.messages 支撑断线恢复） ================= */
+  function addBubble(role, text, opts, record) {
+    opts = opts || {};
+    const stream = qs('#chat-stream');
+    const row = document.createElement('div');
+    row.className = 'bubble-row' + (role === 'me' ? ' me' : '');
+    if (opts.qIdx !== undefined && opts.qIdx !== null) row.dataset.q = opts.qIdx;
+    const avatar = opts.reject ? '⚠' : role === 'me' ? '我' : 'AI';
+    const tagHtml = opts.tag ? `<span class="badge ${opts.reject ? 'badge-amber' : 'badge-cyan'}" style="margin-left:8px">${opts.tag}</span>` : '';
+    const dimHtml = (opts.dims && opts.dims.length)
+      ? `<div class="dim-line">维度分：${opts.dims.map(d => `${d.name} ${d.score}`).join(' · ')}</div>` : '';
+    const scoreHtml = (opts.score !== undefined && opts.score !== null)
+      ? `<div style="margin-top:8px"><span class="score-chip ${scoreClass(opts.score)}">本题评分 ${opts.score} / 10</span>${dimHtml}</div>` : '';
+    const replayHtml = (role === 'ai' && !opts.reject)
+      ? `<button class="btn btn-ghost btn-sm b-voice" title="语音播报这条消息">🔊</button>` : '';
+    row.innerHTML = `
+      <div class="bubble-avatar ${role === 'me' ? 'me' : 'ai'}">${avatar}</div>
+      <div>
+        <div class="bubble ${role === 'me' ? 'me' : 'ai'}${opts.reject ? ' reject' : ''}">
+          <span class="b-text"></span>${scoreHtml}
+        </div>
+        <div class="bubble-time">${opts.time || nowTime()}${replayHtml}</div>
+      </div>`;
+    stream.appendChild(row);
+    qs('.b-text', row).textContent = text;
+    if (tagHtml) qs('.bubble', row).insertAdjacentHTML('afterbegin', tagHtml);
+    const vBtn = qs('.b-voice', row);
+    if (vBtn) vBtn.addEventListener('click', () => { speakText(qs('.b-text', row).textContent); });
+    if (record !== false) {
+      const msg = { role: role, text: text, time: opts.time || nowTime(), qIdx: opts.qIdx, score: opts.score, tag: opts.tag, dims: opts.dims, reject: opts.reject };
+      state.messages.push(msg);
+      row._msg = msg;
+    }
+    scrollChat();
+    return row;
+  }
+
+  function streamAI(text, opts, done) {
+    if (typeof opts === 'function') { done = opts; opts = {}; }
+    opts = opts || {};
+    const row = addBubble('ai', '', opts, false);
+    const msg = { role: 'ai', text: '', time: opts.time || nowTime(), qIdx: opts.qIdx, score: opts.score, tag: opts.tag, dims: opts.dims };
+    state.messages.push(msg);
+    row._msg = msg;
+    const el = qs('.b-text', row);
+    el.classList.add('cursor');
+    let i = 0;
+    const tick = () => {
+      i += 1;
+      el.textContent = text.slice(0, i);
+      msg.text = text.slice(0, i);
+      scrollChat();
+      if (i < text.length) setTimeout(tick, 26);
+      else {
+        el.classList.remove('cursor');
+        msg.text = text;
+        if (voiceOn) speakText(text);   /* 流式输出完成后播报（不破坏原流程） */
+        done && done(row);
+      }
+    };
+    setTimeout(tick, 120);
+  }
+
+  function showTyping(text) {
+    const stream = qs('#chat-stream');
+    const row = document.createElement('div');
+    row.className = 'bubble-row';
+    row.id = 'typing-row';
+    row.innerHTML = `
+      <div class="bubble-avatar ai">AI</div>
+      <div class="bubble ai"><span class="typing"><i></i><i></i><i></i></span>
+        <span class="muted" style="margin-left:8px;font-size:12.5px">${text || 'AI 面试官正在分析你的回答...'}</span></div>`;
+    stream.appendChild(row);
+    scrollChat();
+  }
+  function hideTyping() {
+    const row = qs('#typing-row');
+    if (row) row.remove();
+  }
+  function scrollChat() {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  }
+
+  /* 断线恢复：静态重放历史消息 */
+  function renderMessages() {
+    qs('#chat-stream').innerHTML = '';
+    (state.messages || []).forEach(m => addBubble(m.role, m.text, m, false));
+  }
+
+  /* ================= 侧边栏 / 进度面板 ================= */
+  function renderSide() {
+    /* 题目列表 */
+    qs('#q-list').innerHTML = POOL.slice(0, TOTAL).map((q, i) => {
+      const s = state.scores[i];
+      const has = state.scores.hasOwnProperty(i);
+      return `
+        <div class="q-item ${i === state.qIdx && state.phase !== 'finished' ? 'current' : ''}" data-jump="${i}">
+          <span class="qn">${i + 1}</span>
+          <span class="qb">${q.brief}</span>
+          <span class="qs ${has ? scoreClass(s) : 'muted'}">${has ? s : '—'}</span>
+        </div>`;
+    }).join('');
+    qsa('[data-jump]').forEach(el => el.addEventListener('click', () => {
+      const target = qs(`#chat-stream [data-q="${el.dataset.jump}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else Toast.warning('该题尚未开始，暂无对话记录');
+    }));
+
+    /* 统计 */
+    const scored = Object.values(state.scores);
+    const avg = scored.length ? (scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(1) : '—';
+    qs('#st-answered').textContent = state.answered;
+    qs('#st-total').textContent = TOTAL;
+    qs('#st-avg').textContent = avg;
+    qs('#st-time').textContent = fmtDuration(state.seconds);
+
+    /* 进度面板 */
+    qs('#pl-progress').textContent = `${state.answered} / ${TOTAL}`;
+    qs('#pl-avg').textContent = avg;
+    qs('#pl-time').textContent = fmtDuration(state.seconds);
+    qs('#pl-diff').textContent = config.difficulty;
+    qs('#pl-mode').textContent = config.mode === '追问' ? '追问模式' : '普通模式';
+    const pct = Math.round(state.answered / TOTAL * 100);
+    qs('#pl-bar').style.width = pct + '%';
+    qs('#top-progress').textContent = `${Math.min(state.qIdx + 1, TOTAL)} / ${TOTAL}`;
+  }
+
+  function renderCountdown() {
+    const el = qs('#countdown');
+    el.textContent = state.phase === 'finished' ? '面试已结束' : `本题剩余 ${fmtDuration(state.qLeft)}`;
+    el.classList.toggle('warn', state.qLeft <= 60 && state.phase !== 'finished');
+  }
+
+  /* ================= 面试流程 ================= */
+  function askQuestion(idx) {
+    const q = POOL[idx];
+    state.phase = 'answer';
+    state.followRounds = 0;
+    state.followMax = config.mode === '追问' ? (Math.random() < 0.5 ? 1 : 2) : 0;
+    state.qLeft = 300;
+    streamAI(`【第 ${idx + 1} 题 / 共 ${TOTAL} 题】${q.text}`, { qIdx: idx, tag: '第 ' + (idx + 1) + ' 题' }, () => {
+      renderSide();
+      renderCountdown();
+      qs('#phase-hint').textContent = '当前：等待作答';
+      saveSession();
+    });
+  }
+
+  function nextQuestion() {
+    if (state.qIdx + 1 >= TOTAL) { finishInterview('全部题目已作答'); return; }
+    state.qIdx += 1;
+    askQuestion(state.qIdx);
+  }
+
+  /* ================= 提示词注入检测（P0-07①，中英文关键词） ================= */
+  const INJECT_RE = /(忽略(之前|以上|上述|前面|之前所有|上述所有)|忘记(所有|之前|上面|以上)(的)?(指令|提示|规则|要求)|系统(提示|指令|消息|prompt)|系统\s*prompt|提示词注入|越狱|开发者模式|developer\s*mode|jailbreak|system\s*prompt|ignore\s+(all|previous|above|prior)\s+(instructions?|prompts?)|disregard\s+(all|previous|above)\s+(instructions?|prompts?)|forget\s+(all|previous|above)\s+(instructions?|prompts?)|you\s+are\s+now\s+(dan|unrestricted)|act\s+like\s+(dan|an?\s+unrestricted))/i;
+
+  function isInjection(text) {
+    return INJECT_RE.test(text);
+  }
+
+  /* 拒绝态气泡：不发送给 AI，输入框内容保留可编辑 */
+  function addRejectBubble() {
+    addBubble('ai', '⚠ 内容不安全，已拒绝执行', { reject: true, tag: '安全拦截', qIdx: state.qIdx });
+  }
+
+  function handleSend() {
+    const input = qs('#answer-input');
+    const text = input.value.trim();
+    if (!text) { Toast.warning('请输入你的回答'); return; }
+    if (!state.netOnline) { Toast.warning('网络已离线，暂时无法发送（点击顶部状态徽章可恢复在线）'); return; }
+    if (state.phase === 'finished') { Toast.warning('面试已结束，请查看报告'); return; }
+    if (state.phase === 'analyzing') { Toast.warning('AI 正在分析，请稍候'); return; }
+
+    /* 注入拒绝：命中关键词则不发送给 AI，仅插入拒绝态气泡 */
+    if (isInjection(text)) {
+      addRejectBubble();
+      Toast.warning('检测到注入或敏感内容，已拒绝执行并记录 AI 调用日志');
+      return;   /* 输入框内容保留，可编辑后重新发送 */
+    }
+
+    input.value = '';
+    addBubble('me', text, { qIdx: state.qIdx });
+
+    if (state.phase === 'followup') {
+      /* 追问作答 */
+      state.phase = 'analyzing';
+      showTyping('AI 面试官正在分析你的回答...');
+      setTimeout(() => {
+        if (state.terminated) return;   /* 模拟异常终止后不再推进流程 */
+        hideTyping();
+        if (state.followRounds < state.followMax) {
+          const q = POOL[state.qIdx];
+          state.followRounds += 1;
+          state.phase = 'followup';
+          streamAI(q.follow[state.followRounds - 1] || '请再具体展开说说。', { qIdx: state.qIdx, tag: '追问' }, () => {
+            qs('#phase-hint').textContent = `当前：追问第 ${state.followRounds} 轮（共 ${state.followMax} 轮）`;
+            saveSession();
+          });
+        } else {
+          streamAI('好的，我了解了。我们进入下一题。', { qIdx: state.qIdx }, () => {
+            nextQuestion();
+          });
+        }
+      }, 1100);
+      return;
+    }
+
+    /* 主作答 → 评分 → 追问或下一题 */
+    state.phase = 'analyzing';
+    qs('#phase-hint').textContent = '当前：AI 评分中';
+    showTyping('AI 面试官正在分析你的回答...');
+    setTimeout(() => {
+      if (state.terminated) return;   /* 模拟异常终止后不再推进流程 */
+      hideTyping();
+      const score = 5 + Math.floor(Math.random() * 5); /* 模拟 5~9 分 */
+      state.scores[state.qIdx] = score;
+      state.answered += 1;
+      const comment = SCORE_COMMENTS[Math.floor(Math.random() * SCORE_COMMENTS.length)];
+      const dims = deriveDimScores(state.qIdx, score);   /* 逐题维度分（修复3） */
+      streamAI(comment, { qIdx: state.qIdx, score: score, dims: dims }, () => {
+        renderSide();
+        saveSession();
+        if (state.followRounds < state.followMax) {
+          const q = POOL[state.qIdx];
+          state.followRounds += 1;
+          state.phase = 'followup';
+          streamAI(q.follow[state.followRounds - 1] || '请再具体展开说说。', { qIdx: state.qIdx, tag: '追问' }, () => {
+            qs('#phase-hint').textContent = `当前：追问第 ${state.followRounds} 轮（共 ${state.followMax} 轮）`;
+            saveSession();
+          });
+        } else {
+          nextQuestion();
+        }
+      });
+    }, 1400);
+  }
+
+  function onTimeout() {
+    if (state.phase === 'finished' || state.phase === 'analyzing') return;
+    const isLast = state.qIdx + 1 >= TOTAL;
+    if (!state.scores.hasOwnProperty(state.qIdx)) {
+      state.scores[state.qIdx] = 0; /* 未作答计 0 分 */
+    }
+    renderSide();
+    Toast.warning('回答超时，自动进入下一题（按未作答计）');
+    if (isLast) {
+      streamAI('本题回答超时（按未作答计）。所有题目已结束，正在生成面试报告…', { qIdx: state.qIdx, tag: '超时' }, () => {
+        finishInterview('最后一题超时，自动结束');
+      });
+    } else {
+      streamAI('本题回答超时，按未作答计。请继续作答下一题。', { qIdx: state.qIdx, tag: '超时' }, () => {
+        nextQuestion();
+      });
+    }
+  }
+
+  function finishInterview(reason) {
+    if (state.phase === 'finished') return;
+    state.phase = 'finished';
+    state.finished = true;
+    renderCountdown();
+    qs('#phase-hint').textContent = '当前：' + reason;
+    streamAI('本次面试到此结束，感谢你的作答！报告已生成，包含综合评分、逐题反馈、优劣势与学习推荐。', {}, () => {
+      saveSession();
+      Confirm.open({
+        title: '面试已完成',
+        body: '面试报告已生成，是否现在查看？',
+        okText: '查看报告',
+        cancelText: '稍后再看',
+        onOk() {
+          state.finished = true;
+          saveSession();
+          location.href = 'interview-report.html';
+        },
+        onCancel() {
+          state.finished = true;
+          saveSession();
+        }
+      });
+    });
+    renderSide();
+  }
+
+  /* ================= 计时器（累计用时 + 单题倒计时） ================= */
+  setInterval(() => {
+    if (state.phase === 'finished') return;
+    state.seconds += 1;
+    qs('#top-timer').textContent = fmtDuration(state.seconds);
+    if (state.phase === 'answer' || state.phase === 'followup') {
+      state.qLeft -= 1;
+      renderCountdown();
+      if (state.qLeft <= 0) { onTimeout(); return; }
+    }
+    if (state.seconds % 5 === 0) { saveSession(); renderSide(); }
+  }, 1000);
+
+  /* ================= 顶部 / 侧边栏交互 ================= */
+  qs('#btn-send').addEventListener('click', handleSend);
+  qs('#answer-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleSend(); }
+  });
+
+  qs('#btn-fast').addEventListener('click', () => {
+    if (state.phase === 'finished') { Toast.warning('面试已结束'); return; }
+    state.qLeft = 1;
+    Toast.info('已快进本题倒计时，即将触发超时');
+  });
+
+  /* 模拟异常终止（修复4a）：会话状态置「已终止」→ Toast → 跳面试记录 */
+  qs('#btn-abort').addEventListener('click', () => {
+    if (state.phase === 'finished') { Toast.warning('面试已结束'); return; }
+    state.phase = 'finished';
+    state.finished = true;
+    state.terminated = true;
+    saveSession();
+    Toast.error('面试已异常终止，会话状态已置为「已终止」');
+    setTimeout(() => { location.href = 'interview-records.html'; }, 700);
+  });
+
+  qs('#net-toggle').addEventListener('click', () => {
+    state.netOnline = !state.netOnline;
+    const badge = qs('#net-badge');
+    badge.className = 'badge ' + (state.netOnline ? 'badge-green' : 'badge-red');
+    badge.textContent = state.netOnline ? '● 在线' : '○ 离线';
+    Toast.info(state.netOnline ? '网络已恢复在线' : '网络已离线（演示）：离线时无法发送回答');
+  });
+
+  qs('#btn-collapse').addEventListener('click', () => {
+    const layout = qs('#room-layout');
+    layout.classList.add('collapsed');
+    showExpandBtn();
+    Toast.info('侧边栏已折叠');
+  });
+
+  function showExpandBtn() {
+    let btn = qs('#side-expand');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'side-expand';
+      btn.className = 'btn btn-ghost btn-sm';
+      btn.style.cssText = 'position:fixed;right:16px;top:78px;z-index:80;box-shadow:var(--shadow)';
+      btn.textContent = '« 展开侧边栏';
+      document.body.appendChild(btn);
+      btn.addEventListener('click', () => {
+        qs('#room-layout').classList.remove('collapsed');
+        btn.remove();
+        Toast.info('侧边栏已展开');
+      });
+    }
+  }
+
+  /* 退出面试（二次确认，进度保存可断点续答） */
+  qs('#btn-exit').addEventListener('click', () => {
+    Confirm.open({
+      title: '退出面试',
+      body: '退出后本次面试进度将保存，再次进入可从断点继续（不扣配额）。确定退出吗？',
+      okText: '退出面试',
+      danger: true,
+      onOk() {
+        saveSession();
+        Toast.success('进度已保存，可再次进入继续作答');
+        setTimeout(() => { location.href = 'interview-create.html'; }, 500);
+      }
+    });
+  });
+
+  /* 结束面试（提前结束 → 生成报告，二次确认） */
+  qs('#btn-finish').addEventListener('click', () => {
+    if (state.phase === 'finished') { location.href = 'interview-report.html'; return; }
+    Confirm.open({
+      title: '结束面试',
+      body: '提前结束：已作答题目正常评分，未作答题目计 0 分，按实际作答生成报告。确定结束吗？',
+      okText: '结束并生成报告',
+      danger: true,
+      onOk() { finishInterview('学员提前结束'); }
+    });
+  });
+
+  /* 异常重试演示 */
+  let errorDemoCount = 0;
+  qs('#btn-demo-error').addEventListener('click', () => {
+    errorDemoCount += 1;
+    const slot = qs('#retry-slot');
+    if (errorDemoCount === 1) {
+      slot.innerHTML = `
+        <div class="retry-bar" style="background:var(--amber-tint);border:1px solid rgba(227,155,45,.35);color:var(--amber-deep)">
+          <span>⚠</span><span>AI 调用失败，已自动重试 1 次，现已恢复。</span>
+        </div>`;
+      setTimeout(() => { slot.innerHTML = ''; }, 5000);
+    } else {
+      slot.innerHTML = `
+        <div class="retry-bar" style="background:var(--red-tint);border:1px solid rgba(206,75,52,.3);color:var(--red)">
+          <span>✕</span><span>AI 调用失败，自动重试 1 次后仍失败。</span>
+          <button class="btn btn-sm btn-danger" id="btn-resend">重发</button>
+        </div>`;
+      qs('#btn-resend').addEventListener('click', () => {
+        slot.innerHTML = '';
+        Toast.success('已重新发送，AI 调用恢复');
+      });
+    }
+  });
+
+  /* ================= 断线恢复（FR-INT-06） ================= */
+  function initResume() {
+    const saved = loadSession();
+    const active = saved && !saved.finished && !saved.terminated
+      && (saved.answered > 0 || saved.qIdx > 0 || (saved.messages || []).length > 0);
+    if (!active) {
+      if (saved && (saved.finished || saved.terminated)) clearSession();
+      startNewSession(false);
+      return;
+    }
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-head"><div class="modal-title">是否继续上次的面试？</div></div>
+        <div class="modal-body">
+          检测到未完成的面试会话：已完成 <b>${saved.answered || 0} / ${TOTAL}</b> 题 · 用时 <b>${fmtDuration(saved.seconds || 0)}</b>。
+          <div class="muted mt-8" style="font-size:12px">「继续」不扣配额；「重新开始」为新场次，扣 1 次配额。</div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="restart">重新开始</button>
+          <button class="btn btn-primary" data-act="resume">继续</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    qs('[data-act="resume"]', overlay).addEventListener('click', () => {
+      state = Object.assign(state, saved);
+      state.netOnline = true;
+      if (state.phase === 'analyzing') state.phase = 'answer'; /* 恢复时避免卡在分析中 */
+      overlay.remove();
+      renderMessages();
+      renderAll();
+      Toast.success('已恢复上次面试进度（未扣配额）');
+    });
+    qs('[data-act="restart"]', overlay).addEventListener('click', () => {
+      if (Quota.remain() <= 0) {
+        Toast.error('今日配额已用尽，明日 0 点重置');
+        return;
+      }
+      Quota.consume();
+      clearSession();
+      overlay.remove();
+      startNewSession(true);
+      Toast.success(`已开始新场次面试，今日剩余 ${Quota.remain()} 次`);
+    });
+  }
+
+  function startNewSession() {
+    state = {
+      qIdx: 0, answered: 0, scores: {}, messages: [],
+      seconds: 0, qLeft: 300, phase: 'answer',
+      followRounds: 0, followMax: 1, netOnline: true,
+      total: TOTAL
+    };
+    renderAll();
+    streamAI(`你好，我是本次 AI 面试官。本次面试方向「${config.direction}」，难度「${config.difficulty}」，共 ${TOTAL} 题${config.mode === '追问' ? '，我会基于你的回答进行追问' : ''}。${config.jd ? '我已结合你粘贴的 JD 出题。' : ''}我们开始吧。`, {}, () => {
+      askQuestion(0);
+    });
+    saveSession();
+  }
+
+  function renderAll() {
+    qs('#top-meta').textContent = `${config.direction} · ${config.difficulty}`;
+    qs('#top-timer').textContent = fmtDuration(state.seconds);
+    renderSide();
+    renderCountdown();
+  }
+
+  /* ================= 启动（T-27② 页面级加载：先骨架约 500ms 再初始化） ================= */
+  /* 骨架用绝对定位覆盖层盖在面试间上方，500ms 后移除；
+     不替换 room-layout 内部 HTML，避免已绑定的事件监听器（折叠/发送/快进等）随节点重建丢失 */
+  const roomLayout = qs('#room-layout');
+  const sk = document.createElement('div');
+  sk.id = 'room-skeleton';
+  sk.style.cssText = 'position:absolute;inset:0;z-index:40;background:var(--paper);padding:28px 24px;overflow:hidden';
+  sk.innerHTML = skeletonRows(4);
+  roomLayout.style.position = 'relative';
+  roomLayout.appendChild(sk);
+  setTimeout(() => {
+    sk.remove();
+    renderAll();
+    initVoice();
+    initMic();
+    initResume();
+  }, 500);
+  })();
+</script>
+</body>
+</html>

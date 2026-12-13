@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>创建 AI 面试 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .create-layout { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; margin-top: 18px; align-items: start; }
+  .tpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .tpl-card {
+    border: 1.5px solid var(--line); border-radius: var(--radius);
+    padding: 18px; cursor: pointer; background: var(--paper-2);
+    transition: all .18s ease; position: relative;
+  }
+  .tpl-card:hover { border-color: var(--cyan); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .tpl-card.selected { border-color: var(--amber); background: var(--amber-tint); box-shadow: inset 0 0 0 1px var(--amber); }
+  .tpl-card .tpl-check {
+    position: absolute; top: 12px; right: 12px;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1.5px solid var(--line-strong); color: transparent;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+  .tpl-card.selected .tpl-check { background: var(--amber); border-color: var(--amber); color: #fff; }
+  .tpl-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tpl-rows { margin-top: 12px; font-size: 12px; line-height: 2; }
+  .tpl-rows .flex-between { gap: 12px; }
+  .pill-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    height: 34px; padding: 0 16px; border-radius: 999px;
+    border: 1.5px solid var(--line-strong); background: var(--paper-2);
+    color: var(--ink-soft); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all .15s; user-select: none;
+    display: inline-flex; align-items: center;
+  }
+  .pill:hover { border-color: var(--cyan); color: var(--cyan-2); }
+  .pill.selected { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .quota-num {
+    font-family: var(--font-num); font-size: 46px; font-weight: 700;
+    color: var(--amber-deep); line-height: 1.1;
+  }
+  .quota-num small { font-size: 15px; color: var(--ink-soft); font-weight: 600; }
+  .route-icon {
+    width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  /* 断线恢复横幅 */
+  .resume-banner {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    margin-top: 16px; padding: 14px 18px;
+    border: 1.5px solid var(--amber); background: var(--amber-tint);
+    border-radius: var(--radius); box-shadow: inset 0 0 0 1px rgba(227,155,45,.25);
+    animation: rise .35s ease both;
+  }
+  .resume-banner[hidden] { display: none; }
+  .resume-banner .rb-icon { font-size: 22px; }
+  .resume-banner .rb-text { flex: 1; min-width: 240px; font-size: 13.5px; font-weight: 700; color: var(--amber-deep); }
+  /* 配置回填提示 */
+  .prefill-tip {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 16px; padding: 10px 14px;
+    border: 1.5px solid var(--cyan); background: var(--cyan-tint);
+    border-radius: var(--radius); font-size: 12.5px; color: var(--cyan-2);
+    animation: rise .3s ease both;
+  }
+  .prefill-tip[hidden] { display: none; }
+  .prefill-tip .pt-text { flex: 1; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page">
+  <div class="section-head rise">
+    <div class="kicker">AI Interview · 创建面试</div>
+    <h1>创建 AI 模拟面试</h1>
+    <div class="muted mt-8" style="font-size:13.5px">
+      选择面试模板快速开始，可微调参数；支持粘贴 JD，结合学员画像生成面试。题目来源：题库抽题 + AI 动态追问。
+    </div>
+  </div>
+
+  <!-- 断线恢复横幅（存在未完成会话时显示） -->
+  <div class="resume-banner" id="resume-banner" hidden></div>
+
+  <div class="create-layout">
+    <!-- 左：模板 + 参数 + JD -->
+    <main>
+      <!-- 配置回填提示（存在 sr-interview-config 时显示） -->
+      <div class="prefill-tip" id="prefill-tip" hidden>
+        <span>↩</span>
+        <span class="pt-text">已按上次面试配置回填 ·</span>
+        <button class="btn btn-ghost btn-sm" id="btn-clear-prefill">清除</button>
+      </div>
+
+      <div class="card card-pad rise rise-d1">
+        <div class="flex-between">
+          <div>
+            <div class="kicker">Template · 面试模板</div>
+            <h3 class="mt-8">选择面试模板</h3>
+          </div>
+          <span class="muted" style="font-size:12px">模板固化「方向 + 阶段 + 难度 + 题量 + 评分维度 + 追问策略」</span>
+        </div>
+        <div class="tpl-grid mt-16" id="tpl-grid"></div>
+      </div>
+
+      <div class="card card-pad mt-16 rise rise-d2">
+        <div class="kicker kicker-amber">Params · 参数微调</div>
+        <h3 class="mt-8">参数微调</h3>
+
+        <div class="flex gap-24 wrap mt-16">
+          <div class="form-item" style="flex:1;min-width:200px">
+            <label class="form-label">方向</label>
+            <select class="select" id="p-direction">
+              <option>Agent 开发</option>
+              <option>AI 全栈开发</option>
+              <option>Java 开发</option>
+            </select>
+          </div>
+          <div class="form-item" style="flex:1;min-width:200px">
+            <label class="form-label">阶段</label>
+            <select class="select" id="p-stage">
+              <option>基础奠基</option>
+              <option>核心能力</option>
+              <option>工程落地</option>
+              <option>进阶</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-item">
+          <label class="form-label">难度</label>
+          <div class="pill-group" id="p-difficulty">
+            <div class="pill" data-val="简单">简单</div>
+            <div class="pill selected" data-val="中等">中等</div>
+            <div class="pill" data-val="困难">困难</div>
+          </div>
+        </div>
+
+        <div class="form-item">
+          <label class="form-label">题目数量</label>
+          <div class="pill-group" id="p-count">
+            <div class="pill" data-val="3">3 题</div>
+            <div class="pill" data-val="5">5 题</div>
+            <div class="pill" data-val="8">8 题</div>
+            <div class="pill selected" data-val="10">10 题</div>
+            <div class="pill" data-val="15">15 题</div>
+          </div>
+          <div class="form-hint">默认 10 题；题量超过题库库存时按实际题量出题并提示。</div>
+        </div>
+
+        <div class="form-item">
+          <label class="form-label">面试模式</label>
+          <div class="pill-group" id="p-mode">
+            <div class="pill" data-val="普通">普通模式</div>
+            <div class="pill selected" data-val="追问">追问模式</div>
+          </div>
+          <div class="form-hint">追问模式：AI 基于你的回答追问 1~2 轮（单题 5 分钟超时覆盖「作答 + 追问」整体）。</div>
+        </div>
+      </div>
+
+      <div class="card card-pad mt-16 rise rise-d3">
+        <div class="kicker">JD · 岗位描述</div>
+        <h3 class="mt-8">粘贴 JD（选填）</h3>
+        <div class="form-item mt-12">
+          <textarea class="textarea" id="p-jd" rows="6" placeholder="支持粘贴 JD，结合学员画像生成面试（例如：负责企业级 Agent 应用开发，熟悉 RAG、Function Calling、多智能体协作，有向量数据库选型经验优先……）"></textarea>
+          <div class="form-hint">依据 = 学员画像 + 面试表现 + JD；简历上传解析为 P1 能力。</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 右：配额 + 创建 -->
+    <aside>
+      <div class="card card-pad chart-card rise rise-d2">
+        <div class="kicker kicker-amber">Quota · 今日剩余配额</div>
+        <div class="mt-16">
+          <div class="quota-num"><span id="quota-left">5</span><small> / 5 次</small></div>
+          <div class="muted" style="font-size:12px;margin-top:2px">今日剩余 AI 面试次数</div>
+        </div>
+        <div class="notice notice-amber mt-16" style="padding:10px 13px">
+          <span class="icon">⏱</span>
+          <div style="font-size:12px">
+            每日 5 次，创建成功即扣 1 次（含提前结束 / 异常终止，创建失败不扣），断线继续不扣，次日 0 点重置。
+          </div>
+        </div>
+        <button class="btn btn-accent btn-lg btn-block mt-16" id="btn-create">创建面试 →</button>
+        <div class="muted mt-8" style="font-size:11.5px;text-align:center">创建后进入面试间，AI 面试官将逐题提问</div>
+      </div>
+
+      <div class="card card-pad mt-16 rise rise-d3">
+        <div class="kicker">Rules · 面试规则速览</div>
+        <div class="mt-12" style="font-size:12.5px;line-height:2.1">
+          <div class="flex-between"><span class="muted">单题超时</span><b>5 分钟（固定）</b></div>
+          <div class="flex-between"><span class="muted">评分口径</span><b>每题 0~10 分</b></div>
+          <div class="flex-between"><span class="muted">综合评分</span><b>各题均值 × 10</b></div>
+          <div class="flex-between"><span class="muted">断线恢复</span><b>会话级断点续答</b></div>
+          <div class="flex-between"><span class="muted">提前结束</span><b style="text-align:right">已作答题目正常评分，未作答题目计 0 分，按实际作答生成报告</b></div>
+        </div>
+        <div class="route-divider" style="margin:14px 0"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+        <div class="muted" style="font-size:11.5px;line-height:1.9">
+          面试结束后即时生成报告：综合评分、分项评分、逐题反馈、优劣势、知识漏洞与路线推荐。
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="foot-note">
+    <span>智学航线 SkillRoute AI · AI 模拟面试</span>
+    <span>每日配额按服务器本地时间 0 点重置</span>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  /* 登录守卫：未登录跳 login.html?redirect=（requireLogin 由 common.js 提供） */
+  if (typeof requireLogin === 'function' && !requireLogin()) return;
+
+  renderTopNav('interview');
+  DemoPanel.init();
+
+  /* ================= 每日配额（原型本地模拟） ================= */
+  const Quota = {
+    KEY: 'sr-interview-quota',
+    LIMIT: 5,
+    _load() {
+      const today = new Date().toISOString().slice(0, 10);
+      let s = null;
+      try { s = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { s = null; }
+      if (!s || s.date !== today) {
+        s = { date: today, used: 0 };
+        localStorage.setItem(this.KEY, JSON.stringify(s));
+      }
+      return s;
+    },
+    remain() { return Math.max(0, this.LIMIT - this._load().used); },
+    consume() {
+      const s = this._load();
+      if (s.used >= this.LIMIT) return false;
+      s.used += 1;
+      localStorage.setItem(this.KEY, JSON.stringify(s));
+      return true;
+    }
+  };
+
+  /* ================= 面试模板 ================= */
+  const TEMPLATES = [
+    {
+      id: 'tpl-agent-base',
+      name: 'Agent 开发-基础面试',
+      cover: '🧭',
+      direction: 'Agent 开发',
+      stage: '基础奠基',
+      difficulty: '中等',
+      count: 10,
+      dims: ['知识深度', '逻辑表达', '实战经验', '岗位匹配'],
+      follow: '开启 · 1~2 轮',
+      mode: '追问',
+      desc: '覆盖 LLM 基础、RAG、工具调用、记忆与工作流编排的入门级综合面试。'
+    },
+    {
+      id: 'tpl-java-adv',
+      name: 'Java 开发-进阶面试',
+      cover: '☕',
+      direction: 'Java 开发',
+      stage: '进阶',
+      difficulty: '困难',
+      count: 8,
+      dims: ['知识深度', '逻辑表达', '系统设计', '岗位匹配'],
+      follow: '开启 · 2 轮',
+      mode: '追问',
+      desc: '面向有经验候选人的进阶面试：集合、并发、JVM、Spring 生态与分布式基础。'
+    }
+  ];
+
+  const state = {
+    tplId: TEMPLATES[0].id,
+    direction: 'Agent 开发',
+    stage: '基础奠基',
+    difficulty: '中等',
+    count: 10,
+    mode: '追问'
+  };
+
+  /* ================= 模板卡 ================= */
+  function renderTemplates() {
+    /* CORE-02：模板区空态（接入「空数据态」演示开关） */
+    const list = DemoPanel.isEmpty() ? [] : TEMPLATES;
+    if (!list.length) {
+      qs('#tpl-grid').innerHTML = `
+        <div class="empty" style="grid-column:1/-1">
+          ${COMPASS_EMPTY}
+          <div class="empty-title">暂无可用模板</div>
+          <div style="font-size:12.5px">请联系运营配置面试模板</div>
+        </div>`;
+      return;
+    }
+    qs('#tpl-grid').innerHTML = list.map(t => `
+      <div class="tpl-card ${t.id === state.tplId ? 'selected' : ''}" data-tpl="${t.id}">
+        <div class="tpl-check">✓</div>
+        <div class="flex-center gap-8" style="justify-content:flex-start">
+          <div class="route-icon">${t.cover}</div>
+          <div>
+            <div style="font-weight:800;font-size:15px">${t.name}</div>
+            <div class="muted" style="font-size:11.5px">${t.desc}</div>
+          </div>
+        </div>
+        <div class="tpl-meta">
+          <span class="badge badge-cyan">${t.direction}</span>
+          <span class="badge badge-ink">${t.stage}</span>
+          <span class="badge ${t.difficulty === '简单' ? 'badge-green' : t.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${t.difficulty}</span>
+          <span class="badge badge-line">${t.count} 题</span>
+        </div>
+        <div class="tpl-rows">
+          <div class="flex-between"><span class="muted">评分维度</span><b style="text-align:right">${t.dims.join(' / ')}</b></div>
+          <div class="flex-between"><span class="muted">追问策略</span><b>${t.follow}</b></div>
+        </div>
+      </div>`).join('');
+
+    qsa('[data-tpl]').forEach(el => el.addEventListener('click', () => {
+      const t = TEMPLATES.find(x => x.id === el.dataset.tpl);
+      state.tplId = t.id;
+      state.direction = t.direction;
+      state.stage = t.stage;
+      state.difficulty = t.difficulty;
+      state.count = t.count;
+      state.mode = t.mode;
+      syncParamsUI();
+      renderTemplates();
+      Toast.success(`已选择模板「${t.name}」，可在下方微调参数`);
+    }));
+  }
+
+  /* ================= 参数控件 ================= */
+  function bindPills(groupId, key) {
+    const group = qs(groupId);
+    group.addEventListener('click', (e) => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      qsa('.pill', group).forEach(p => p.classList.remove('selected'));
+      pill.classList.add('selected');
+      state[key] = key === 'count' ? Number(pill.dataset.val) : pill.dataset.val;
+    });
+  }
+
+  function syncParamsUI() {
+    qs('#p-direction').value = state.direction;
+    qs('#p-stage').value = state.stage;
+    ['difficulty', 'count', 'mode'].forEach(key => {
+      const map = { difficulty: '#p-difficulty', count: '#p-count', mode: '#p-mode' };
+      qsa('.pill', qs(map[key])).forEach(p => {
+        p.classList.toggle('selected', String(p.dataset.val) === String(state[key]));
+      });
+    });
+  }
+
+  qs('#p-direction').addEventListener('change', (e) => { state.direction = e.target.value; });
+  qs('#p-stage').addEventListener('change', (e) => { state.stage = e.target.value; });
+  bindPills('#p-difficulty', 'difficulty');
+  bindPills('#p-count', 'count');
+  bindPills('#p-mode', 'mode');
+
+  /* ================= 配额展示与创建 ================= */
+  function renderQuota() {
+    const left = Quota.remain();
+    qs('#quota-left').textContent = left;
+    const btn = qs('#btn-create');
+    if (left <= 0) {
+      btn.disabled = true;
+      btn.textContent = '今日配额已用尽';
+    } else {
+      btn.disabled = false;
+      btn.textContent = '创建面试 →';
+    }
+  }
+
+  /* ================= 创建面试（原流程：扣配额 + 清会话 + 写配置） ================= */
+  let retried = false;   /* T-27② 页面级标志：开关开启时首载失败，重试后成功 */
+
+  function doCreate() {
+    /* 配额用尽提前 return：不进 loading */
+    if (Quota.remain() <= 0) {
+      Toast.error('今日配额已用尽，明日 0 点重置');
+      renderQuota();
+      return;
+    }
+    /* CORE-02：模板池为空时不创建（不扣配额、不进 loading） */
+    if (DemoPanel.isEmpty()) {
+      Toast.warning('暂无可用模板，请联系运营配置');
+      return;
+    }
+    btnLoading(qs('#btn-create'), () => {
+      /* T-27② 创建失败演示：开关开启且未重试 → 失败 Toast，不扣配额 */
+      if (DemoPanel.isLoadFail() && !retried) {
+        retried = true;
+        Toast.error('创建面试失败，请重试');
+        return;
+      }
+      /* 成功路径：扣配额 → 写配置 → Toast → 跳面试间（保持原逻辑） */
+      Quota.consume();
+      const tpl = TEMPLATES.find(t => t.id === state.tplId);
+      const config = {
+        tplId: state.tplId,
+        direction: state.direction,
+        stage: state.stage,
+        difficulty: state.difficulty,
+        count: state.count,
+        mode: state.mode,
+        jd: qs('#p-jd').value.trim(),
+        dims: tpl ? tpl.dims : ['知识深度', '逻辑表达', '实战经验', '岗位匹配']
+      };
+      localStorage.setItem('sr-interview-config', JSON.stringify(config));
+      localStorage.removeItem('sr-interview-session');
+      Toast.success(`面试创建成功，已扣除 1 次配额，今日剩余 ${Quota.remain()} 次`);
+      setTimeout(() => { location.href = 'interview-room.html'; }, 600);
+    }, 800);
+  }
+
+  qs('#btn-create').addEventListener('click', () => {
+    if (unfinished) {
+      Confirm.open({
+        title: '开始新面试',
+        body: '将放弃未完成的面试并开始新面试，确定吗？继续可从断点续答。',
+        okText: '开始新面试',
+        onOk: doCreate
+      });
+      return;
+    }
+    doCreate();
+  });
+
+  /* ================= 断线恢复横幅（修复1） ================= */
+  function loadUnfinished() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem('sr-interview-session')); } catch (e) { s = null; }
+    if (!s || s.finished || s.terminated) return null;
+    if (!(s.answered > 0 || s.qIdx > 0 || (s.messages || []).length > 0)) return null;
+    return s;
+  }
+
+  function renderResumeBanner(s) {
+    if (!s) return;
+    let total = s.total;
+    if (!total) {
+      try {
+        const c = JSON.parse(localStorage.getItem('sr-interview-config'));
+        if (c && c.count) total = c.count;
+      } catch (e) {}
+    }
+    const banner = qs('#resume-banner');
+    banner.innerHTML = `
+      <span class="rb-icon">⏱</span>
+      <div class="rb-text">检测到未完成的面试（已完成 ${s.answered || 0}/${total || '—'} 题 · 用时 ${fmtDuration(s.seconds || 0)}）</div>
+      <button class="btn btn-primary btn-sm" id="btn-resume">继续上次面试</button>
+      <button class="btn btn-ghost btn-sm" id="btn-abandon">放弃并开始新面试</button>`;
+    banner.hidden = false;
+    qs('#btn-resume').addEventListener('click', () => { location.href = 'interview-room.html'; });
+    qs('#btn-abandon').addEventListener('click', () => { qs('#btn-create').click(); });
+  }
+
+  /* ================= 配置回填（修复2b） ================= */
+  function applySavedConfig() {
+    let cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem('sr-interview-config')); } catch (e) { cfg = null; }
+    if (!cfg) return;
+
+    /* 模板选中：tplId 精确匹配 → 方向+阶段匹配 → 方向匹配 */
+    let matched = null;
+    if (cfg.tplId) matched = TEMPLATES.find(t => t.id === cfg.tplId) || null;
+    if (!matched && cfg.direction) {
+      matched = TEMPLATES.find(t => t.direction === cfg.direction && t.stage === cfg.stage)
+        || TEMPLATES.find(t => t.direction === cfg.direction)
+        || null;
+    }
+    state.tplId = matched ? matched.id : null;
+
+    /* 方向 / 阶段：仅当值存在于选项中才回填，保持 state 与控件同步 */
+    const dirEl = qs('#p-direction'), stageEl = qs('#p-stage');
+    if (cfg.direction && Array.from(dirEl.options).some(o => o.value === cfg.direction)) {
+      state.direction = cfg.direction;
+    }
+    if (cfg.stage && Array.from(stageEl.options).some(o => o.value === cfg.stage)) {
+      state.stage = cfg.stage;
+    }
+    if (['简单', '中等', '困难'].includes(cfg.difficulty)) state.difficulty = cfg.difficulty;
+    if ([3, 5, 8, 10, 15].includes(Number(cfg.count))) state.count = Number(cfg.count);
+    if (['普通', '追问'].includes(cfg.mode)) state.mode = cfg.mode;
+
+    syncParamsUI();
+    renderTemplates();
+    qs('#prefill-tip').hidden = false;
+  }
+
+  qs('#btn-clear-prefill').addEventListener('click', () => {
+    localStorage.removeItem('sr-interview-config');
+    const d = TEMPLATES[0];
+    state.tplId = d.id;
+    state.direction = d.direction;
+    state.stage = d.stage;
+    state.difficulty = d.difficulty;
+    state.count = d.count;
+    state.mode = d.mode;
+    syncParamsUI();
+    renderTemplates();
+    qs('#prefill-tip').hidden = true;
+    Toast.success('已清除回填配置，恢复默认');
+  });
+
+  /* ================= 启动 ================= */
+  const unfinished = loadUnfinished();
+  renderTemplates();
+  syncParamsUI();
+  renderQuota();
+  applySavedConfig();
+  renderResumeBanner(unfinished);
+  })();
+</script>
+</body>
+</html>

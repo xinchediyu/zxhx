@@ -1,0 +1,31 @@
+# 环境与密钥（防入仓，05 §5.3 拍板 B）
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+target/
+*.jar
+*.class
+
+# Python / uv
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+
+# 日志与临时文件
+*.log
+tmp/
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>B 站课程库 — 管理后台 | 智学航线</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .bv { font-family: Consolas, "Bahnschrift", monospace; letter-spacing: .04em; font-weight: 700; color: var(--ink-2); }
+  .batch-bar {
+    display: none; align-items: center; gap: 12px;
+    padding: 10px 16px; margin-bottom: 12px;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    border-radius: var(--radius); font-size: 13px;
+  }
+  .batch-bar.show { display: flex; }
+  .batch-bar .cnt { font-family: var(--font-num); font-weight: 700; color: var(--cyan-2); }
+  .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-bar .input, .filter-bar .select { height: 36px; width: auto; }
+  .filter-bar .kw { width: 240px; }
+  tr.row-invalid td { background: var(--red-tint); }
+  tr.row-invalid .bv, tr.row-invalid td { color: var(--red); }
+  .wizard-steps { display: flex; gap: 8px; margin-bottom: 16px; }
+  .wizard-step {
+    flex: 1; padding: 9px 12px; border-radius: 6px; text-align: center;
+    border: 1.5px solid var(--line); font-size: 12.5px; color: var(--ink-soft); background: var(--paper-2);
+  }
+  .wizard-step.active { border-color: var(--cyan); background: var(--cyan-tint); color: var(--cyan-2); font-weight: 700; }
+  .wizard-step.done { border-color: var(--green); color: var(--green); }
+  .upload-zone {
+    border: 2px dashed var(--line-strong); border-radius: var(--radius-lg);
+    padding: 28px; text-align: center; background: var(--paper-3); cursor: pointer;
+    transition: all .18s;
+  }
+  .upload-zone:hover { border-color: var(--cyan); background: var(--cyan-tint); }
+  .check-table-wrap { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  .check-table-wrap table.tbl { font-size: 12.5px; }
+  .check-table-wrap .tbl td { padding: 8px 12px; }
+  tr.row-error td { background: var(--red-tint); color: var(--red); }
+  tr.row-warn td { background: var(--amber-tint); color: var(--amber-deep); }
+  .meta-fill { display: flex; gap: 14px; margin-top: 10px; }
+  .meta-cell {
+    flex: 1; border: 1px dashed var(--line-strong); border-radius: 6px;
+    padding: 8px 12px; font-size: 12px; background: var(--paper-3);
+  }
+  .meta-cell b { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+  .meta-cell .v { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+  /* 封面：复用课程详情页本地 SVG（占位），16:9 缩略图 */
+  .bili-cover { width: 76px; height: 43px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); display: block; background: var(--paper-3); }
+  .bili-cover-lg { width: 192px; height: 108px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .meta-cell .v img { margin-top: 2px; }
+</style>
+</head>
+<body>
+<aside id="admin-sidebar"></aside>
+<div class="admin-main">
+  <div id="admin-topbar"></div>
+  <div class="page page-wide">
+    <div class="section-head flex-between">
+      <div>
+        <div class="kicker">Bilibili Library · B 站课程库</div>
+        <h2 class="mt-8">B 站课程入库管理</h2>
+        <p class="muted mt-8" style="font-size:12.5px">
+          以 <b>BV 号为唯一键</b>，支持手工录入与 Excel 批量导入（BR-BILI-01~04）；导入遵循 4.9 通用口径：校验失败整份拒绝、报行号与原因、一行不写入。
+        </p>
+      </div>
+      <div class="flex gap-8">
+        <button class="btn btn-ghost" id="btn-import">⬆ Excel 批量导入</button>
+        <button class="btn btn-primary" id="btn-create">＋ 手工录入</button>
+      </div>
+    </div>
+
+    <div class="notice notice-amber mb-16">
+      <span class="icon">⏱</span>
+      <div>
+        <b>失效检测口径（BR-BILI-05）</b>：定时任务<b>每日批量校验 1 次</b>视频可达性；失效视频<b>后台列表标红提示</b>，学员前台<b>直接隐藏</b>（不展示、不计入路线完成度分母）。
+      </div>
+    </div>
+
+    <!-- 统计卡 -->
+    <div class="stat-grid mb-16" id="bili-stats"></div>
+
+    <!-- 筛选 -->
+    <div class="card card-pad mb-16">
+      <div class="filter-bar">
+        <input class="input kw" id="flt-kw" placeholder="搜索 BV 号 / 名称 / UP 主…">
+        <select class="select" id="flt-status">
+          <option value="">全部状态</option>
+          <option>有效</option><option>失效</option>
+        </select>
+        <select class="select" id="flt-up">
+          <option value="">全部 UP 主</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="flt-reset">重置筛选</button>
+      </div>
+    </div>
+
+    <!-- 批量操作条 -->
+    <div class="batch-bar" id="batch-bar">
+      <span>已选 <span class="cnt" id="sel-cnt">0</span> 项</span>
+      <button class="btn btn-danger btn-sm" id="batch-del">批量删除</button>
+      <button class="link-btn" id="batch-clear">清空勾选</button>
+    </div>
+
+    <!-- 表格 -->
+    <div class="table-wrap" id="bili-table-wrap">
+      <table class="tbl">
+        <thead><tr>
+          <th style="width:38px"><input type="checkbox" id="select-all"></th>
+          <th>BV 号</th><th>名称</th><th>封面</th><th>时长</th><th>UP 主</th><th>状态</th><th>创建时间</th><th>操作</th>
+        </tr></thead>
+        <tbody id="bili-tbody"></tbody>
+      </table>
+    </div>
+    <div id="bili-empty"></div>
+    <div class="pagination" id="bili-pagination"></div>
+
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台原型</span>
+      <span>重复提交幂等防重 · 删除为逻辑删除</span>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+/* ---------- B 站课程库模拟数据 ---------- */
+const BILI = {
+  rows: [
+    { id: 'b1', bv: 'BV1xx411c7mD', name: '大模型基础与提示词工程', cover: '../assets/img/covers/c11.svg', duration: '2:15:30', up: 'AI 学习之路', status: '有效', created: '2026-11-27 09:20' },
+    { id: 'b2', bv: 'BV1sT4y1Q7kA', name: 'Embedding 与向量数据库实战', cover: '../assets/img/covers/c12.svg', duration: '1:48:12', up: '向量检索研究所', status: '有效', created: '2026-11-27 09:15' },
+    { id: 'b3', bv: 'BV1fK4y1t7rN', name: 'RAG 检索增强生成全链路', cover: '../assets/img/covers/c13.svg', duration: '3:02:44', up: 'AI 学习之路', status: '有效', created: '2026-11-27 08:50' },
+    { id: 'b4', bv: 'BV1pL4y1G7VB', name: 'Function Calling 工具调用详解', cover: '../assets/img/covers/c21.svg', duration: '1:22:08', up: 'Agent 工坊', status: '有效', created: '2026-11-26 20:33' },
+    { id: 'b5', bv: 'BV1dM4y1w7uC', name: '多智能体协作模式精讲', cover: '../assets/img/covers/c23.svg', duration: '2:04:51', up: 'Agent 工坊', status: '失效', created: '2026-11-26 15:10' },
+    { id: 'b6', bv: 'BV1nN4y1R7hY', name: '工作流编排与可观测性', cover: '../assets/img/covers/c31.svg', duration: '1:56:27', up: '工程化笔记', status: '有效', created: '2026-11-25 19:42' },
+    { id: 'b7', bv: 'BV1qQ4y1m7zX', name: '模型评测与安全防护', cover: '../assets/img/covers/c32.svg', duration: '2:31:09', up: '工程化笔记', status: '失效', created: '2026-11-25 11:26' },
+    { id: 'b8', bv: 'BV1cC4y1v7jW', name: 'HTML/CSS/JS 核心语法', cover: '../assets/img/covers/c41.svg', duration: '4:12:35', up: '前端小课', status: '有效', created: '2026-11-24 16:08' },
+    { id: 'b9', bv: 'BV1bB4y1n7kP', name: '现代前端框架入门', cover: '../assets/img/covers/c42.svg', duration: '2:47:16', up: '前端小课', status: '有效', created: '2026-11-24 10:55' },
+    { id: 'b10', bv: 'BV1aA4y1c7qE', name: 'RESTful API 与鉴权设计', cover: '../assets/img/covers/c51.svg', duration: '1:39:52', up: '后端老王', status: '有效', created: '2026-11-23 21:14' },
+    { id: 'b11', bv: 'BV1zZ4y1b7dR', name: 'Java 集合框架精讲', cover: '../assets/img/covers/c62.svg', duration: '2:58:03', up: 'Java 进阶营', status: '有效', created: '2026-11-23 14:37' },
+    { id: 'b12', bv: 'BV1yY4y1x7sT', name: '并发编程实战', cover: '../assets/img/covers/c71.svg', duration: '3:26:41', up: 'Java 进阶营', status: '失效', created: '2026-11-22 17:20' }
+  ]
+};
+</script>
+<script>
+/* ---------- 页面初始化 ---------- */
+renderAdminShell('bilibili', 'B 站课程库');
+
+const BV_RE = /^BV[0-9A-Za-z]{10}$/;
+const PAGE_SIZE = 6;
+const st = { page: 1, kw: '', status: '', up: '', sel: new Set() };
+
+function nowStr() { return '2026-11-27 ' + new Date().toTimeString().slice(0, 5); }
+
+function filteredRows() {
+  return BILI.rows.filter(r => {
+    if (st.kw && (r.bv + r.name + r.up).toLowerCase().indexOf(st.kw.toLowerCase()) === -1) return false;
+    if (st.status && r.status !== st.status) return false;
+    if (st.up && r.up !== st.up) return false;
+    return true;
+  });
+}
+
+function renderUpOptions() {
+  const sel = qs('#flt-up');
+  const cur = sel.value;
+  const ups = Array.from(new Set(BILI.rows.map(r => r.up)));
+  sel.innerHTML = '<option value="">全部 UP 主</option>' + ups.map(u => `<option ${u === cur ? 'selected' : ''}>${u}</option>`).join('');
+}
+
+function renderStats() {
+  const total = BILI.rows.length;
+  const valid = BILI.rows.filter(r => r.status === '有效').length;
+  const invalid = total - valid;
+  const today = BILI.rows.filter(r => r.created.indexOf('2026-11-27') === 0).length;
+  qs('#bili-stats').innerHTML = [
+    ['课程总数', total, ''], ['有效', valid, 'cyan'], ['失效', invalid, 'red'], ['今日新增', today, 'amber']
+  ].map(([label, v, color]) => `
+    <div class="card stat-card chart-card">
+      <div class="stat-label">${label}</div>
+      <div class="stat-value ${color}">${v}</div>
+    </div>`).join('');
+}
+
+function render() {
+  renderStats();
+  renderUpOptions();
+  const rows = filteredRows();
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (st.page > pages) st.page = pages;
+  const pageRows = rows.slice((st.page - 1) * PAGE_SIZE, st.page * PAGE_SIZE);
+
+  const wrap = qs('#bili-table-wrap');
+  const emptyHost = qs('#bili-empty');
+  if (total === 0) {
+    wrap.style.display = 'none';
+    renderEmpty(emptyHost, '暂无匹配课程', '试试调整筛选条件，或录入一条 B 站课程',
+      `<div class="flex-center gap-8 mt-8">
+        <button class="btn btn-primary btn-sm" id="empty-create">＋ 手工录入</button>
+        <button class="btn btn-ghost btn-sm" id="empty-import">Excel 导入</button>
+      </div>`);
+    const ec = qs('#empty-create'); if (ec) ec.addEventListener('click', () => openCreateModal());
+    const ei = qs('#empty-import'); if (ei) ei.addEventListener('click', openImportWizard);
+  } else {
+    wrap.style.display = '';
+    emptyHost.innerHTML = '';
+    qs('#bili-tbody').innerHTML = pageRows.map(r => `
+      <tr data-id="${r.id}" class="${r.status === '失效' ? 'row-invalid' : ''}">
+        <td><input type="checkbox" data-row-check data-id="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''}></td>
+        <td class="bv">${r.bv}</td>
+        <td><b>${r.name}</b></td>
+        <td><img class="bili-cover" src="${r.cover}" alt="${r.name}" onerror="this.style.visibility='hidden'"></td>
+        <td class="num">${r.duration}</td>
+        <td class="muted">${r.up}</td>
+        <td><span class="badge ${r.status === '有效' ? 'badge-green' : 'badge-red'}">${r.status}</span></td>
+        <td class="muted num" style="font-size:12px">${r.created}</td>
+        <td style="white-space:nowrap">
+          <button class="link-btn" data-row-act="preview" data-id="${r.id}">预览</button>
+          <button class="link-btn" data-row-act="edit" data-id="${r.id}">编辑</button>
+          <button class="link-btn danger" data-row-act="delete" data-id="${r.id}">删除</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  /* 分页 */
+  let html = `<button class="page-btn" data-p="${st.page - 1}" ${st.page <= 1 ? 'disabled' : ''}>‹</button>`;
+  for (let p = 1; p <= pages; p++) {
+    html += `<button class="page-btn ${p === st.page ? 'active' : ''}" data-p="${p}">${p}</button>`;
+  }
+  html += `<button class="page-btn" data-p="${st.page + 1}" ${st.page >= pages ? 'disabled' : ''}>›</button>`;
+  qs('#bili-pagination').innerHTML = total ? html : '';
+
+  /* 批量条 + 全选 */
+  qs('#batch-bar').classList.toggle('show', st.sel.size > 0);
+  qs('#sel-cnt').textContent = st.sel.size;
+  const all = qs('#select-all');
+  all.checked = pageRows.length > 0 && pageRows.every(r => st.sel.has(r.id));
+  all.indeterminate = pageRows.some(r => st.sel.has(r.id)) && !all.checked;
+}
+
+/* ---------- 筛选 / 分页 / 勾选事件 ---------- */
+qs('#flt-kw').addEventListener('input', (e) => { st.kw = e.target.value.trim(); st.page = 1; render(); });
+qs('#flt-status').addEventListener('change', (e) => { st.status = e.target.value; st.page = 1; render(); });
+qs('#flt-up').addEventListener('change', (e) => { st.up = e.target.value; st.page = 1; render(); });
+qs('#flt-reset').addEventListener('click', () => {
+  st.kw = ''; st.status = ''; st.up = ''; st.page = 1;
+  qs('#flt-kw').value = ''; qs('#flt-status').value = ''; qs('#flt-up').value = '';
+  render();
+  Toast.success('筛选条件已重置');
+});
+
+qs('#bili-pagination').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-p]');
+  if (b && !b.disabled) { st.page = parseInt(b.dataset.p, 10); render(); }
+});
+
+qs('#select-all').addEventListener('change', (e) => {
+  const rows = filteredRows().slice((st.page - 1) * PAGE_SIZE, st.page * PAGE_SIZE);
+  rows.forEach(r => e.target.checked ? st.sel.add(r.id) : st.sel.delete(r.id));
+  render();
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.dataset && e.target.dataset.rowCheck) {
+    e.target.checked ? st.sel.add(e.target.dataset.id) : st.sel.delete(e.target.dataset.id);
+    render();
+  }
+});
+
+qs('#batch-clear').addEventListener('click', () => { st.sel.clear(); render(); });
+
+qs('#batch-del').addEventListener('click', () => {
+  if (st.sel.size === 0) { Toast.warning('请先勾选要操作的条目'); return; }
+  const rows = BILI.rows.filter(r => st.sel.has(r.id));
+  Confirm.open({
+    title: '批量删除',
+    body: `确定删除已勾选的 <b>${rows.length}</b> 条课程吗？删除为逻辑删除，数据保留可恢复。`,
+    okText: '批量删除',
+    danger: true,
+    onOk() {
+      BILI.rows = BILI.rows.filter(r => !st.sel.has(r.id));
+      st.sel.clear();
+      Toast.success('已逻辑删除，数据保留可恢复');
+      render();
+    }
+  });
+});
+
+/* ---------- 行操作：预览 / 编辑 / 删除 ---------- */
+qs('#bili-tbody').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-row-act]');
+  if (!btn) return;
+  const row = BILI.rows.find(r => r.id === btn.dataset.id);
+  if (!row) return;
+  if (btn.dataset.rowAct === 'edit') {
+    openCreateModal(row);
+    return;
+  }
+  if (btn.dataset.rowAct === 'preview') {
+    openModal({
+      title: `预览 · ${row.bv}`,
+      bodyHtml: `
+        <div class="preview-box" style="border:1px solid var(--line);border-radius:var(--radius);background:var(--paper-3);padding:14px 16px;font-size:13px;line-height:1.9">
+          <div><b>BV 号：</b><span class="bv">${row.bv}</span></div>
+          <div><b>名称：</b>${row.name}</div>
+          <div class="mb-8"><b>封面：</b><img class="bili-cover-lg" src="${row.cover}" alt="${row.name}" onerror="this.style.visibility='hidden'"></div>
+          <div><b>时长：</b><span class="num">${row.duration}</span></div>
+          <div><b>UP 主：</b>${row.up}</div>
+          <div><b>状态：</b><span class="badge ${row.status === '有效' ? 'badge-green' : 'badge-red'}">${row.status}</span></div>
+          <div><b>创建时间：</b>${row.created}</div>
+        </div>
+        ${row.status === '失效' ? '<div class="notice notice-red mt-12"><span class="icon">⚠</span><div>该视频已失效：后台标红提示，学员前台直接隐藏。</div></div>' : ''}`
+    });
+    return;
+  }
+  if (btn.dataset.rowAct === 'delete') {
+    Confirm.open({
+      title: '删除课程',
+      body: `确定删除「<b>${row.name}</b>」（<span class="bv">${row.bv}</span>）吗？删除为逻辑删除，数据保留可恢复。`,
+      okText: '删除',
+      danger: true,
+      onOk() {
+        BILI.rows = BILI.rows.filter(r => r.id !== row.id);
+        st.sel.delete(row.id);
+        Toast.success('已逻辑删除，数据保留可恢复');
+        render();
+      }
+    });
+  }
+});
+
+/* ---------- 通用弹窗 ---------- */
+function openModal({ title, bodyHtml, okText = '确定', wide = false, onOk = null }) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal ${wide ? 'modal-wide' : ''}">
+      <div class="modal-head"><div class="modal-title">${title}</div></div>
+      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-act="cancel">取消</button>
+        ${onOk ? `<button class="btn btn-primary" data-act="ok">${okText}</button>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  qs('[data-act="cancel"]', overlay).addEventListener('click', close);
+  const okBtn = qs('[data-act="ok"]', overlay);
+  if (okBtn) okBtn.addEventListener('click', () => { if (onOk(overlay) !== false) close(); });
+  return { overlay, close };
+}
+
+/* ---------- 手工录入 / 编辑弹窗（BR-BILI-01~04；编辑与录入同构，回填可改） ---------- */
+qs('#btn-create').addEventListener('click', () => openCreateModal());
+function openCreateModal(editRow) {
+  const isEdit = !!editRow;
+  const { overlay } = openModal({
+    title: isEdit ? `编辑 · ${editRow.bv}` : '手工录入 B 站课程',
+    okText: isEdit ? '保存' : '入库',
+    bodyHtml: `
+      <div class="form-item" id="fi-bv">
+        <label class="form-label">BV 号<span class="req">*</span></label>
+        <input class="input" id="in-bv" placeholder="格式：BV + 10 位字母数字，如 BV1xx411c7mD" value="${isEdit ? editRow.bv : ''}">
+        <div class="form-hint">失焦自动校验格式；以 BV 号为唯一键，重复入库将被拒绝</div>
+        <div class="form-error">BV 号格式非法，应为 BV + 10 位字母数字</div>
+      </div>
+      <div class="form-item" id="fi-name">
+        <label class="form-label">名称<span class="req">*</span></label>
+        <input class="input" id="in-name" placeholder="请输入课程名称" value="${isEdit ? editRow.name : ''}">
+        <div class="form-error">请输入课程名称</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btn-fetch" type="button">⟳ 自动拉取元数据（封面 / 时长 / UP 主）</button>
+      <div class="meta-fill" id="meta-fill" style="${isEdit ? 'display:flex' : 'display:none'}">
+        <div class="meta-cell"><b>封面</b><input class="input" id="m-cover" placeholder="接口未返回，可手填" value="${isEdit ? editRow.cover : ''}" style="height:32px;font-size:12.5px;margin-top:4px"></div>
+        <div class="meta-cell"><b>时长</b><input class="input" id="m-duration" placeholder="接口未返回，可手填" value="${isEdit ? editRow.duration : ''}" style="height:32px;font-size:12.5px;margin-top:4px"></div>
+        <div class="meta-cell"><b>UP 主</b><input class="input" id="m-up" placeholder="接口未返回，可手填" value="${isEdit ? editRow.up : ''}" style="height:32px;font-size:12.5px;margin-top:4px"></div>
+      </div>
+      <div class="notice notice-cyan mt-16"><span class="icon">💡</span>
+        <div>接口不可用时退回手填（原型以随机模拟拉取成功 / 失败）；元数据非必填，可入库后补充；拉取失败后三格可直接手填。</div>
+      </div>`,
+    onOk(ov) {
+      const bv = qs('#in-bv', ov).value.trim();
+      const name = qs('#in-name', ov).value.trim();
+      let bad = false;
+      if (!BV_RE.test(bv)) { qs('#fi-bv', ov).classList.add('has-error'); qs('#in-bv', ov).classList.add('error'); bad = true; }
+      if (!name) { qs('#fi-name', ov).classList.add('has-error'); qs('#in-name', ov).classList.add('error'); bad = true; }
+      if (bad) { Toast.error('请检查必填项与 BV 号格式'); return false; }
+      if (BILI.rows.some(r => r.bv === bv && (!isEdit || r.id !== editRow.id))) {
+        Toast.error('BV 号已存在，拒绝重复入库');
+        return false;
+      }
+      const cover = qs('#m-cover', ov).value.trim() || (isEdit ? editRow.cover : '../assets/img/covers/c52.svg');
+      const duration = qs('#m-duration', ov).value.trim() || (isEdit ? editRow.duration : '00:00');
+      const up = qs('#m-up', ov).value.trim() || (isEdit ? editRow.up : '待补充');
+      if (isEdit) {
+        editRow.bv = bv;
+        editRow.name = name;
+        editRow.cover = cover;
+        editRow.duration = duration;
+        editRow.up = up;
+        Toast.success('已保存（含手填元数据）');
+      } else {
+        BILI.rows.unshift({
+          id: 'b' + Date.now(), bv, name, cover, duration, up,
+          status: '有效', created: nowStr()
+        });
+        Toast.success('录入成功，已入库');
+      }
+      render();
+    }
+  });
+
+  /* 失焦格式校验 */
+  qs('#in-bv', overlay).addEventListener('blur', (e) => {
+    const v = e.target.value.trim();
+    const fi = qs('#fi-bv', overlay);
+    if (v && !BV_RE.test(v)) { fi.classList.add('has-error'); e.target.classList.add('error'); }
+    else { fi.classList.remove('has-error'); e.target.classList.remove('error'); }
+  });
+  qs('#in-name', overlay).addEventListener('input', () => {
+    qs('#fi-name', overlay).classList.remove('has-error');
+    qs('#in-name', overlay).classList.remove('error');
+  });
+
+  /* 自动拉取元数据（setTimeout 模拟，失败退回手填） */
+  qs('#btn-fetch', overlay).addEventListener('click', () => {
+    const bv = qs('#in-bv', overlay).value.trim();
+    if (!BV_RE.test(bv)) {
+      qs('#fi-bv', overlay).classList.add('has-error');
+      qs('#in-bv', overlay).classList.add('error');
+      Toast.warning('请先填写合法的 BV 号再拉取元数据');
+      return;
+    }
+    const btn = qs('#btn-fetch', overlay);
+    btn.disabled = true;
+    btn.textContent = '拉取中…';
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.textContent = '⟳ 自动拉取元数据（封面 / 时长 / UP 主）';
+      const ok = Math.random() > 0.35;
+      if (ok) {
+        const covers = ['c22.svg', 'c52.svg', 'c61.svg', 'c72.svg', 'c13.svg'];
+        const cover = '../assets/img/covers/' + covers[Math.floor(Math.random() * covers.length)];
+        const mm = String(Math.floor(Math.random() * 80) + 20);
+        const ss = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+        const ups = ['AI 学习之路', 'Agent 工坊', '前端小课', '工程化笔记'];
+        const up = ups[Math.floor(Math.random() * ups.length)];
+        qs('#meta-fill', overlay).style.display = 'flex';
+        qs('#m-cover', overlay).value = cover;
+        qs('#m-duration', overlay).value = `${mm}:${ss}`;
+        qs('#m-up', overlay).value = up;
+        Toast.success('元数据拉取成功');
+      } else {
+        qs('#meta-fill', overlay).style.display = 'flex';
+        Toast.error('接口不可用，请手填');
+        qs('#m-cover', overlay).focus();
+        Toast.info('已切换为手填模式，填写后可入库');
+      }
+    }, 800);
+  });
+}
+
+/* ---------- Excel 批量导入向导（3 步，4.9 口径） ---------- */
+qs('#btn-import').addEventListener('click', openImportWizard);
+function openImportWizard() {
+  const demo = { fileName: '', errorMode: true };
+  const { overlay, close } = openModal({
+    title: 'Excel 批量导入 B 站课程',
+    wide: true,
+    bodyHtml: `
+      <div class="wizard-steps" id="wz-steps">
+        <div class="wizard-step active" data-step="1">① 上传文件</div>
+        <div class="wizard-step" data-step="2">② 校验结果</div>
+        <div class="wizard-step" data-step="3">③ 预览并导入</div>
+      </div>
+      <div id="wz-body"></div>`
+  });
+
+  const demoRows = {
+    error: [
+      { line: 2, bv: 'BV1xx411c7mD', name: '大模型基础', level: '错误', reason: 'BV 号已存在（重复入库）' },
+      { line: 3, bv: 'BV123', name: 'RAG 实战', level: '错误', reason: 'BV 号格式非法（应为 BV + 10 位字母数字）' },
+      { line: 5, bv: 'BV1aa411c7mD', name: '', level: '警告', reason: '名称为空，导入后需补充' },
+      { line: 7, bv: 'BV1bb411c7mD', name: '工具调用精讲', level: '警告', reason: '时长为空，可入库后自动拉取' }
+    ],
+    warn: [
+      { line: 2, bv: 'BV1cc411c7mD', name: 'Agent 记忆管理', level: '警告', reason: '名称为空，导入后需补充' },
+      { line: 3, bv: 'BV1dd411c7mD', name: '多智能体协作', level: '警告', reason: '时长为空，可入库后自动拉取' },
+      { line: 4, bv: 'BV1ee411c7mD', name: '可观测性入门', level: '通过', reason: '—' },
+      { line: 5, bv: 'BV1ff411c7mD', name: '提示词工程进阶', level: '通过', reason: '—' }
+    ]
+  };
+
+  function drawSteps(cur) {
+    qsa('#wz-steps .wizard-step', overlay).forEach(s => {
+      const n = parseInt(s.dataset.step, 10);
+      s.classList.toggle('active', n === cur);
+      s.classList.toggle('done', n < cur);
+    });
+  }
+
+  /* ---- 第 1 步：模板 + 上传 ---- */
+  function step1() {
+    drawSteps(1);
+    qs('#wz-body', overlay).innerHTML = `
+      <div class="flex-between mb-12">
+        <div class="muted" style="font-size:12.5px">表头按<b>列名识别</b>（列序可变）；单次上限 <b>2000 行</b>、文件 <b>≤5MB</b>，超出请分批导入。</div>
+        <button class="btn btn-ghost btn-sm" id="wz-tpl" type="button">⬇ 下载导入模板</button>
+      </div>
+      <div class="upload-zone" id="wz-zone">
+        <div style="font-size:30px">📄</div>
+        <div style="font-weight:700;margin-top:6px">点击选择 Excel 文件（.xlsx / .xls）</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">仅原型演示：文件内容以模拟数据校验，不做真实解析</div>
+        <input type="file" id="wz-file" accept=".xlsx,.xls" style="display:none">
+      </div>
+      <div class="muted mt-8" id="wz-file-name" style="font-size:12.5px"></div>
+      <div class="notice notice-amber mt-16"><span class="icon">⚠</span>
+        <div><b>重复与覆盖口径</b>：B 站课程库重复 BV 号按<b>错误</b>处理、整份拒绝（无"覆盖"选项）；校验失败一行都不写入，修正后重新上传。</div>
+      </div>
+      <div class="form-item mt-16">
+        <label class="form-label">演示场景（原型开关）</label>
+        <label class="checkbox-row"><input type="radio" name="wz-mode" value="error" ${demo.errorMode ? 'checked' : ''}> 含阻断错误（演示"整份拒绝 + 报行号原因"）</label>
+        <label class="checkbox-row mt-8"><input type="radio" name="wz-mode" value="warn" ${!demo.errorMode ? 'checked' : ''}> 仅含警告（演示"警告不阻断 → 预览导入"）</label>
+      </div>
+      <div class="modal-foot" style="padding:8px 0 0">
+        <button class="btn btn-primary" id="wz-next" type="button">下一步：开始校验</button>
+      </div>`;
+
+    qs('#wz-tpl', overlay).addEventListener('click', () => {
+      Toast.success('导入模板已下载（原型模拟）：列名 = BV 号 / 名称 / 封面 / 时长 / UP 主');
+    });
+    const zone = qs('#wz-zone', overlay);
+    const file = qs('#wz-file', overlay);
+    zone.addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const f = file.files[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) {
+        Toast.error('文件超过 5MB，请分批导入');
+        file.value = '';
+        return;
+      }
+      demo.fileName = f.name;
+      qs('#wz-file-name', overlay).innerHTML = `已选择：<b>${f.name}</b>（${(f.size / 1024).toFixed(1)} KB）`;
+      Toast.success('文件已选择，可开始校验');
+    });
+    qsa('input[name="wz-mode"]', overlay).forEach(r => r.addEventListener('change', () => {
+      demo.errorMode = r.value === 'error' && r.checked;
+    }));
+    qs('#wz-next', overlay).addEventListener('click', () => {
+      demo.errorMode = (qs('input[name="wz-mode"]:checked', overlay) || {}).value === 'error';
+      if (!demo.fileName) {
+        demo.fileName = demo.errorMode ? '课程导入-含错误.xlsx' : '课程导入-仅警告.xlsx';
+        qs('#wz-file-name', overlay).innerHTML = `已选择：<b>${demo.fileName}</b>（原型模拟文件）`;
+      }
+      step2();
+    });
+  }
+
+  /* ---- 第 2 步：校验结果明细（错误阻断 / 警告不阻断） ---- */
+  function step2() {
+    drawSteps(2);
+    const rows = demo.errorMode ? demoRows.error : demoRows.warn;
+    const errCnt = rows.filter(r => r.level === '错误').length;
+    const warnCnt = rows.filter(r => r.level === '警告').length;
+    qs('#wz-body', overlay).innerHTML = `
+      ${errCnt
+        ? `<div class="notice notice-red mb-12"><span class="icon">✕</span>
+             <div><b>校验失败，整份拒绝</b>：共 <b>${errCnt}</b> 处阻断错误，一行都不写入。请按行号修正后重新上传。</div></div>`
+        : `<div class="notice notice-amber mb-12"><span class="icon">⚠</span>
+             <div><b>校验通过（含 ${warnCnt} 条警告）</b>：警告不阻断导入，将在预览中提示、确认后可导入。</div></div>`}
+      <div class="check-table-wrap">
+        <table class="tbl">
+          <thead><tr><th>行号</th><th>BV 号</th><th>名称</th><th>级别</th><th>原因</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr class="${r.level === '错误' ? 'row-error' : r.level === '警告' ? 'row-warn' : ''}">
+                <td class="num">第 ${r.line} 行</td>
+                <td class="bv">${r.bv}</td>
+                <td>${r.name || '<span class="muted">（空）</span>'}</td>
+                <td><span class="badge ${r.level === '错误' ? 'badge-red' : r.level === '警告' ? 'badge-amber' : 'badge-green'}">${r.level}</span></td>
+                <td>${r.reason}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="muted mt-8" style="font-size:12px">
+        明细分级：<b style="color:var(--red)">错误</b>（阻断：BV 格式非法 / 重复 / 超出上限）、<b style="color:var(--amber-deep)">警告</b>（不阻断：名称为空等非关键字段缺失）。
+      </div>
+      <div class="modal-foot" style="padding:14px 0 0">
+        <button class="btn btn-ghost" id="wz-re" type="button">重新上传</button>
+        ${errCnt ? '' : '<button class="btn btn-primary" id="wz-next2" type="button">下一步：预览</button>'}
+      </div>`;
+    qs('#wz-re', overlay).addEventListener('click', step1);
+    const n2 = qs('#wz-next2', overlay);
+    if (n2) n2.addEventListener('click', step3);
+  }
+
+  /* ---- 第 3 步：预览 → 确认导入（进度条 + 幂等防重） ---- */
+  function step3() {
+    drawSteps(3);
+    const rows = demoRows.warn;
+    const addRows = rows.filter(r => r.level !== '错误');
+    const warnRows = rows.filter(r => r.level === '警告');
+    qs('#wz-body', overlay).innerHTML = `
+      <div class="notice notice-cyan mb-12"><span class="icon">🔍</span>
+        <div>导入前预览：新增 <b>${addRows.length}</b> 条、警告 <b>${warnRows.length}</b> 条。B 站课程库重复 BV 号按错误处理，<b>无"覆盖"选项</b>。</div>
+      </div>
+      <div class="muted mb-8" style="font-size:12.5px;font-weight:700">新增明细</div>
+      <div class="check-table-wrap">
+        <table class="tbl">
+          <thead><tr><th>行号</th><th>BV 号</th><th>名称</th><th>备注</th></tr></thead>
+          <tbody>
+            ${addRows.map(r => `
+              <tr class="${r.level === '警告' ? 'row-warn' : ''}">
+                <td class="num">第 ${r.line} 行</td>
+                <td class="bv">${r.bv}</td>
+                <td>${r.name || '<span class="muted">（空）</span>'}</td>
+                <td>${r.level === '警告' ? '⚠ ' + r.reason : '正常新增'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="notice notice-amber mt-12"><span class="icon">🛡</span>
+        <div><b>幂等防重</b>：重复提交同一份导入以首次结果为准，不会重复写入。</div>
+      </div>
+      <div id="wz-progress-box" style="display:none" class="mt-16">
+        <div class="flex-between" style="font-size:12px"><span class="muted">导入进度</span><span class="num" id="wz-pct">0%</span></div>
+        <div class="progress-track mt-8"><div class="progress-fill" id="wz-fill" style="width:0%"></div></div>
+      </div>
+      <div class="modal-foot" style="padding:14px 0 0">
+        <button class="btn btn-ghost" id="wz-back" type="button">上一步</button>
+        <button class="btn btn-accent" id="wz-ok" type="button">确认导入</button>
+      </div>`;
+    qs('#wz-back', overlay).addEventListener('click', step2);
+    qs('#wz-ok', overlay).addEventListener('click', () => {
+      const okBtn = qs('#wz-ok', overlay);
+      okBtn.disabled = true;
+      qs('#wz-progress-box', overlay).style.display = 'block';
+      let pct = 0;
+      const timer = setInterval(() => {
+        pct = Math.min(100, pct + 12 + Math.floor(Math.random() * 10));
+        qs('#wz-fill', overlay).style.width = pct + '%';
+        qs('#wz-pct', overlay).textContent = pct + '%';
+        if (pct >= 100) {
+          clearInterval(timer);
+          addRows.forEach((r, i) => BILI.rows.unshift({
+            id: 'bi' + Date.now() + i, bv: r.bv,
+            name: r.name || '（待补充）', cover: '../assets/img/covers/c52.svg', duration: '待拉取', up: '待补充',
+            status: '有效', created: nowStr()
+          }));
+          setTimeout(() => {
+            close();
+            Toast.success(`导入成功，新增 ${addRows.length} 条`);
+            render();
+          }, 350);
+        }
+      }, 180);
+    });
+  }
+
+  step1();
+}
+
+/* ---------- 首次渲染 ---------- */
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模拟考试 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  /* 专注答题布局：自定义顶部条 + 左答题卡 + 主题目区 */
+  .quiz-top {
+    position: sticky; top: 0; z-index: 60;
+    background: rgba(246,242,233,.95); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .quiz-top-inner {
+    max-width: 1180px; margin: 0 auto; height: 62px;
+    display: flex; align-items: center; gap: 22px; padding: 0 24px;
+  }
+  .quiz-layout {
+    max-width: 1180px; margin: 0 auto;
+    display: grid; grid-template-columns: 250px 1fr; gap: 22px;
+    padding: 26px 24px 60px;
+  }
+  .quiz-side { position: sticky; top: 88px; align-self: start; }
+  .timer-num { font-family: var(--font-num); font-size: 19px; font-weight: 700; color: var(--ink); letter-spacing: .05em; }
+  .timer-num.danger { color: var(--red); animation: blink 1s steps(1) infinite; }
+  .q-stem { font-size: 17px; font-weight: 700; line-height: 1.9; }
+  .action-bar {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line-strong);
+  }
+  .kbd {
+    display: inline-block; padding: 1px 7px; border: 1px solid var(--line-strong);
+    border-bottom-width: 2px; border-radius: 4px;
+    font-family: var(--font-num); font-size: 11px; color: var(--ink-soft); background: var(--paper-2);
+  }
+  .ac-item.ac-done { background: var(--cyan-tint); border-color: var(--cyan); color: var(--cyan-2); }
+  /* 结果面板 */
+  .result-hero { display: flex; gap: 30px; align-items: center; }
+  .result-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+  .review-item { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-top: 12px; background: var(--paper-2); }
+  .review-line { font-size: 13px; margin: 5px 0; line-height: 1.8; }
+  .review-explain { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--ink-soft); line-height: 1.9; }
+  .review-explain.open { display: block; animation: rise .25s ease both; }
+  /* 成绩回顾态答题卡四态：未答（灰）+ 当前题（琥珀描边，与练习页一致）（P1-10② / T-34） */
+  .ac-item.ac-un { background: var(--line); border-color: var(--line-strong); color: var(--ink-soft); }
+  .answer-card-review .ac-item.ac-current { outline-color: var(--amber); border-color: var(--cyan); }
+  .answer-card-review .ac-item.ac-correct,
+  .answer-card-review .ac-item.ac-wrong { color: #fff; }
+  /* 统批失败态（P0-08②） */
+  .submit-fail {
+    display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;
+    font-size: 13px; font-weight: 700; color: var(--red);
+    animation: rise .25s ease both;
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶部条 -->
+<div class="quiz-top">
+  <div class="quiz-top-inner">
+    <div class="flex-center gap-8">
+      <div style="font-weight:800;font-size:15px">📝 模拟考试</div>
+      <span class="badge badge-amber">考试模式</span>
+    </div>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">题号进度</span>
+      <b class="num" id="top-progress" style="font-size:15px">1 / 5</b>
+    </div>
+    <div class="flex-center gap-8">
+      <span class="muted" style="font-size:12.5px">剩余时间</span>
+      <span class="timer-num" id="top-timer">15:00</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="btn-fast" title="演示用：直接触发到时自动交卷">⏩ 演示快进</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-accent" id="btn-submit-exam">交卷</button>
+    <button class="btn btn-ghost btn-sm" id="btn-exit">退出考试</button>
+  </div>
+</div>
+
+<div class="quiz-layout" id="exam-layout">
+  <!-- 左：答题卡 -->
+  <aside class="quiz-side" id="exam-side">
+    <div class="card card-pad">
+      <div class="kicker">Answer Card · 答题卡</div>
+      <div class="answer-card-grid mt-12" id="answer-card"></div>
+      <div class="flex gap-12 wrap mt-16" style="font-size:11px">
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;border:1.5px solid var(--line-strong);display:inline-block"></i>未答</span>
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--cyan);display:inline-block"></i>已答</span>
+        <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;border:2px solid var(--cyan);outline:2px solid var(--amber);outline-offset:1px;display:inline-block"></i>当前</span>
+      </div>
+    </div>
+    <div class="card card-pad mt-16">
+      <div class="kicker kicker-amber">Exam · 本场信息</div>
+      <div class="mt-12" style="font-size:12.5px;line-height:2">
+        <div class="flex-between"><span class="muted">实际题量</span><b class="num" id="side-count">5 题</b></div>
+        <div class="flex-between"><span class="muted">限时</span><b class="num" id="side-limit">15 分钟</b></div>
+        <div class="flex-between"><span class="muted">总分</span><b class="num">百分制</b></div>
+        <div class="flex-between"><span class="muted">已答 / 未答</span><b class="num" id="side-stat">0 / 5</b></div>
+      </div>
+      <div class="route-divider" style="margin:14px 0"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+      <div class="muted" style="font-size:11px;line-height:1.9">
+        快捷键：<span class="kbd">←</span><span class="kbd">→</span> 切题 ·
+        客观题 <span class="kbd">Enter</span> 下一题 ·
+        简答题 <span class="kbd">Enter</span> 换行
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右：题目区（交卷后替换为结果面板） -->
+  <main id="exam-main">
+    <div class="card card-pad" id="question-area"></div>
+  </main>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  (function () {
+  if (!requireLogin()) return;
+  DemoPanel.init();
+
+  /* ================= 组卷（演示题库仅 5 题，按实际题量组卷） ================= */
+  let examConfig = { count: 10, subject: '全部学科', stage: '全部阶段', kp: '全部知识点', diff: '全部难度' };
+  try { Object.assign(examConfig, JSON.parse(localStorage.getItem('sr-exam-config')) || {}); } catch (e) {}
+
+  const PAPER = MOCK.questions.slice(0, 5);   /* 演示组卷：前 5 题 */
+  const ACTUAL = PAPER.length;
+  const LIMIT_SEC = ACTUAL * 3 * 60;          /* 限时 = 实际组卷题量 × 3 分钟 */
+  const TOTAL_FULL = PAPER.reduce((s, q) => s + q.score, 0);
+
+  const state = {
+    idx: 0,
+    answers: {},     /* qid -> 客观题选项值 / 简答文本 */
+    results: {},     /* qid -> { score, correct, answered, entered } */
+    seconds: 0,
+    submitted: false,
+    grading: false,  /* 统批中 / 统批失败待重试（P0-08②） */
+    gradeOk: false,  /* 重试后放行走成功统批 */
+    pendingAuto: false  /* 失败前是否为到时自动交卷 */
+  };
+
+  /* ================= 简答 AI 判分（模拟） ================= */
+  function mockAIScore(q, text) {
+    const t = (text || '').trim();
+    const len = t.length;
+    const hits = q.points.filter(p => {
+      const key = p.replace(/[与/和]/g, '').slice(0, 2);
+      return t.includes(key) || t.includes(p.slice(0, 3));
+    });
+    let score;
+    if (len < 12) score = 3;
+    else score = Math.min(9, 4 + hits.length * 1.5 + (len > 40 ? 1 : 0));
+    score = Math.round(score * 10) / 10;
+    return { score, hits, misses: q.points.filter(p => !hits.includes(p)) };
+  }
+
+  /* ================= 倒计时 ================= */
+  function paintTimer() {
+    const el = qs('#top-timer');
+    el.textContent = fmtDuration(LIMIT_SEC - state.seconds);
+    el.classList.toggle('danger', LIMIT_SEC - state.seconds <= 60 && !state.submitted);
+  }
+
+  const timerId = setInterval(() => {
+    if (state.submitted) return;
+    state.seconds++;
+    paintTimer();
+    if (state.seconds >= LIMIT_SEC) {
+      clearInterval(timerId);
+      doSubmit(true);
+    }
+  }, 1000);
+
+  /* ================= 渲染 ================= */
+  function answeredCount() {
+    return PAPER.filter(q => {
+      const a = state.answers[q.id];
+      if (q.type === 'short') return !!(a || '').trim();
+      if (q.type === 'multi') return !!(a || []).length;
+      return a !== undefined;
+    }).length;
+  }
+
+  function render() {
+    renderAnswerCard();
+    renderQuestion();
+    const done = answeredCount();
+    qs('#side-stat').textContent = `${done} / ${ACTUAL - done}`;
+    qs('#top-progress').textContent = `${state.idx + 1} / ${ACTUAL}`;
+    paintTimer();
+  }
+
+  function renderAnswerCard() {
+    qs('#answer-card').innerHTML = PAPER.map((q, i) => {
+      const a = state.answers[q.id];
+      const has = q.type === 'short' ? !!(a || '').trim() : q.type === 'multi' ? !!(a || []).length : a !== undefined;
+      let cls = has ? 'ac-done' : '';
+      if (i === state.idx) cls = 'ac-current';
+      return `<div class="ac-item ${cls}" data-jump="${i}">${i + 1}</div>`;
+    }).join('');
+    qsa('[data-jump]').forEach(el => el.addEventListener('click', () => {
+      state.idx = Number(el.dataset.jump);
+      render();
+    }));
+  }
+
+  function renderQuestion() {
+    const q = PAPER[state.idx];
+    const area = qs('#question-area');
+
+    const meta = `
+      <div class="flex-between wrap gap-12">
+        <div class="flex-center gap-8 wrap">
+          <span class="badge badge-ink">${q.typeText}</span>
+          <span class="badge ${q.difficulty === '简单' ? 'badge-green' : q.difficulty === '中等' ? 'badge-amber' : 'badge-red'}">${q.difficulty}</span>
+          <span class="tag static">🏷 ${q.kp}</span>
+        </div>
+        <span class="num muted" style="font-size:12px">单题满分 ${q.score} 分${q.type === 'short' ? ' · 通过线 6 分，&lt;6 记错入错题本' : ''}</span>
+      </div>`;
+
+    const stem = `<div class="q-stem mt-16"><span class="num" style="color:var(--cyan-2)">Q${state.idx + 1}.</span> ${q.stem}</div>`;
+
+    let body = '';
+    if (q.type === 'judge') body = renderJudge(q);
+    else if (q.type === 'single') body = renderSingle(q);
+    else if (q.type === 'multi') body = renderMulti(q);
+    else body = renderShort(q);
+
+    const actions = `
+      <div class="action-bar">
+        <button class="btn btn-ghost" id="btn-prev" ${state.idx === 0 ? 'disabled' : ''}>← 上一题</button>
+        <div style="flex:1"></div>
+        ${state.idx < ACTUAL - 1
+          ? `<button class="btn btn-primary" id="btn-next">下一题 →</button>`
+          : `<button class="btn btn-accent" id="btn-submit-exam-2">交卷</button>`}
+      </div>`;
+
+    area.innerHTML = meta + stem + `<div class="mt-16">${body}</div>` + actions;
+    bindEvents(q);
+  }
+
+  /* ---- 各题型（考试：只选不判分） ---- */
+  function renderJudge(q) {
+    const val = state.answers[q.id];
+    const opt = (v, label) => `
+      <div class="opt ${val === v ? 'selected' : ''}" data-val="${v}">
+        <div class="opt-key">${v ? '✓' : '✕'}</div><div style="padding-top:2px">${label}</div>
+      </div>`;
+    return opt(true, '对') + opt(false, '错');
+  }
+
+  function renderSingle(q) {
+    const val = state.answers[q.id];
+    return q.options.map((op, i) => `
+      <div class="opt ${val === i ? 'selected' : ''}" data-val="${i}">
+        <div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div>
+      </div>`).join('');
+  }
+
+  function renderMulti(q) {
+    const val = state.answers[q.id] || [];
+    return q.options.map((op, i) => `
+      <div class="opt ${val.includes(i) ? 'selected' : ''}" data-val="${i}">
+        <div class="opt-key">${'ABCDEF'[i]}</div><div style="padding-top:2px">${op}</div>
+      </div>`).join('') + `<div class="muted mt-8" style="font-size:12px">* 多选题：少选按比例得分，错选零分</div>`;
+  }
+
+  function renderShort(q) {
+    const val = state.answers[q.id] || '';
+    return `
+      <textarea class="textarea" id="short-input" rows="6" placeholder="请输入你的作答（考试无重答，Enter 换行）…">${val}</textarea>
+      <div class="notice notice-amber mt-8" style="padding:9px 13px">
+        <span class="icon">⚠</span>
+        <div style="font-size:12px">考试模式简答题<b>无重答</b>：得分 <b>&lt;6 直接记错并进入错题本</b>。</div>
+      </div>`;
+  }
+
+  /* ================= 交互 ================= */
+  function bindEvents(q) {
+    qsa('#question-area .opt').forEach(el => {
+      el.addEventListener('click', () => {
+        const val = el.dataset.val;
+        if (q.type === 'judge') state.answers[q.id] = val === 'true';
+        else if (q.type === 'single') state.answers[q.id] = Number(val);
+        else if (q.type === 'multi') {
+          const arr = state.answers[q.id] || [];
+          const i = Number(val);
+          state.answers[q.id] = arr.includes(i) ? arr.filter(x => x !== i) : [...arr, i];
+        }
+        render();
+      });
+    });
+
+    const shortInput = qs('#short-input');
+    if (shortInput) {
+      shortInput.addEventListener('input', () => { state.answers[q.id] = shortInput.value; });
+    }
+
+    const bind = (id, fn) => { const el = qs(id); el && el.addEventListener('click', fn); };
+    bind('#btn-prev', prevQuestion);
+    bind('#btn-next', nextQuestion);
+    bind('#btn-submit-exam-2', askSubmit);
+  }
+
+  function nextQuestion() {
+    if (state.idx >= ACTUAL - 1) return;
+    state.idx++;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function prevQuestion() {
+    if (state.idx <= 0) return;
+    state.idx--;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ================= 交卷（统一入口：手动 / 到时自动） ================= */
+  function askSubmit() {
+    const un = ACTUAL - answeredCount();
+    Confirm.open({
+      title: '交卷确认',
+      body: un > 0
+        ? `当前还有 <b>${un}</b> 题未作答，未答题计 0 分。确定交卷吗？`
+        : '全部题目已作答，确定交卷吗？交卷后统一批改。',
+      okText: '交卷',
+      onOk: () => doSubmit(false)
+    });
+  }
+
+  /* ---- 错题本联动原因（WrongStore 共享存储） ---- */
+  function examWrongReason(q, r) {
+    if (q.type === 'short') return r.answered ? '考试简答得分低于通过线（<6 分）' : '考试简答未作答，计 0 分';
+    if (!r.answered) return '考试未作答，计 0 分';
+    if (q.type === 'multi') return r.score > 0 ? '考试多选题少选一项，未达通过线' : '考试多选题错选/漏选，按错选零分判错';
+    if (q.type === 'judge') return '考试判断题答错';
+    return '考试单选题答错';
+  }
+
+  function doSubmit(auto) {
+    if (state.submitted || state.grading) return;
+    const btn = qs('#btn-submit-exam');
+    if (btn) btn.dataset.loadingText = '统批中…';
+    /* P0-08② 判分异常演示：统批失败 → 按钮 loading → 失败态 → 重试后成功进入成绩页 */
+    if (DemoPanel.isFailScore() && !state.gradeOk) {
+      state.grading = true;
+      state.pendingAuto = !!auto;
+      btnLoading(btn, () => {
+        Toast.error('统批服务异常，请重试');
+        renderSubmitFail();
+      });
+      return;
+    }
+    /* T-27⑥ 成功统批：同样套按钮 loading，转圈结束后落分进入成绩页 */
+    state.grading = true;
+    state.pendingAuto = !!auto;
+    btnLoading(btn, () => {
+      gradeAndFinish(auto);
+    }, 800);
+  }
+
+  /* 交卷确认位：统批失败态（具体错误文案 + 重试按钮） */
+  function renderSubmitFail() {
+    const btn = qs('#btn-submit-exam');
+    if (!btn) return;
+    btn.style.display = 'none';
+    if (qs('#submit-fail')) return;
+    const box = document.createElement('span');
+    box.id = 'submit-fail';
+    box.className = 'submit-fail';
+    box.innerHTML = `<span>⚠ 统批失败，请重试</span><button class="btn btn-accent btn-sm" id="btn-retry-submit">重试</button>`;
+    btn.parentElement.insertBefore(box, btn);
+    box.querySelector('#btn-retry-submit').addEventListener('click', (e) => {
+      btnLoading(e.currentTarget, () => {
+        box.remove();
+        state.gradeOk = true;
+        gradeAndFinish(state.pendingAuto);
+      });
+    });
+  }
+
+  /* 统批成功：落分记错 + 进入成绩页 */
+  function gradeAndFinish(auto) {
+    state.submitted = true;
+    state.grading = false;
+    clearInterval(timerId);
+
+    /* 统一批改 */
+    PAPER.forEach(q => {
+      const a = state.answers[q.id];
+      let r;
+      if (q.type === 'judge' || q.type === 'single') {
+        const answered = a !== undefined;
+        const correct = answered && a === q.answer;
+        r = { answered, correct, score: correct ? q.score : 0, entered: false };
+      } else if (q.type === 'multi') {
+        const arr = a || [];
+        const answered = arr.length > 0;
+        const hasWrong = arr.some(i => !q.answer.includes(i));
+        const selCorrect = arr.filter(i => q.answer.includes(i)).length;
+        const score = !answered ? 0 : hasWrong ? 0 : Math.round(selCorrect / q.answer.length * q.score * 10) / 10;
+        r = { answered, correct: score >= 6, score, entered: false };
+      } else {
+        const text = (a || '').trim();
+        const answered = text.length > 0;
+        const ai = answered ? mockAIScore(q, text) : { score: 0, hits: [], misses: q.points };
+        r = {
+          answered,
+          correct: ai.score >= 6,
+          score: ai.score,
+          entered: false,   /* 统批后按下述口径记错入本 */
+          ai
+        };
+      }
+      /* 错题本联动：答错（含简答 <6、未作答）入本；答对且在本中连对 +1 */
+      if (!r.correct) {
+        WrongStore.add(q.id, examWrongReason(q, r));
+        r.entered = true;
+      } else if (WrongStore.has(q.id)) {
+        const hit = WrongStore.hit(q.id);
+        if (hit) r.hitInfo = hit;
+      }
+      state.results[q.id] = r;
+    });
+
+    if (auto) Toast.warning('时间到，已自动交卷');
+    renderResultPanel();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---- 结果面板（替换答题区） ---- */
+  function renderResultPanel() {
+    /* 清理统批失败态（若有） */
+    const failBox = qs('#submit-fail');
+    if (failBox) failBox.remove();
+
+    const totalScore = PAPER.reduce((s, q) => s + (state.results[q.id]?.score || 0), 0);
+    const percent = Math.round(totalScore / TOTAL_FULL * 100);
+    const answered = PAPER.filter(q => state.results[q.id]?.answered).length;
+    const correct = PAPER.filter(q => state.results[q.id]?.correct).length;
+    const accuracy = Math.round(correct / ACTUAL * 100);
+    const R = 52;
+
+    const reviewList = PAPER.map((q, i) => {
+      const r = state.results[q.id];
+      const yourAns = (() => {
+        const a = state.answers[q.id];
+        if (!r.answered) return '<span class="muted">未作答</span>';
+        if (q.type === 'judge') return `<b>${a ? '对' : '错'}</b>`;
+        if (q.type === 'single') return `<b>${'ABCDEF'[a]}</b>. ${q.options[a]}`;
+        if (q.type === 'multi') return `<b>${(a || []).map(x => 'ABCDEF'[x]).join('')}</b>. ${(a || []).map(x => q.options[x]).join('、')}`;
+        return `<span style="white-space:pre-wrap">${(a || '').replace(/</g, '&lt;')}</span>`;
+      })();
+      const rightAns = q.type === 'judge' ? `<b>${q.answerText}</b>`
+        : q.type === 'single' ? `<b>${'ABCDEF'[q.answer]}</b>. ${q.options[q.answer]}`
+        : q.type === 'multi' ? `<b>${q.answer.map(x => 'ABCDEF'[x]).join('')}</b>. ${q.answer.map(x => q.options[x]).join('、')}`
+        : `<span style="white-space:pre-wrap">${q.refAnswer.replace(/</g, '&lt;')}</span>`;
+      const scoreBadge = r.score >= q.score
+        ? `<span class="badge badge-green num">${r.score} 分</span>`
+        : r.score > 0
+          ? `<span class="badge badge-amber num">${r.score} 分</span>`
+          : `<span class="badge badge-red num">0 分</span>`;
+      return `
+        <div class="review-item">
+          <div class="flex-between wrap gap-12">
+            <div class="flex-center gap-8 wrap">
+              <b class="num" style="color:var(--cyan-2)">Q${i + 1}.</b>
+              <b style="font-size:13.5px">${q.stem.length > 40 ? q.stem.slice(0, 40) + '…' : q.stem}</b>
+              <span class="badge badge-ink">${q.typeText}</span>
+              ${scoreBadge}
+              ${r.entered ? '<span class="badge badge-red">已记入错题本</span>' : ''}
+              ${r.hitInfo ? `<span class="badge badge-green num">✓ 已纠正 ${r.hitInfo.corrected}/3 次${r.hitInfo.status === '已掌握' ? ' · 已掌握' : ''}</span>` : ''}
+            </div>
+            <button class="link-btn" data-explain="${i}">查看解析 ▾</button>
+          </div>
+          <div class="review-line">你的答案：${yourAns}</div>
+          <div class="review-line">正确答案：${rightAns}</div>
+          <div class="review-explain" id="explain-${i}">
+            <b style="color:var(--ink-2)">📖 解析：</b>${q.explain}
+            ${q.type === 'short' ? `<div class="mt-8"><b style="color:var(--ink-2)">📌 命中要点：</b>${(r.ai?.hits || []).join('、') || '无'}<br><b style="color:var(--ink-2)">📌 遗漏要点：</b>${(r.ai?.misses || []).join('、') || '无'}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    qs('#exam-main').innerHTML = `
+      <div class="card card-pad">
+        <div class="kicker">Result · 考试结果</div>
+        <div class="result-hero mt-16">
+          <div class="ring-wrap">
+            <svg width="120" height="120" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="${R}" fill="none" stroke="#EFE9DA" stroke-width="12"/>
+              <circle cx="60" cy="60" r="${R}" fill="none" stroke="${percent >= 60 ? '#0F8FA8' : '#CE4B34'}" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="${2 * Math.PI * R * percent / 100} ${2 * Math.PI * R}"
+                transform="rotate(-90 60 60)"/>
+            </svg>
+            <div class="ring-label"><div class="ring-num">${percent}</div><div class="ring-unit">百分制总分</div></div>
+          </div>
+          <div style="flex:1">
+            <div style="font-size:15px;font-weight:700">${percent >= 85 ? '优秀' : percent >= 70 ? '良好' : percent >= 60 ? '合格' : '待提升'} · 总得分 ${Math.round(totalScore * 10) / 10} / ${TOTAL_FULL} 分</div>
+            <div class="muted mt-8" style="font-size:12.5px">百分制总分 = 总得分 / 总满分 × 100 · 交卷统批，答错与简答 &lt;6 已记入错题本</div>
+            <div class="result-metrics">
+              <div class="card card-pad stat-card"><div class="stat-label">答题数</div><div class="stat-value cyan">${answered}<span class="unit">/ ${ACTUAL}</span></div></div>
+              <div class="card card-pad stat-card"><div class="stat-label">用时</div><div class="stat-value">${fmtDuration(state.seconds)}</div></div>
+              <div class="card card-pad stat-card"><div class="stat-label">正确率</div><div class="stat-value ${accuracy >= 60 ? 'cyan' : 'red'}">${accuracy}<span class="unit">%</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-pad mt-16">
+        <div class="kicker kicker-amber">Review · 答卷回顾</div>
+        <div class="muted mt-8" style="font-size:12px">每题展示你的答案、正确答案与得分，解析可展开查看。</div>
+        ${reviewList}
+        <div class="flex gap-12 mt-24" style="justify-content:flex-end">
+          <a class="btn btn-ghost" href="wrongbook.html">去错题本复习</a>
+          <a class="btn btn-primary" href="quiz-setup.html">返回刷题配置</a>
+        </div>
+      </div>`;
+
+    /* 解析折叠 */
+    qsa('[data-explain]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = qs('#explain-' + btn.dataset.explain);
+        const open = box.classList.toggle('open');
+        btn.textContent = open ? '收起解析 ▴' : '查看解析 ▾';
+      });
+    });
+
+    /* 左侧卡：成绩摘要（上）+ 保留答题卡四态判色与图例（P1-10②） */
+    qs('#exam-side').innerHTML = `
+      <div class="card card-pad">
+        <div class="kicker">Score · 成绩摘要</div>
+        <div class="mt-12" style="font-size:12.5px;line-height:2.1">
+          <div class="flex-between"><span class="muted">百分制总分</span><b class="num" style="font-size:16px;color:var(--cyan-2)">${percent} 分</b></div>
+          <div class="flex-between"><span class="muted">答题数</span><b class="num">${answered} / ${ACTUAL}</b></div>
+          <div class="flex-between"><span class="muted">正确 / 错误</span><b class="num">${correct} / ${ACTUAL - correct}</b></div>
+          <div class="flex-between"><span class="muted">用时</span><b class="num">${fmtDuration(state.seconds)}</b></div>
+        </div>
+      </div>
+      <div class="card card-pad mt-16 answer-card-review">
+        <div class="kicker">Answer Card · 答题卡</div>
+        <div class="answer-card-grid mt-12" id="answer-card">${reviewCardHtml()}</div>
+        <div class="flex gap-12 wrap mt-16" style="font-size:11px">
+          <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--green);display:inline-block"></i>正确</span>
+          <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--red);display:inline-block"></i>错误</span>
+          <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;background:var(--line);border:1.5px solid var(--line-strong);display:inline-block"></i>未答</span>
+          <span class="flex-center gap-8"><i style="width:11px;height:11px;border-radius:3px;border:2px solid var(--cyan);outline:2px solid var(--amber);outline-offset:1px;display:inline-block"></i>当前</span>
+        </div>
+      </div>`;
+
+    qs('#btn-submit-exam').style.display = 'none';
+  }
+
+  /* 成绩回顾态答题卡：正确（绿）/ 错误（红）/ 未答（灰）/ 当前题（琥珀描边，与练习页一致） */
+  function reviewCardHtml() {
+    return PAPER.map((q, i) => {
+      const r = state.results[q.id];
+      const cls0 = !r || !r.answered ? 'ac-un' : (r.correct ? 'ac-correct' : 'ac-wrong');
+      const cls = i === state.idx ? cls0 + ' ac-current' : cls0;
+      return `<div class="ac-item ${cls}">${i + 1}</div>`;
+    }).join('');
+  }
+
+  /* ---- 退出 / 快捷键 ---- */
+  qs('#btn-exit').addEventListener('click', () => {
+    Confirm.open({
+      title: '退出考试',
+      body: '退出后本场作答将不保存、不产生成绩。确定退出吗？',
+      okText: '退出考试',
+      danger: true,
+      onOk() {
+        clearInterval(timerId);
+        Toast.success('已退出模拟考试');
+        setTimeout(() => location.href = 'quiz-setup.html', 400);
+      }
+    });
+  });
+
+  qs('#btn-submit-exam').addEventListener('click', askSubmit);
+  qs('#btn-fast').addEventListener('click', () => {
+    state.seconds = LIMIT_SEC;
+    paintTimer();
+    doSubmit(true);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (state.submitted) return;
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') prevQuestion();
+    else if (e.key === 'ArrowRight') nextQuestion();
+    else if (e.key === 'Enter') nextQuestion();
+  });
+
+  /* ---- 启动：题量不足提示 + 渲染 ---- */
+  render();
+  if (examConfig.count && examConfig.count !== ACTUAL) {
+    Toast.warning(`题库不足：原选 ${examConfig.count} 题，已按实际题量 ${ACTUAL} 题组卷`);
+  }
+  qs('#side-count').textContent = ACTUAL + ' 题';
+  qs('#side-limit').textContent = (LIMIT_SEC / 60) + ' 分钟';
+  })();
+</script>
+</body>
+</html>

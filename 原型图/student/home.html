@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>首页 — 智学航线 SkillRoute AI</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .home-hero {
+    background: var(--ink); color: var(--paper);
+    border-radius: var(--radius-lg); padding: 38px 42px;
+    position: relative; overflow: hidden;
+  }
+  .home-hero::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(246,242,233,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(246,242,233,.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .home-hero h1 { font-size: 30px; position: relative; }
+  .home-hero .sub { color: rgba(246,242,233,.75); margin-top: 10px; font-size: 15px; position: relative; }
+  .hero-stats { display: flex; gap: 34px; margin-top: 26px; position: relative; }
+  .hero-stat .v { font-family: var(--font-num); font-size: 30px; font-weight: 700; color: var(--amber); }
+  .hero-stat .l { font-size: 12px; color: rgba(246,242,233,.65); letter-spacing: .1em; }
+  .hero-cta { position: absolute; right: 42px; top: 50%; transform: translateY(-50%); }
+  .two-col { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; margin-top: 18px; }
+  .route-mini { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px dashed var(--line); }
+  .route-mini:last-child { border-bottom: none; }
+  .route-icon {
+    width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0;
+    background: var(--cyan-tint); border: 1.5px dashed var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .rec-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+  .rec-item:last-child { border-bottom: none; }
+  .rec-reason { font-size: 11.5px; color: var(--amber-deep); font-weight: 700; }
+  .lock-overlay {
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius);
+    padding: 30px; text-align: center; background: rgba(255,253,248,.6);
+  }
+  .interview-item { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 1px dashed var(--line); }
+  .interview-item:last-child { border-bottom: none; }
+  /* 新手引导 */
+  .guide-steps { display: flex; gap: 14px; margin-top: 8px; }
+  .guide-step {
+    flex: 1; padding: 16px 14px; text-align: center;
+    border: 1.5px solid var(--line); border-radius: var(--radius);
+  }
+  .guide-step .n {
+    width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 10px;
+    background: var(--ink); color: var(--paper); font-family: var(--font-num);
+    display: flex; align-items: center; justify-content: center; font-weight: 700;
+  }
+  .guide-step h4 { font-size: 13.5px; margin-bottom: 5px; }
+  .guide-step p { font-size: 11.5px; color: var(--ink-soft); line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<nav id="top-nav"></nav>
+
+<div class="page" id="home-root"></div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/mock-data.js"></script>
+<script>
+  renderTopNav('home');
+
+  /* ---------- 视图渲染（访客 / 登录态 / 空态） ---------- */
+  function render() {
+    const logged = Auth.isLogged();
+    const empty = DemoPanel.isEmpty();
+    const auth = Auth.get();
+    const root = qs('#home-root');
+
+    /* ---- Hero ---- */
+    const hero = `
+      <section class="home-hero rise">
+        <div class="kicker" style="color:var(--amber)">${logged ? 'Welcome Aboard · 欢迎回来' : 'Guest Voyage · 访客浏览'}</div>
+        <h1 class="mt-12">${logged ? `${auth.name}，继续你的学习航线` : '规划你的学习航线'}</h1>
+        <div class="sub">${logged
+          ? '今天也要沿着航线前进。你的「Agent 开发」路线已航行 25%。'
+          : '「学 → 练 → 测 → 评 → 荐」完整学习闭环，注册后开启个性化学习之旅。'}</div>
+        <div class="hero-stats">
+          <div class="hero-stat"><div class="v">${logged ? '25%' : '3'}</div><div class="l">${logged ? '在学路线进度' : '精品学习路线'}</div></div>
+          <div class="hero-stat"><div class="v">${logged ? '128' : '60+'}</div><div class="l">${logged ? '累计刷题' : '配套题库题目'}</div></div>
+          <div class="hero-stat"><div class="v">${logged ? '3' : 'AI'}</div><div class="l">${logged ? '模拟面试场次' : '模拟面试官'}</div></div>
+        </div>
+        ${logged ? '' : `
+        <div class="hero-cta">
+          <a class="btn btn-accent btn-lg" href="register.html">立即注册 →</a>
+        </div>`}
+      </section>`;
+
+    /* ---- 个性化区块（访客 = 登录后可见引导） ---- */
+    const lockBlock = (title, desc) => `
+      <div class="lock-overlay">
+        <div class="muted" style="font-size:13px;font-weight:700;color:var(--ink-2)">🔒 ${title}</div>
+        <div class="muted mt-8" style="font-size:12px">${desc}</div>
+        <a class="btn btn-primary btn-sm mt-12" href="login.html?redirect=home.html">登录后可见</a>
+      </div>`;
+
+    /* 继续学习 */
+    const continueBlock = empty
+      ? renderEmptyHTML('还没有学习记录', '选择一条学习路线，开启你的第一次航行', '<a class="btn btn-primary btn-sm mt-8" href="routes.html">去选路线</a>')
+      : `
+      <div class="card card-pad">
+        <div class="flex-between">
+          <div>
+            <div class="kicker">Continue · 继续学习</div>
+            <h3 class="mt-8">Agent 开发 · 阶段二「核心能力」</h3>
+            <div class="muted mt-8" style="font-size:12.5px">上次学到：Function Calling 与工具调用</div>
+          </div>
+          <a class="btn btn-primary" href="course-detail.html">继续学习 →</a>
+        </div>
+        <div class="mt-16">
+          <div class="flex-between" style="font-size:12px">
+            <span class="muted">路线总进度</span>
+            <span class="num" style="font-weight:700;color:var(--cyan-2)">2 / 8 门课程 · 25%</span>
+          </div>
+          <div class="progress-track mt-8"><div class="progress-fill" style="width:25%"></div></div>
+        </div>
+      </div>`;
+
+    /* 在学路线进度 */
+    const progressBlock = empty ? renderEmptyHTML('暂无在学路线', '加入路线后这里会展示进度概览') : `
+      <div class="card card-pad">
+        <div class="kicker">Progress · 学习进度概览</div>
+        <div class="mt-12">
+          <div class="route-mini">
+            <div class="route-icon">🧭</div>
+            <div style="flex:1">
+              <div class="flex-between"><b style="font-size:13.5px">Agent 开发</b><span class="num" style="font-size:12.5px;color:var(--cyan-2);font-weight:700">25%</span></div>
+              <div class="progress-track mt-8"><div class="progress-fill" style="width:25%"></div></div>
+            </div>
+          </div>
+          <div class="route-mini">
+            <div class="route-icon">🌐</div>
+            <div style="flex:1">
+              <div class="flex-between"><b style="font-size:13.5px">AI 全栈开发</b><span class="num" style="font-size:12.5px;color:var(--cyan-2);font-weight:700">25%</span></div>
+              <div class="progress-track mt-8"><div class="progress-fill" style="width:25%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    /* 待复习错题 + 今日复习提醒（P1） */
+    const wrongBlock = empty ? renderEmptyHTML('暂无错题', '刷题答错的题目会自动进入错题本') : `
+      <div class="card card-pad">
+        <div class="kicker">Review · 待复习错题</div>
+        <div class="flex-between mt-12">
+          <div>
+            <div class="stat-value amber">4 <span class="unit">道待复习</span></div>
+            <div class="stat-foot">其中 2 道高频易错（错误 ≥3 次）</div>
+          </div>
+          <a class="btn btn-accent btn-sm" href="wrongbook.html">去复习</a>
+        </div>
+        <div class="notice notice-amber mt-16" style="padding:10px 13px">
+          <span class="icon">⏰</span>
+          <div><b>建议今日复习</b>（P1 · 固定间隔 3 天）<br>
+          <span style="font-size:12px">「提示词注入与防护」已 3 天未复习，建议今天巩固。</span></div>
+        </div>
+      </div>`;
+
+    /* 近期面试 */
+    const interviewBlock = empty ? renderEmptyHTML('暂无面试记录', '发起 AI 模拟面试，检验你的技能掌握度', '<a class="btn btn-primary btn-sm mt-8" href="interview-create.html">发起面试</a>') : `
+      <div class="card card-pad">
+        <div class="flex-between">
+          <div class="kicker">Interview · 近期面试</div>
+          <a class="link-btn" href="interview-records.html">全部记录 →</a>
+        </div>
+        <div class="mt-12">
+          ${MOCK.interviews.map(i => `
+            <div class="interview-item">
+              <div>
+                <b style="font-size:13px">${i.direction}</b>
+                <span class="badge badge-ink" style="margin-left:6px">${i.difficulty}</span>
+                <div class="muted num" style="font-size:11px;margin-top:3px">${i.date} · ${i.count} 题 · ${i.duration}</div>
+              </div>
+              <div class="flex-center gap-12">
+                <span class="num" style="font-size:20px;font-weight:700;color:${i.score >= 85 ? 'var(--green)' : i.score >= 70 ? 'var(--amber-deep)' : 'var(--red)'}">${i.score}</span>
+                <a class="btn btn-ghost btn-sm" href="interview-report.html">查看报告</a>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+
+    /* 轻推荐 */
+    const recBlock = empty ? renderEmptyHTML('暂无推荐', '学习、刷题后这里会出现个性化推荐') : `
+      <div class="card card-pad">
+        <div class="kicker">Recommend · 轻推荐</div>
+        <div class="mt-12">
+          ${MOCK.lightRecs.map(r => `
+            <div class="rec-item">
+              <div class="route-icon" style="width:38px;height:38px;font-size:16px">${r.type === '课程' ? '📺' : '✏️'}</div>
+              <div style="flex:1">
+                <div class="rec-reason">${r.reason}</div>
+                <b style="font-size:13px">${r.title}</b>
+                <span class="badge badge-cyan" style="margin-left:6px">${r.type}</span>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="${r.to}">去学习</a>
+            </div>`).join('')}
+        </div>
+        <div class="muted mt-8" style="font-size:11px">* 规则推荐兜底：错题知识点 → 对应课程 / 练习</div>
+      </div>`;
+
+    root.innerHTML = `
+      ${hero}
+
+      <section class="mt-32">
+        <div class="section-head">
+          <div class="kicker">Overview · 学习概览</div>
+          <h2>${logged ? '你的学习甲板' : '个性化区块（登录后可见）'}</h2>
+        </div>
+        ${logged ? `
+          <div class="two-col">
+            <div class="flex" style="flex-direction:column;gap:18px">
+              ${continueBlock}
+              ${progressBlock}
+            </div>
+            <div class="flex" style="flex-direction:column;gap:18px">
+              ${wrongBlock}
+              ${interviewBlock}
+            </div>
+          </div>
+          <div class="mt-18">${recBlock}</div>
+        ` : `
+          <div class="two-col">
+            ${lockBlock('继续学习 / 学习进度', '登录后可一键回到上次学习的路线与课程')}
+            ${lockBlock('待复习错题 / 近期面试 / 轻推荐', '登录后查看你的错题、面试报告与个性化推荐')}
+          </div>
+        `}
+      </section>
+
+      <!-- 访客：路线速览（只读） -->
+      ${logged ? '' : `
+      <section class="mt-32">
+        <div class="section-head">
+          <div class="kicker kicker-amber">Routes · 学习路线速览</div>
+          <h2>热门学习路线（只读浏览）</h2>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
+          ${MOCK.routes.map((r, idx) => `
+            <a class="card card-pad card-hover rise rise-d${idx + 1}" href="route-detail.html" style="color:var(--ink)">
+              <div style="font-size:30px">${r.cover}</div>
+              <h3 class="mt-8">${r.name}</h3>
+              <div class="muted mt-8" style="font-size:12.5px;line-height:1.7">${r.desc}</div>
+              <div class="flex-between mt-16">
+                <span class="badge badge-cyan num">${r.stages.length} 个阶段</span>
+                <span class="muted num" style="font-size:11.5px">${r.students} 人在学</span>
+              </div>
+            </a>`).join('')}
+        </div>
+      </section>`}
+
+      <div class="foot-note">
+        <span>智学航线 SkillRoute AI · 交互原型</span>
+        <span>提示：右下角「原型演示」可切换访客 / 登录态 / 空数据态</span>
+      </div>`;
+  }
+
+  function renderEmptyHTML(title, desc, action = '') {
+    return `<div class="card card-pad">${renderEmptyCardInner(title, desc, action)}</div>`;
+  }
+  function renderEmptyCardInner(title, desc, action) {
+    return `
+      <div class="empty">
+        ${COMPASS_EMPTY}
+        <div class="empty-title">${title}</div>
+        <div style="font-size:12.5px">${desc}</div>
+        ${action}
+      </div>`;
+  }
+
+  /* ---------- 新手引导（P1 · FR-HOME-06） ---------- */
+  function openGuide() {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <div class="kicker">Onboarding · 新手引导</div>
+          <div class="modal-title mt-8">三步开启你的学习航线</div>
+        </div>
+        <div class="modal-body">
+          <div class="guide-steps">
+            <div class="guide-step"><div class="n">1</div><h4>选择技术方向</h4><p>挑选一条学习路线，系统为你编排阶段与课程</p></div>
+            <div class="guide-step"><div class="n">2</div><h4>开始刷题练习</h4><p>按知识点练习，暴露薄弱点、沉淀错题本</p></div>
+            <div class="guide-step"><div class="n">3</div><h4>AI 面试检验</h4><p>模拟真实面试拿反馈，报告驱动精准提升</p></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-act="skip">跳过引导</button>
+          <button class="btn btn-primary" data-act="start">开始学习</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    qs('[data-act="skip"]', overlay).addEventListener('click', () => {
+      close(); localStorage.setItem('sr-guide-done', '1'); Toast.success('已跳过引导，可从演示面板重播');
+    });
+    qs('[data-act="start"]', overlay).addEventListener('click', () => {
+      close(); localStorage.setItem('sr-guide-done', '1'); location.href = 'routes.html';
+    });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  }
+  window.SROpenGuide = openGuide;
+
+  /* ---------- 供演示面板调用的刷新 ---------- */
+  window.SRRefresh = () => {
+    renderTopNav('home');
+    render();
+    const authSwitch = qs('#demo-auth');
+    if (authSwitch) authSwitch.checked = Auth.isLogged();
+  };
+
+  /* 首次进入：首屏骨架 + 失败重试（T-27①）；SRRefresh / 交互后仍直接 render */
+  withListLoading(qs('#home-root'), render, 400, { failFirst: true });
+  /* 首次进入弹出新手引导（P1 · 仅已登录学员首次进入弹出，访客不自动弹） */
+  if (Auth.isLogged() && !localStorage.getItem('sr-guide-done')) setTimeout(openGuide, 600);
+
+  DemoPanel.init();
+</script>
+</body>
+</html>
