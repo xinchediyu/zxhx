@@ -29,3 +29,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
+
+# E2E 联调截图（本地证据，不入仓）
+web/e2e_shots/

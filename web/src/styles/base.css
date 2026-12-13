@@ -1,0 +1,14 @@
+/* 双端基础样式骨架（阶段 2 按原型细化双端主题，02 §5.1 styles/） */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background-color: #f5f7fa;
+}
