@@ -54,17 +54,4 @@ studentHttp.interceptors.response.use(
   }
 )
 
-/** A1 登录态接口（04 C-A1-02/03/04） */
-export function login(data) {
-  return studentHttp.post('/student/auth/login', data)
-}
-
-export function logout() {
-  return studentHttp.post('/student/auth/logout')
-}
-
-export function fetchProfile() {
-  return studentHttp.get('/student/profile')
-}
-
 export default studentHttp

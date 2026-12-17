@@ -1,10 +1,10 @@
 <template>
   <div class="login-page">
     <el-card class="login-card">
-      <h2 class="title">智学航线 · 后台登录</h2>
+      <h2 class="title">智学航线 · 学员登录</h2>
       <el-form :model="form" @submit.prevent="onSubmit">
         <el-form-item>
-          <el-input v-model="form.username" placeholder="账号" size="large" />
+          <el-input v-model="form.username" placeholder="用户名" size="large" />
         </el-form-item>
         <el-form-item>
           <el-input
@@ -20,7 +20,7 @@
           登 录
         </el-button>
       </el-form>
-      <p class="hint">演示账号：admin / 123456（ops 为强制改密演示）</p>
+      <p class="hint">演示账号：stu_demo / 123456</p>
     </el-card>
   </div>
 </template>
@@ -29,23 +29,23 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useAdminStore } from '../../stores/admin'
+import { useStudentStore } from '@/stores/student'
 
 const router = useRouter()
-const store = useAdminStore()
+const store = useStudentStore()
 const loading = ref(false)
 const form = reactive({ username: '', password: '' })
 
 async function onSubmit() {
   if (!form.username || !form.password) {
-    ElMessage.warning('请输入账号和密码')
+    ElMessage.warning('请输入用户名和密码')
     return
   }
   loading.value = true
   try {
     await store.login(form.username, form.password)
     ElMessage.success('登录成功')
-    router.push('/admin/dashboard')
+    router.push('/student/home')
   } catch (err) {
     ElMessage.error(err.message || '登录失败')
   } finally {
@@ -60,7 +60,7 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #303133 0%, #606266 100%);
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
 }
 .login-card {
   width: 380px;

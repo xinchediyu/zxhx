@@ -21,7 +21,7 @@
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useStudentStore } from '../../stores/student'
+import { useStudentStore } from '@/stores/student'
 
 const router = useRouter()
 const store = useStudentStore()

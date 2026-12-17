@@ -1,4 +1,32 @@
-/* 双端基础样式骨架（阶段 2 按原型细化双端主题，02 §5.1 styles/） */
+/* 双端基础样式：设计变量与底色对齐原型图（航海图设计系统）
+   权威来源：原型图/assets/css/style.css 的 :root 与 body，双端共享取色 */
+:root {
+  --paper: #f6f2e9;
+  --paper-2: #fffdf8;
+  --paper-3: #efe9da;
+  --ink: #12283f;
+  --ink-2: #1e3e5c;
+  --ink-soft: #5a6e80;
+  --line: #dcd5c2;
+  --line-strong: #c3b99f;
+  --cyan: #0f8fa8;
+  --cyan-2: #0b6e83;
+  --cyan-tint: rgba(15, 143, 168, 0.1);
+  --amber: #e39b2d;
+  --amber-deep: #b97a18;
+  --amber-tint: rgba(227, 155, 45, 0.14);
+  --red: #ce4b34;
+  --red-tint: rgba(206, 75, 52, 0.12);
+  --green: #2f8a5f;
+  --green-tint: rgba(47, 138, 95, 0.12);
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 1px 2px rgba(18, 40, 63, 0.06), 0 6px 16px -8px rgba(18, 40, 63, 0.12);
+  --shadow-lg: 0 2px 4px rgba(18, 40, 63, 0.08), 0 24px 48px -16px rgba(18, 40, 63, 0.22);
+  --font: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', sans-serif;
+  --font-num: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -9,6 +37,17 @@ body,
   margin: 0;
   padding: 0;
   height: 100%;
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background-color: #f5f7fa;
+  font-family: var(--font);
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgba(15, 143, 168, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 143, 168, 0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* a 标签去默认样式（对齐原型：无下划线，色随上下文） */
+a {
+  text-decoration: none;
+  color: inherit;
 }

@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import studentRoutes from './student'
-import adminRoutes from './admin'
+import studentRoutes from '@/router/student'
+import adminRoutes from '@/router/admin'
 
 // 双端路由（02 §5.1：student/admin 前缀分组；hash 模式免 Nginx fallback 配置）
 const router = createRouter({
@@ -13,8 +13,11 @@ const router = createRouter({
   ],
 })
 
-// 登录守卫：按端别独立校验（D3 双 token 分离）
+// 全局前置：标签标题按端区分（主人 2026-12-17 定，如图「智学航线 管理端 / 学员端」）
 router.beforeEach((to) => {
+  document.title = to.path.startsWith('/admin') ? '智学航线 管理端' : '智学航线 学员端'
+
+  // 登录守卫：按端别独立校验（D3 双 token 分离）
   if (!to.meta.requiresAuth) {
     return true
   }

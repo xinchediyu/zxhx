@@ -4,7 +4,6 @@
       <template #header>
         <div class="card-header">
           <span>后台首页（占位，阶段 2 迁移 B9 看板）</span>
-          <el-button type="danger" plain @click="onLogout">退出登录</el-button>
         </div>
       </template>
       <el-descriptions v-if="store.user" :column="1" border>
@@ -26,34 +25,15 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { useAdminStore } from '../../stores/admin'
+import { useAdminStore } from '@/stores/admin'
 
-const router = useRouter()
+// 权限数据由布局顶栏统一 loadMe（layout.vue），此处只做展示
 const store = useAdminStore()
-
-onMounted(async () => {
-  try {
-    await store.loadMe()
-  } catch (err) {
-    ElMessage.error(err.message || '加载失败')
-  }
-})
-
-async function onLogout() {
-  await store.logout()
-  ElMessage.success('已退出')
-  router.push('/admin/login')
-}
 </script>
 
 <style scoped>
 .dashboard-page {
   max-width: 720px;
-  margin: 40px auto;
-  padding: 0 16px;
 }
 .card-header {
   display: flex;

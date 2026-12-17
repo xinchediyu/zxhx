@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login as apiLogin, logout as apiLogout, fetchProfile } from '../api/student'
+import { login as apiLogin, logout as apiLogout, fetchProfile } from '@/api/student/auth'
 
 /**
  * C 端会话 store（D3：与后台会话完全独立）。

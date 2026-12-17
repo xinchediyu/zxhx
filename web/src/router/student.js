@@ -1,5 +1,5 @@
-import StudentLogin from '../views/student/login.vue'
-import StudentHome from '../views/student/home.vue'
+import StudentLogin from '@/views/student/login/login.vue'
+import StudentHome from '@/views/student/layout/home.vue'
 
 // C 端路由（A1~A10 页面随阶段 2 批次逐步补齐）
 export default [

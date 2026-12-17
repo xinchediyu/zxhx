@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login as apiLogin, logout as apiLogout, fetchMe } from '../api/admin'
+import { login as apiLogin, logout as apiLogout, fetchMe } from '@/api/admin/auth'
 
 /**
  * B 端会话 store（D3：双端 token 分离）。

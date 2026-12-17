@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <!-- 智学航线罗盘 logo（取自原型 COMPASS_MARK，墨蓝底适配标签页） -->
+  <rect width="40" height="40" rx="8" fill="#12283F"/>
+  <circle cx="20" cy="20" r="14" stroke="#F6F2E9" stroke-width="2"/>
+  <circle cx="20" cy="20" r="7.5" stroke="#0F8FA8" stroke-width="1.4" stroke-dasharray="2.6 2.2"/>
+  <path d="M20 8V12M20 28V32M8 20H12M28 20H32" stroke="#F6F2E9" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20 13.5L23.2 20L20 26.5L16.8 20L20 13.5Z" fill="#E39B2D" stroke="#E39B2D" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="20" cy="20" r="2.2" fill="#F6F2E9"/>
+</svg>
