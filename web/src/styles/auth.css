@@ -1,0 +1,261 @@
+/* 双端登录页公共样式：移植原型 原型图/assets/css/style.css 的 auth 布局与表单体系
+   权威来源：原型图/admin|student/login.html + assets/css/style.css；取色用 base.css 变量 */
+
+/* ---------- 工具类（登录页用到的最小子集） ---------- */
+.muted {
+  color: var(--ink-soft);
+}
+.mt-8 {
+  margin-top: 8px;
+}
+.mt-12 {
+  margin-top: 12px;
+}
+.mt-16 {
+  margin-top: 16px;
+}
+.mt-24 {
+  margin-top: 24px;
+}
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gap-8 {
+  gap: 8px;
+}
+
+/* ---------- 章节小标（航线虚线 + 编号感） ---------- */
+.kicker {
+  font-family: var(--font-num);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--cyan-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kicker::before {
+  content: "";
+  width: 26px;
+  border-top: 2px dashed var(--cyan);
+}
+.kicker-amber {
+  color: var(--amber-deep);
+}
+.kicker-amber::before {
+  border-color: var(--amber);
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn-primary {
+  background: var(--ink);
+  color: #f9f6ee;
+}
+.btn-primary:hover {
+  background: var(--ink-2);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+  color: #fff;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.btn-ghost:hover {
+  border-color: var(--cyan);
+  color: var(--cyan-2);
+  background: var(--cyan-tint);
+}
+.btn-lg {
+  height: 46px;
+  padding: 0 28px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+.btn-block {
+  width: 100%;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 表单 ---------- */
+.form-item {
+  margin-bottom: 18px;
+}
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 7px;
+  color: var(--ink-2);
+}
+.form-label .req {
+  color: var(--red);
+  margin-left: 2px;
+}
+.input {
+  width: 100%;
+  height: 40px;
+  padding: 0 13px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-2);
+  outline: none;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+.input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--cyan-tint);
+}
+.input.error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px var(--red-tint);
+}
+.form-hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 5px;
+}
+.form-error {
+  font-size: 12px;
+  color: var(--red);
+  margin-top: 5px;
+  display: none;
+}
+.form-item.has-error .form-error {
+  display: block;
+}
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.checkbox-row input {
+  margin-top: 4px;
+  accent-color: var(--cyan);
+}
+
+/* ---------- 提示条 ---------- */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.7;
+  border: 1px solid;
+}
+.notice-cyan {
+  background: var(--cyan-tint);
+  border-color: rgba(15, 143, 168, 0.3);
+  color: var(--cyan-2);
+}
+.notice .icon {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---------- 登录页布局（左右分栏） ---------- */
+.auth-layout {
+  display: flex;
+  min-height: 100vh;
+}
+.auth-visual {
+  flex: 1.1;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 70px;
+  position: relative;
+  overflow: hidden;
+}
+.auth-visual::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(246, 242, 233, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(246, 242, 233, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+.auth-form-side {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 40px;
+  background: var(--paper);
+}
+.auth-form-box {
+  width: 380px;
+}
+
+/* 视觉区文案（页面特有内容的排版基线） */
+.auth-visual .kicker {
+  color: var(--amber);
+}
+.auth-visual .kicker::before {
+  border-color: var(--amber);
+}
+.auth-visual h1 {
+  font-size: 32px;
+  margin-top: 14px;
+  line-height: 1.45;
+}
+.auth-visual .slogan {
+  color: rgba(246, 242, 233, 0.72);
+  margin-top: 14px;
+  max-width: 420px;
+  font-size: 14px;
+}
+
+/* ---------- 响应式兜底 ---------- */
+@media (max-width: 960px) {
+  .auth-layout {
+    flex-direction: column;
+  }
+  .auth-visual {
+    padding: 40px 28px;
+    min-height: 240px;
+  }
+}

@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { login as apiLogin, logout as apiLogout, fetchMe } from '@/api/admin/auth'
+import { getAdminToken, setAdminToken, removeAdminToken } from '@/utils/admin/token'
 
 /**
  * B 端会话 store（D3：双端 token 分离）。
  */
 export const useAdminStore = defineStore('admin', {
   state: () => ({
-    token: localStorage.getItem('admin_token') || '',
+    token: getAdminToken(),
     user: null,
     roles: [],
     menus: [],
@@ -16,10 +17,11 @@ export const useAdminStore = defineStore('admin', {
     isLoggedIn: (state) => Boolean(state.token),
   },
   actions: {
-    async login(username, password) {
+    /** remember 决定 token 落 localStorage 还是 sessionStorage（登录页「记住登录状态」） */
+    async login(username, password, remember = true) {
       const data = await apiLogin({ username, password })
       this.token = data.token
-      localStorage.setItem('admin_token', data.token)
+      setAdminToken(data.token, remember)
       this.user = data.user
       return data
     },
@@ -41,7 +43,7 @@ export const useAdminStore = defineStore('admin', {
         this.roles = []
         this.menus = []
         this.permissionCodes = []
-        localStorage.removeItem('admin_token')
+        removeAdminToken()
       }
     },
   },

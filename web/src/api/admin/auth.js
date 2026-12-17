@@ -1,4 +1,4 @@
-import adminHttp from '@/utils/admin-request'
+import adminHttp from '@/utils/admin/request'
 
 /** B12 系统认证接口（04 B-B12-01/02/03） */
 export function login(data) {

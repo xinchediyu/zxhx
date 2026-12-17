@@ -57,7 +57,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   DataLine,
   FolderOpened,
@@ -164,8 +164,17 @@ onMounted(async () => {
 })
 
 async function onLogout() {
+  try {
+    await ElMessageBox.confirm('确定要退出当前账号吗？', '退出登录', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return // 用户取消
+  }
   await store.logout()
-  ElMessage.success('已退出')
+  ElMessage.success('已退出登录')
   router.push('/admin/login')
 }
 </script>

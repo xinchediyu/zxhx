@@ -1,4 +1,4 @@
-import studentHttp from '@/utils/student-request'
+import studentHttp from '@/utils/student/request'
 
 /** A1 登录态接口（04 C-A1-02/03/04） */
 export function login(data) {

@@ -1,8 +1,9 @@
 import axios from 'axios'
+import { getAdminToken, removeAdminToken } from './token'
 
 /**
  * B 端 axios 实例（02 §2.1：与学员端会话独立，D3）。
- * token 存储键 admin_token。
+ * token 经 ./token 统一读取（remember 双存储键）。
  */
 const adminHttp = axios.create({
   baseURL: '/api',
@@ -10,7 +11,7 @@ const adminHttp = axios.create({
 })
 
 adminHttp.interceptors.request.use((config) => {
-  const token = localStorage.getItem('admin_token')
+  const token = getAdminToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -27,7 +28,7 @@ adminHttp.interceptors.response.use(
     error.code = code
     error.fieldErrors = fieldErrors
     if (code === 10001 || code === 10002) {
-      localStorage.removeItem('admin_token')
+      removeAdminToken()
       window.location.href = '/#/admin/login'
     }
     return Promise.reject(error)
@@ -40,7 +41,7 @@ adminHttp.interceptors.response.use(
       error.fieldErrors = payload.fieldErrors
       error.status = err.response.status
       if (error.code === 10001 || error.code === 10002) {
-        localStorage.removeItem('admin_token')
+        removeAdminToken()
         window.location.href = '/#/admin/login'
       }
       return Promise.reject(error)
