@@ -1,90 +1,74 @@
 package com.skillroute.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jws;
+import com.skillroute.properties.JwtProperties;
+import com.skillroute.utils.JwtUtil;
 import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Date;
-import java.util.HexFormat;
-import java.util.UUID;
 
 /**
- * 双端独立 JWT（D2/D3）：签名键同源，端别靠 claim {@code side} 区分，互不通用（04 §2.6）。
- * 会话状态另存 Redis（登出/禁用即时失效，C4），本类只负责签发与验签。
+ * 双端独立 JWT（D2/D3）Spring 侧装配：读取配置（app.jwt.* / JwtProperties）、
+ * 校验签名密钥，签发与解析委托 utils/JwtUtil。
+ * 签名键同源，端别靠 claim {@code side} 区分，互不可用（04 §2.6）。
+ * 会话状态另存 Redis（登出/禁用即时失效，C4），本类只负责签发与验签入口。
+ * 注意：key/ttl 须在构造体内由注入的属性初始化（字段初始化器先于构造体执行，直接引用会编译失败）。
  */
 @Component
 public class JwtService {
 
+    /** 学员端 side 取值（C 端 token 签发源，04 §2.6） */
     public static final String SIDE_STUDENT = "student";
+
+    /** 后台端 side 取值（B 端 token 签发源，04 §2.6） */
     public static final String SIDE_ADMIN = "admin";
 
+    /** HMAC-SHA 签名密钥（由 JwtProperties.secret 十六进制装配） */
     private final SecretKey key;
+
+    /** token 有效时长（由 JwtProperties.ttlHours 决定，登录响应 expires_in 同源） */
     private final Duration ttl;
 
-    public JwtService(@Value("${app.jwt.secret:}") String secret,
-                      @Value("${app.jwt.ttl-hours:2}") int ttlHours) {
-        byte[] secretBytes;
-        try {
-            secretBytes = secret == null || secret.isBlank() ? new byte[0] : HexFormat.of().parseHex(secret);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalStateException(
-                    "JWT 签名密钥非法（须为偶数长度 hex）：请在 deploy/.env 设置 JWT_SECRET（64 位 hex，见 .env.example）");
-        }
-        if (secretBytes.length < 32) {
-            throw new IllegalStateException(
-                    "JWT 签名密钥未配置或过短：请在 deploy/.env 设置 JWT_SECRET（64 位 hex，见 .env.example）");
-        }
-        this.key = Keys.hmacShaKeyFor(secretBytes);
-        this.ttl = Duration.ofHours(ttlHours);
-    }
-
-    /** 签发 token */
-    public IssuedToken issue(String side, long userId, String username) {
-        String jti = UUID.randomUUID().toString();
-        Instant now = Instant.now();
-        String token = Jwts.builder()
-                .id(jti)
-                .subject(String.valueOf(userId))
-                .claim("side", side)
-                .claim("uname", username)
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(ttl)))
-                .signWith(key)
-                .compact();
-        return new IssuedToken(token, jti, ttl.toSeconds());
+    /**
+     * 装配 JWT 服务：由注入的 JwtProperties 初始化密钥与时长。
+     *
+     * @param jwtProperties app.jwt.* 配置组（secret / ttl-hours）
+     */
+    public JwtService(JwtProperties jwtProperties) {
+        this.key = JwtUtil.keyFromHex(jwtProperties.getSecret());
+        this.ttl = Duration.ofHours(jwtProperties.getTtlHours());
     }
 
     /**
-     * 解析验签。
+     * 签发 token（委托 JwtUtil.issue）。
      *
+     * @param side     端别（SIDE_STUDENT / SIDE_ADMIN），决定 token 可访问的接口范围
+     * @param userId   用户 ID（写入 subject）
+     * @param username 用户名（写入 uname claim，日志排查用）
+     * @return 签发结果（token、jti 会话键、有效时长秒数）
+     */
+    public JwtUtil.IssuedToken issue(String side, long userId, String username) {
+        return JwtUtil.issue(key, ttl, side, userId, username);
+    }
+
+    /**
+     * 解析验签（委托 JwtUtil.parse）。
+     *
+     * @param token 待解析的 Bearer token
+     * @return 解析结果（jti / side / userId / username）
      * @throws JwtException 过期/篡改/格式非法（调用方转 401 code=10002）
      */
-    public ParsedToken parse(String token) {
-        Jws<Claims> jws = Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
-        Claims claims = jws.getPayload();
-        String side = claims.get("side", String.class);
-        if (side == null || claims.getSubject() == null || claims.getId() == null) {
-            throw new JwtException("token 缺少必要声明");
-        }
-        return new ParsedToken(claims.getId(), side, Long.parseLong(claims.getSubject()),
-                claims.get("uname", String.class));
+    public JwtUtil.ParsedToken parse(String token) {
+        return JwtUtil.parse(key, token);
     }
 
-    /** 有效时长（秒），登录响应 expires_in 用 */
+    /**
+     * 有效时长（秒），登录响应 expires_in 用。
+     *
+     * @return TTL 秒数
+     */
     public long getTtlSeconds() {
         return ttl.toSeconds();
-    }
-
-    public record IssuedToken(String token, String jti, long expiresInSeconds) {
-    }
-
-    public record ParsedToken(String jti, String side, long userId, String username) {
     }
 }

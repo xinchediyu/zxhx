@@ -25,6 +25,12 @@ public class JacksonConfig {
     /** UTC 毫秒格式：yyyy-MM-ddTHH:mm:ss.SSSZ */
     static final DateTimeFormatter UTC_MILLIS = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
 
+    /**
+     * Jackson 定制：全局 SNAKE_CASE（04 契约字段名）+ Long 序列化为字符串（前端精度安全）
+     * + UTC 毫秒时间戳格式；契约特例字段用 @JsonProperty 钉住（如 fieldErrors）。
+     *
+     * @return Jackson 定制器
+     */
     @Bean
     public Jackson2ObjectMapperBuilderCustomizer jsonCustomizer() {
         return builder -> {

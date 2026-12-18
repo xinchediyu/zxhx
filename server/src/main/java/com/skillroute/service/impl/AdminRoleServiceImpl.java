@@ -1,0 +1,253 @@
+package com.skillroute.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.skillroute.exception.BizException;
+import com.skillroute.constant.ErrorCode;
+import com.skillroute.domain.entity.R;
+import com.skillroute.domain.entity.SysMenu;
+import com.skillroute.domain.entity.SysRole;
+import com.skillroute.domain.entity.SysRoleMenu;
+import com.skillroute.domain.entity.SysUserRole;
+import com.skillroute.mapper.SysMenuMapper;
+import com.skillroute.mapper.SysRoleMapper;
+import com.skillroute.mapper.SysRoleMenuMapper;
+import com.skillroute.mapper.SysUserRoleMapper;
+import com.skillroute.redis.AdminContextCacheService;
+import com.skillroute.redis.IdempotencyService;
+import com.skillroute.security.AuthUser;
+import com.skillroute.domain.dto.AdminRoleDto;
+import com.skillroute.service.AdminRoleService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * B12 角色管理（B-B12-11~15，BR-SYS-02）：
+ * 列表（+menu_count/user_count 计算字段）/增改删/菜单分配（全量覆盖）。
+ */
+@Service
+@RequiredArgsConstructor
+public class AdminRoleServiceImpl implements AdminRoleService {
+
+    private final SysRoleMapper sysRoleMapper;
+    private final SysRoleMenuMapper sysRoleMenuMapper;
+    private final SysUserRoleMapper sysUserRoleMapper;
+    private final SysMenuMapper sysMenuMapper;
+    private final AdminContextCacheService adminContextCache;
+    private final IdempotencyService idempotencyService;
+    private final OperLogServiceImpl operLogService;
+
+
+    /**
+     * B-B12-11 角色列表（不分页，含 data_scope、计算字段与 menu_ids 回显）
+     * @return 角色全量列表（含计数与 menu_ids）
+     */
+    public List<AdminRoleDto.RoleView> list() {
+        List<SysRole> roles = sysRoleMapper.selectList(new QueryWrapper<SysRole>()
+                .eq("deleted", 0).orderByAsc("id"));
+        if (roles.isEmpty()) {
+            return List.of();
+        }
+        List<Long> roleIds = roles.stream().map(SysRole::getId).toList();
+
+        // 分组聚合一次取 counts，避免 N+1
+        Map<Long, Long> menuCounts = sysRoleMenuMapper.selectMaps(
+                        new QueryWrapper<SysRoleMenu>().select("role_id", "count(*) as cnt")
+                                .in("role_id", roleIds).groupBy("role_id"))
+                .stream().collect(Collectors.toMap(
+                        m -> ((Number) m.get("role_id")).longValue(),
+                        m -> ((Number) m.get("cnt")).longValue()));
+        Map<Long, Long> userCounts = sysUserRoleMapper.selectMaps(
+                        new QueryWrapper<SysUserRole>().select("user_id", "role_id")
+                                .in("role_id", roleIds))
+                .stream().map(m -> ((Number) m.get("role_id")).longValue())
+                .collect(Collectors.groupingBy(Long::longValue, Collectors.counting()));
+
+        // menu_ids：一次查出全部角色-菜单关联再按角色分组（B-B12-15 回显依据）
+        Map<Long, List<Long>> menuIdsByRole = sysRoleMenuMapper.selectList(
+                        new QueryWrapper<SysRoleMenu>().in("role_id", roleIds))
+                .stream().collect(Collectors.groupingBy(SysRoleMenu::getRoleId,
+                        Collectors.mapping(SysRoleMenu::getMenuId, Collectors.toList())));
+
+        return roles.stream().map(r -> new AdminRoleDto.RoleView(
+                r.getId(), r.getRoleCode(), r.getRoleName(), r.getDataScope(),
+                r.getDescription(), r.getStatus(), r.getDeleted(),
+                r.getCreateTime(), r.getUpdateTime(),
+                menuCounts.getOrDefault(r.getId(), 0L),
+                userCounts.getOrDefault(r.getId(), 0L),
+                menuIdsByRole.getOrDefault(r.getId(), List.of())
+        )).toList();
+    }
+
+    /**
+     *  B-B12-12 角色新增（role:create）：role_code 全局唯一
+     * @param request 新增请求体
+     * @param operator 当前操作人
+     * @return 新建角色（HTTP 201 由控制器包装）
+     */
+    @Transactional
+    public AdminRoleDto.RoleView create(AdminRoleDto.CreateRoleRequest request, AuthUser operator) {
+        long taken = sysRoleMapper.selectCount(new QueryWrapper<SysRole>()
+                .eq("role_code", request.roleCode()));
+        if (taken > 0) {
+            throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "角色编码已被占用");
+        }
+        SysRole role = new SysRole();
+        role.setRoleCode(request.roleCode().trim());
+        role.setRoleName(request.roleName().trim());
+        role.setDataScope(request.dataScope());
+        role.setDescription(request.description());
+        role.setStatus("active");
+        sysRoleMapper.insert(role);
+        operLogService.success("system", "role_create",
+                "{\"role_code\":\"" + role.getRoleCode() + "\"}", operator);
+        return toView(role, 0L, 0L, List.of());
+    }
+
+    /**
+     * B-B12-13 角色修改（role:update）：role_code 不可改
+     * @param id 角色 ID
+     * @param request 修改请求体（选填字段）
+     * @param operator 当前操作人
+     * @return 修改后的角色
+     */
+    @Transactional
+    public AdminRoleDto.RoleView update(Long id, AdminRoleDto.UpdateRoleRequest request,
+                                        AuthUser operator) {
+        SysRole role = requireRole(id);
+        if (request.roleName() != null && !request.roleName().isBlank()) {
+            role.setRoleName(request.roleName().trim());
+        }
+        if (request.dataScope() != null) {
+            role.setDataScope(request.dataScope());
+        }
+        if (request.description() != null) {
+            role.setDescription(request.description());
+        }
+        if (request.status() != null) {
+            role.setStatus(request.status());
+        }
+        sysRoleMapper.updateById(role);
+        adminContextCache.evictUsersByRole(role.getId());
+        operLogService.success("system", "role_update", "{\"id\":" + id + "}", operator);
+        return toView(role, menuCount(role.getId()), userCount(role.getId()), menuIdsOf(role.getId()));
+    }
+
+    /**
+     *  B-B12-14 角色删除（role:delete）：逻辑删除（B 类占用），绑定引用经 confirm 解绑语义
+     * @param id 角色 ID
+     * @param confirm 二次确认标记（须为 true）
+     * @param operator 当前操作人
+     * @return 删除结果（data 为空对象）
+     */
+    @Transactional
+    public Map<String, Object> delete(Long id, String confirm, AuthUser operator) {
+        if (!"true".equalsIgnoreCase(confirm)) {
+            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
+                    List.of(new R.FieldErrorItem("confirm", "须二次确认后执行")));
+        }
+        SysRole role = requireRole(id);
+        role.setDeleted(1);
+        sysRoleMapper.updateById(role);
+        adminContextCache.evictUsersByRole(role.getId());
+        operLogService.success("system", "role_delete", "{\"id\":" + id + "}", operator);
+        return Map.of();
+    }
+
+    /**
+     *  B-B12-15 角色菜单分配（role:assign + 幂等键）：menu_ids 全量覆盖 sys_role_menu
+     * @param id 角色 ID
+     * @param menuIds 菜单 ID 列表（全量覆盖旧绑定）
+     * @param idempotencyKey 幂等票据（可空，空则按普通请求执行）
+     * @param operator 当前操作人
+     * @return 分配结果（role_id 与 menu_count）
+     */
+    @Transactional
+    public AdminRoleDto.AssignMenusResponse assignMenus(Long id, List<Long> menuIds,
+                                                        String idempotencyKey, AuthUser operator) {
+        String payload = "menus:" + id + ":" + menuIds.stream().sorted().map(String::valueOf)
+                .collect(Collectors.joining(","));
+        if (!idempotencyService.tryAcquire("roles/" + id + "/menus", idempotencyKey, payload)) {
+            return new AdminRoleDto.AssignMenusResponse(id, menuCount(id));
+        }
+        SysRole role = requireRole(id);
+        if (menuIds == null) {
+            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
+                    List.of(new R.FieldErrorItem("menu_ids", "菜单 ID 列表不能为空")));
+        }
+        List<Long> distinctIds = menuIds.stream().distinct().toList();
+        long existCount = distinctIds.isEmpty() ? 0 : sysMenuMapper.selectCount(
+                new QueryWrapper<SysMenu>().in("id", distinctIds).eq("deleted", 0));
+        if (existCount != distinctIds.size()) {
+            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
+                    List.of(new R.FieldErrorItem("menu_ids", "菜单不存在")));
+        }
+
+        sysRoleMenuMapper.delete(new QueryWrapper<SysRoleMenu>().eq("role_id", role.getId()));
+        for (Long menuId : distinctIds) {
+            SysRoleMenu link = new SysRoleMenu();
+            link.setRoleId(role.getId());
+            link.setMenuId(menuId);
+            sysRoleMenuMapper.insert(link);
+        }
+        adminContextCache.evictUsersByRole(role.getId());
+        operLogService.success("system", "role_assign_menus",
+                "{\"role_id\":" + id + ",\"menu_count\":" + distinctIds.size() + "}", operator);
+        return new AdminRoleDto.AssignMenusResponse(role.getId(), distinctIds.size());
+    }
+
+    /**
+     *  角色当前分配的菜单 ID（create/update 响应回显用，与 list 的 menu_ids 同源）
+     * @param roleId 角色 ID
+     * @return 该角色绑定的菜单数
+     */
+    public List<Long> menuIdsOf(Long roleId) {
+        return sysRoleMenuMapper.selectList(new QueryWrapper<SysRoleMenu>().eq("role_id", roleId))
+                .stream().map(SysRoleMenu::getMenuId).toList();
+    }
+
+    // ---- 内部工具 ----
+
+    /**
+     * 按 ID 取角色（不存在或已删抛 404 code=30001）
+     * @param id 角色 ID
+     * @return 角色实体（不存在或已删抛 404 code=30001）
+     */
+    private SysRole requireRole(Long id) {
+        SysRole role = sysRoleMapper.selectById(id);
+        if (role == null || (role.getDeleted() != null && role.getDeleted() != 0)) {
+            throw new BizException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "资源不存在或不可见");
+        }
+        return role;
+    }
+
+    /**
+     * 统计角色绑定的菜单数（角色列表 menu_count 计算字段的数据来源）
+     * @param roleId 角色 ID
+     * @return 绑定菜单数（sys_role_menu 计数）
+     */
+    private long menuCount(Long roleId) {
+        return sysRoleMenuMapper.selectCount(new QueryWrapper<SysRoleMenu>().eq("role_id", roleId));
+    }
+
+    /**
+     * 统计角色绑定的用户数（角色列表 user_count 计算字段的数据来源）
+     * @param roleId 角色 ID
+     * @return 绑定用户数（sys_user_role 计数）
+     */
+    private long userCount(Long roleId) {
+        return sysUserRoleMapper.selectCount(new QueryWrapper<SysUserRole>().eq("role_id", roleId));
+    }
+
+    private AdminRoleDto.RoleView toView(SysRole role, long menuCount, long userCount,
+                                         List<Long> menuIds) {
+        return new AdminRoleDto.RoleView(role.getId(), role.getRoleCode(), role.getRoleName(),
+                role.getDataScope(), role.getDescription(), role.getStatus(), role.getDeleted(),
+                role.getCreateTime(), role.getUpdateTime(), menuCount, userCount, menuIds);
+    }
+}

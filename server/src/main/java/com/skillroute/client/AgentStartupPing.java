@@ -1,6 +1,6 @@
 package com.skillroute.client;
 
-import com.skillroute.common.R;
+import com.skillroute.domain.entity.R;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -23,6 +23,7 @@ public class AgentStartupPing implements ApplicationRunner {
         this.agentClient = agentClient;
     }
 
+    /** 启动后探活智能体服务：连通记 info，异常记 warn（不阻断主服务启动） */
     @Override
     public void run(ApplicationArguments args) {
         try {

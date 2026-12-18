@@ -12,6 +12,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class MybatisPlusConfig {
 
+    /**
+     * MyBatis-Plus 分页插件（04 §2.3 统一分页约定，列表接口 page/pageSize 依赖）。
+     *
+     * @return 含 MySQL 分页拦截器的配置对象
+     */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();

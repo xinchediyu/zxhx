@@ -1,9 +1,9 @@
 package com.skillroute.client;
 
-import com.skillroute.common.R;
+import com.skillroute.domain.entity.R;
+import com.skillroute.properties.AgentClientProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * AI 客户端（02 §3.3）：统一调用智能体服务，带 X-Internal-Token（D15），
- * 超时可配；只做传输与元数据采集，不实现任何 AI 生成逻辑。
+ * 超时可配（AgentClientProperties / app.agent.*）；只做传输与元数据采集，不实现任何 AI 生成逻辑。
  * 生成端点（X-INT-01~09）随阶段 2 各批次补充；骨架仅 health 探测打通内部 REST。
  */
 @Component
@@ -24,16 +24,14 @@ public class AgentClient {
 
     private final RestClient rest;
 
-    public AgentClient(@Value("${app.agent.base-url}") String baseUrl,
-                       @Value("${app.agent.internal-token}") String internalToken,
-                       @Value("${app.agent.connect-timeout-ms:3000}") int connectTimeoutMs,
-                       @Value("${app.agent.read-timeout-ms:30000}") int readTimeoutMs) {
+    /** 构造器注入（属性 bean 完成 @ConfigurationProperties 绑定后才会注入，字段注入会晚于构造执行） */
+    public AgentClient(AgentClientProperties agentClientProperties) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofMillis(connectTimeoutMs));
-        factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
+        factory.setConnectTimeout(Duration.ofMillis(agentClientProperties.getConnectTimeoutMs()));
+        factory.setReadTimeout(Duration.ofMillis(agentClientProperties.getReadTimeoutMs()));
         this.rest = RestClient.builder()
-                .baseUrl(baseUrl)
-                .defaultHeader("X-Internal-Token", internalToken)
+                .baseUrl(agentClientProperties.getBaseUrl())
+                .defaultHeader("X-Internal-Token", agentClientProperties.getInternalToken())
                 .requestFactory(factory)
                 .build();
     }

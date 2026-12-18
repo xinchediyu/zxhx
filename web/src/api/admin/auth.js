@@ -12,3 +12,8 @@ export function logout() {
 export function fetchMe() {
   return adminHttp.get('/admin/auth/me')
 }
+
+/** B-B12-04 修改本人密码（会话保持有效） */
+export function changePassword(data) {
+  return adminHttp.put('/admin/auth/password', data)
+}

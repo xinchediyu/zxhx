@@ -113,9 +113,8 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { useAdminStore } from '@/stores/admin'
-import '@/styles/auth.css'
 
 const router = useRouter()
 const store = useAdminStore()
@@ -157,20 +156,15 @@ async function onSubmit() {
   loading.value = true
   try {
     const data = await store.login(form.username.trim(), form.password, form.remember)
+    // 首登改密提示统一由 AdminLayout 强制弹窗处理（BR-SYS-01），登录页不重复弹
     if (data.must_change_password) {
-      await ElMessageBox.alert(
-        '检测到首次登录，请及时修改初始密码（默认密码 123456，密码长度 6-20 位）。改密功能随批 1 上线，届时可到「用户管理」体验。',
-        '检测到首次登录',
-        { confirmButtonText: '进入后台', type: 'warning' }
-      )
+      ElMessage.warning('首次登录，请及时修改初始密码')
     } else {
       ElMessage.success('登录成功，正在进入管理后台…')
     }
     router.push('/admin/dashboard')
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
-      ElMessage.error(err.message || '登录失败')
-    }
+    ElMessage.error(err.message || '登录失败')
   } finally {
     loading.value = false
   }

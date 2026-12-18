@@ -1,9 +1,10 @@
 package com.skillroute.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.skillroute.common.ErrorCode;
-import com.skillroute.common.R;
+import com.skillroute.constant.ErrorCode;
+import com.skillroute.domain.entity.R;
 import com.skillroute.security.JwtAuthFilter;
+import com.skillroute.security.MustChangePasswordFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,7 +29,8 @@ import java.util.List;
  * - 双端独立 JWT（JwtAuthFilter）+ 无状态会话（会话状态在 Redis）；
  * - 访客匿名放行清单（FR-AUTH-05）；
  * - 未认证 401 code=10001、无权限 403 code=40001（真实状态码，04 §2.2）。
- * 按钮级 RBAC 注解与锁定/频控属阶段 2 批 1（X2 完整安全矩阵）。
+ * X2 批 1 已落地：锁定（LoginLockService）、频控（RateLimitService）、
+ * 按钮级 RBAC（@RequirePermission 切面）、首登改密门禁（MustChangePasswordFilter）。
  */
 @Configuration
 @EnableWebSecurity
@@ -43,9 +45,21 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * 安全过滤链：无状态会话 + 双端 JWT（JwtAuthFilter）+ 首登改密门禁（MustChangePasswordFilter），
+     * 访客匿名放行清单与 401/403 JSON 响应见 04 §2.6/§2.2。
+     *
+     * @param http                    Spring Security 配置入口
+     * @param jwtAuthFilter           JWT 认证过滤器（先于门禁执行）
+     * @param mustChangePasswordFilter 首登改密门禁过滤器（JWT 之后执行）
+     * @param objectMapper            错误响应 JSON 序列化
+     * @return 过滤链构建结果
+     * @throws Exception 构建异常
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtAuthFilter jwtAuthFilter,
+                                                   MustChangePasswordFilter mustChangePasswordFilter,
                                                    ObjectMapper objectMapper) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
@@ -75,7 +89,9 @@ public class SecurityConfig {
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint(jsonEntryPoint(objectMapper))
                         .accessDeniedHandler(jsonAccessDenied(objectMapper)))
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                // 首登改密门禁（BR-SYS-01，X2）：须在 JWT 认证之后执行
+                .addFilterAfter(mustChangePasswordFilter, JwtAuthFilter.class);
         return http.build();
     }
 

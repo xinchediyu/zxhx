@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import studentRoutes from '@/router/student'
 import adminRoutes from '@/router/admin'
 import { getAdminToken } from '@/utils/admin/token'
+import { getStudentToken } from '@/utils/student/token'
 
 // 双端路由（02 §5.1：student/admin 前缀分组；hash 模式免 Nginx fallback 配置）
 const router = createRouter({
@@ -22,9 +23,9 @@ router.beforeEach((to) => {
   if (!to.meta.requiresAuth) {
     return true
   }
-  // admin token 双存储键（remember），经 utils/admin/token 统一读取；student 仍走 localStorage
+  // 双端 token 均支持 remember 双存储键，经各自 token 工具统一读取
   const hasToken =
-    to.meta.side === 'admin' ? Boolean(getAdminToken()) : Boolean(localStorage.getItem('student_token'))
+    to.meta.side === 'admin' ? Boolean(getAdminToken()) : Boolean(getStudentToken())
   if (!hasToken) {
     return { path: to.meta.side === 'admin' ? '/admin/login' : '/student/login' }
   }

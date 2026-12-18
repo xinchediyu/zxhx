@@ -31,6 +31,13 @@ spring:
 server:
   port: 8080
 
+# 日志（主人拍板 2026-12-18）：只输出到控制台，不输出到文件
+# —— 不配置 logging.file.name / logging.file.path 即不落盘；控制器层经 Lombok @Slf4j 输出
+logging:
+  level:
+    root: INFO
+    com.skillroute: INFO
+
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
@@ -50,6 +57,13 @@ app:
     internal-token: "${INTERNAL_TOKEN:}"
     connect-timeout-ms: 3000
     read-timeout-ms: 30000
+
+  security:
+    rate:
+      dim: "auth"
+      window-minutes: 10
+      ip-acct: 10
+      ip: 30
 
 springdoc:
   swagger-ui:

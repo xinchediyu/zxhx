@@ -1,110 +1,6 @@
-/* 双端登录页公共样式：移植原型 原型图/assets/css/style.css 的 auth 布局与表单体系
-   权威来源：原型图/admin|student/login.html + assets/css/style.css；取色用 base.css 变量 */
-
-/* ---------- 工具类（登录页用到的最小子集） ---------- */
-.muted {
-  color: var(--ink-soft);
-}
-.mt-8 {
-  margin-top: 8px;
-}
-.mt-12 {
-  margin-top: 12px;
-}
-.mt-16 {
-  margin-top: 16px;
-}
-.mt-24 {
-  margin-top: 24px;
-}
-.flex-between {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.gap-8 {
-  gap: 8px;
-}
-
-/* ---------- 章节小标（航线虚线 + 编号感） ---------- */
-.kicker {
-  font-family: var(--font-num);
-  font-size: 11px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--cyan-2);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.kicker::before {
-  content: "";
-  width: 26px;
-  border-top: 2px dashed var(--cyan);
-}
-.kicker-amber {
-  color: var(--amber-deep);
-}
-.kicker-amber::before {
-  border-color: var(--amber);
-}
-
-/* ---------- 按钮 ---------- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 1.5px solid transparent;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  user-select: none;
-  white-space: nowrap;
-}
-.btn:active {
-  transform: translateY(1px);
-}
-.btn-primary {
-  background: var(--ink);
-  color: #f9f6ee;
-}
-.btn-primary:hover {
-  background: var(--ink-2);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-  color: #fff;
-}
-.btn-ghost {
-  background: transparent;
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-.btn-ghost:hover {
-  border-color: var(--cyan);
-  color: var(--cyan-2);
-  background: var(--cyan-tint);
-}
-.btn-lg {
-  height: 46px;
-  padding: 0 28px;
-  font-size: 16px;
-  border-radius: 8px;
-}
-.btn-block {
-  width: 100%;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none !important;
-  box-shadow: none !important;
-}
+/* 双端登录页样式：布局与表单体系，移植原型 原型图/assets/css/style.css
+   工具类/kicker/按钮/提示条在 page.css（全局）；本文件仅登录页特有结构。
+   权威来源：原型 admin|student/login.html + assets/css/style.css */
 
 /* ---------- 表单 ---------- */
 .form-item {
@@ -172,27 +68,6 @@
   accent-color: var(--cyan);
 }
 
-/* ---------- 提示条 ---------- */
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  font-size: 13px;
-  line-height: 1.7;
-  border: 1px solid;
-}
-.notice-cyan {
-  background: var(--cyan-tint);
-  border-color: rgba(15, 143, 168, 0.3);
-  color: var(--cyan-2);
-}
-.notice .icon {
-  font-size: 15px;
-  line-height: 1.5;
-}
-
 /* ---------- 登录页布局（左右分栏） ---------- */
 .auth-layout {
   display: flex;
@@ -230,7 +105,7 @@
   width: 380px;
 }
 
-/* 视觉区文案（页面特有内容的排版基线） */
+/* 视觉区文案基线 */
 .auth-visual .kicker {
   color: var(--amber);
 }

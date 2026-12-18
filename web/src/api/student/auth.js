@@ -5,6 +5,11 @@ export function login(data) {
   return studentHttp.post('/student/auth/login', data)
 }
 
+/** C-A1-01 注册（201 注册即登录） */
+export function register(data) {
+  return studentHttp.post('/student/auth/register', data)
+}
+
 export function logout() {
   return studentHttp.post('/student/auth/logout')
 }

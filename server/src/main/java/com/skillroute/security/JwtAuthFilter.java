@@ -1,14 +1,16 @@
 package com.skillroute.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.skillroute.common.ErrorCode;
-import com.skillroute.common.R;
-import com.skillroute.infrastructure.redis.SessionService;
+import com.skillroute.constant.ErrorCode;
+import com.skillroute.utils.JwtUtil;
+import com.skillroute.domain.entity.R;
+import com.skillroute.redis.SessionService;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,18 +28,21 @@ import java.util.List;
  * - 登出接口（/auth/logout）跳过会话存在性校验（契约：重复登出幂等成功）。
  */
 @Component
+@RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final SessionService sessionService;
     private final ObjectMapper objectMapper;
 
-    public JwtAuthFilter(JwtService jwtService, SessionService sessionService, ObjectMapper objectMapper) {
-        this.jwtService = jwtService;
-        this.sessionService = sessionService;
-        this.objectMapper = objectMapper;
-    }
-
+    /**
+     * JWT 认证过滤：无 Bearer 放行、验签与端别匹配（双端串用 401 10002）、Redis 会话存在性校验（登出接口除外）
+     * @param request 当前 HTTP 请求
+     * @param response 当前 HTTP 响应（认证失败时写入 401 JSON）
+     * @param chain 过滤器链（认证通过后继续执行）
+     * @throws ServletException 过滤链执行中的容器异常
+     * @throws IOException 401 响应 JSON 写出异常
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -57,7 +62,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = header.substring(7);
         try {
-            JwtService.ParsedToken parsed = jwtService.parse(token);
+            JwtUtil.ParsedToken parsed = jwtService.parse(token);
             if (!side.equals(parsed.side())) {
                 // 双端 token 互不可用（D3，401 10002）
                 writeUnauthorized(response, ErrorCode.TOKEN_INVALID, "token 无效或已过期");
@@ -91,6 +96,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return null;
     }
 
+    /**
+     * 写出 401 统一响应（真实 HTTP 状态码 + 稳定业务码，04 §2.2）
+     * @param response 待写入 401 的响应对象
+     * @param code 业务错误码（10001 未登录 / 10002 token 无效）
+     * @param message 面向用户的错误提示
+     * @throws IOException 响应写出 IO 异常
+     */
     private void writeUnauthorized(HttpServletResponse response, int code, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");

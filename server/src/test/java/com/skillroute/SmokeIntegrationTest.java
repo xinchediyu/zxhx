@@ -1,7 +1,7 @@
 package com.skillroute;
 
 import com.skillroute.client.AgentClient;
-import com.skillroute.common.R;
+import com.skillroute.domain.entity.R;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;

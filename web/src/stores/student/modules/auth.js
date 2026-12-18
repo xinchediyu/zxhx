@@ -1,22 +1,32 @@
 import { defineStore } from 'pinia'
-import { login as apiLogin, logout as apiLogout, fetchProfile } from '@/api/student/auth'
+import { login as apiLogin, register as apiRegister, logout as apiLogout, fetchProfile } from '@/api/student/auth'
+import { getStudentToken, setStudentToken, removeStudentToken } from '@/utils/student/token'
 
 /**
  * C 端会话 store（D3：与后台会话完全独立）。
  */
 export const useStudentStore = defineStore('student', {
   state: () => ({
-    token: localStorage.getItem('student_token') || '',
+    token: getStudentToken(),
     profile: null,
   }),
   getters: {
     isLoggedIn: (state) => Boolean(state.token),
   },
   actions: {
-    async login(username, password) {
+    /** remember 决定 token 落 localStorage 还是 sessionStorage（登录页「记住登录状态」） */
+    async login(username, password, remember = true) {
       const data = await apiLogin({ username, password })
       this.token = data.token
-      localStorage.setItem('student_token', data.token)
+      setStudentToken(data.token, remember)
+      this.profile = data.student
+      return data
+    },
+    /** C-A1-01 注册即登录：直接落会话 */
+    async register(payload) {
+      const data = await apiRegister(payload)
+      this.token = data.token
+      setStudentToken(data.token, true)
       this.profile = data.student
       return data
     },
@@ -30,7 +40,7 @@ export const useStudentStore = defineStore('student', {
       } finally {
         this.token = ''
         this.profile = null
-        localStorage.removeItem('student_token')
+        removeStudentToken()
       }
     },
   },

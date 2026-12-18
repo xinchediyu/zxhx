@@ -2,15 +2,19 @@ package com.skillroute;
 
 import com.skillroute.config.JacksonConfig;
 import com.skillroute.config.SecurityConfig;
-import com.skillroute.controller.admin.auth.AdminAuthController;
-import com.skillroute.controller.student.auth.StudentAuthController;
-import com.skillroute.controller.student.auth.StudentProfileController;
-import com.skillroute.infrastructure.redis.SessionService;
+import com.skillroute.properties.JwtProperties;
+import com.skillroute.controller.admin.AdminAuthController;
+import com.skillroute.controller.student.StudentAuthController;
+import com.skillroute.controller.student.StudentProfileController;
+import com.skillroute.redis.AdminContextCacheService;
+import com.skillroute.redis.SessionService;
 import com.skillroute.security.JwtService;
-import com.skillroute.service.auth.AdminAuthService;
-import com.skillroute.service.auth.StudentAuthService;
-import com.skillroute.service.auth.dto.AdminLoginResponse;
-import com.skillroute.service.auth.dto.StudentLoginResponse;
+import com.skillroute.utils.JwtUtil;
+import com.skillroute.service.AdminAuthService;
+import com.skillroute.service.StudentAuthService;
+import com.skillroute.domain.dto.AdminLoginResponse;
+import com.skillroute.domain.dto.StudentLoginResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -20,9 +24,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.Map;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         StudentAuthController.class,
         StudentProfileController.class,
         AdminAuthController.class})
-@Import({SecurityConfig.class, JacksonConfig.class, JwtService.class})
+@Import({SecurityConfig.class, JacksonConfig.class, JwtService.class, JwtProperties.class})
 @TestPropertySource(properties = {
         "app.jwt.secret=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "app.jwt.ttl-hours=2"
@@ -50,11 +55,20 @@ class AuthContractTest {
     private AdminAuthService adminAuthService;
     @MockBean
     private SessionService sessionService;
+    /** MustChangePasswordFilter 依赖；默认无首登改密、无权限码（RBAC 门禁由集成测试覆盖） */
+    @MockBean
+    private AdminContextCacheService adminContextCacheService;
 
     @Autowired
     private MockMvc mockMvc;
     @Autowired
     private JwtService jwtService;
+
+    @BeforeEach
+    void stubAdminContext() {
+        when(adminContextCacheService.get(anyLong()))
+                .thenReturn(new AdminContextCacheService.AdminContext(false, Set.of()));
+    }
 
     /** 04 §2.4-3：校验失败 400 / 20001 + fieldErrors 逐字段 */
     @Test
@@ -88,7 +102,7 @@ class AuthContractTest {
     /** D3：admin token 打 student 接口 → 401 / 10002（双端互不可用） */
     @Test
     void adminTokenOnStudentEndpointReturns401() throws Exception {
-        JwtService.IssuedToken adminToken = jwtService.issue(JwtService.SIDE_ADMIN, 1L, "admin");
+        JwtUtil.IssuedToken adminToken = jwtService.issue(JwtService.SIDE_ADMIN, 1L, "admin");
         when(sessionService.exists(any(), any())).thenReturn(true);
         mockMvc.perform(get("/api/student/profile")
                         .header("Authorization", "Bearer " + adminToken.token()))
@@ -101,7 +115,7 @@ class AuthContractTest {
     void studentLoginReturnsContractShape() throws Exception {
         var brief = new StudentLoginResponse.StudentBrief(
                 101L, "stu_demo", null, null, "secret", "active", true, true);
-        when(studentAuthService.login(any()))
+        when(studentAuthService.login(any(), any()))
                 .thenReturn(new StudentLoginResponse("fake-token", 7200L, brief));
 
         mockMvc.perform(post("/api/student/auth/login")
@@ -119,8 +133,8 @@ class AuthContractTest {
     /** 04 B-B12-01：后台登录载荷含 must_change_password 与 user */
     @Test
     void adminLoginReturnsContractShape() throws Exception {
-        var user = new AdminLoginResponse.AdminUserBrief(1L, "admin", "超管", "active");
-        when(adminAuthService.login(any()))
+        var user = new AdminLoginResponse.AdminUserBrief(1L, "admin", "超管", "active", null);
+        when(adminAuthService.login(any(), any()))
                 .thenReturn(new AdminLoginResponse("fake-admin-token", 7200L, false, user));
 
         mockMvc.perform(post("/api/admin/auth/login")
@@ -135,7 +149,7 @@ class AuthContractTest {
     /** 04 C-A1-03：登出 data 恒为 {}（空对象） */
     @Test
     void logoutReturnsEmptyObject() throws Exception {
-        JwtService.IssuedToken token = jwtService.issue(JwtService.SIDE_STUDENT, 101L, "stu_demo");
+        JwtUtil.IssuedToken token = jwtService.issue(JwtService.SIDE_STUDENT, 101L, "stu_demo");
         when(sessionService.exists(any(), any())).thenReturn(true);
 
         mockMvc.perform(post("/api/student/auth/logout")

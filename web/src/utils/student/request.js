@@ -1,8 +1,9 @@
 import axios from 'axios'
+import { getStudentToken, removeStudentToken } from './token'
 
 /**
  * C 端 axios 实例（02 §2.1：双端独立会话，双实例双拦截器 D3）。
- * token 存储键 student_token，与后台互不通用。
+ * token 经 ./token 统一读取（remember 双存储键），与后台互不通用。
  */
 const studentHttp = axios.create({
   baseURL: '/api',
@@ -10,7 +11,7 @@ const studentHttp = axios.create({
 })
 
 studentHttp.interceptors.request.use((config) => {
-  const token = localStorage.getItem('student_token')
+  const token = getStudentToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -31,7 +32,7 @@ studentHttp.interceptors.response.use(
     error.code = code
     error.fieldErrors = fieldErrors
     if (code === 10001 || code === 10002) {
-      localStorage.removeItem('student_token')
+      removeStudentToken()
       window.location.hash = ''
       window.location.href = '/#/student/login'
     }
@@ -45,7 +46,7 @@ studentHttp.interceptors.response.use(
       error.fieldErrors = payload.fieldErrors
       error.status = err.response.status
       if (error.code === 10001 || error.code === 10002) {
-        localStorage.removeItem('student_token')
+        removeStudentToken()
         window.location.href = '/#/student/login'
       }
       return Promise.reject(error)

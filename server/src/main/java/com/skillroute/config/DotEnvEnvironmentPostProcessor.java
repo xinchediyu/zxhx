@@ -24,6 +24,13 @@ public class DotEnvEnvironmentPostProcessor implements EnvironmentPostProcessor 
 
     private static final String[] CANDIDATES = {"../deploy/.env", "deploy/.env"};
 
+    /**
+     * 启动早期加载 deploy/.env 为属性源（spring.config.import 不认 .env 扩展名，改由本处理器注册）。
+     * 候选路径按进程工作目录探测（server/ 或仓库根），文件不存在则静默跳过。
+     *
+     * @param environment 目标环境（幂等：已含本属性源则直接返回）
+     * @param application 当前应用（未使用）
+     */
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         if (environment.getPropertySources().contains(PROPERTY_SOURCE_NAME)) {

@@ -44,6 +44,7 @@
             <div class="avatar">{{ avatarText }}</div>
             <span class="username">{{ displayName }}</span>
           </div>
+          <button class="change-pwd" @click="pwdDialogVisible = true">修改密码</button>
           <button class="logout" @click="onLogout">退出登录</button>
         </div>
       </header>
@@ -51,11 +52,75 @@
         <router-view />
       </main>
     </div>
+
+    <!-- 修改本人密码（B-B12-04；首登 must_change 时由下方强制弹窗引导） -->
+    <el-dialog
+      v-model="pwdDialogVisible"
+      title="修改密码"
+      width="440px"
+      :close-on-click-modal="false"
+      @closed="resetPwdForm"
+    >
+      <el-form :model="pwdForm" label-position="top">
+        <el-form-item label="原密码" required>
+          <el-input
+            v-model="pwdForm.oldPassword"
+            type="password"
+            show-password
+            placeholder="请输入原密码"
+          />
+        </el-form-item>
+        <el-form-item label="新密码" required>
+          <el-input
+            v-model="pwdForm.newPassword"
+            type="password"
+            show-password
+            placeholder="6-20 位"
+          />
+        </el-form-item>
+        <el-form-item label="确认新密码" required>
+          <el-input
+            v-model="pwdForm.confirmPassword"
+            type="password"
+            show-password
+            placeholder="再次输入新密码"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <button class="btn btn-ghost" @click="pwdDialogVisible = false">取消</button>
+        <button class="btn btn-primary" :disabled="pwdSaving" @click="onChangePassword">
+          {{ pwdSaving ? '提交中…' : '确认修改' }}
+        </button>
+      </template>
+    </el-dialog>
+
+    <!-- 首次登录改密引导（BR-SYS-01；后端同步门禁：未改密时写操作 403 10005） -->
+    <el-dialog
+      v-model="forcePwdVisible"
+      title="检测到首次登录"
+      width="440px"
+      :close-on-click-modal="false"
+      :show-close="false"
+      :close-on-press-escape="false"
+    >
+      <div class="notice notice-cyan">
+        <span class="icon">🔑</span>
+        <div style="font-size: 13px">
+          检测到首次登录，请及时修改初始密码（默认密码 <b>123456</b>，密码长度 6-20 位）。
+          未修改前，后台写操作将被拒绝。
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-ghost" @click="forcePwdVisible = false">稍后再说</button>
+        <button class="btn btn-primary" @click="goChangePassword">去修改</button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -82,10 +147,12 @@ import {
   DataAnalysis,
 } from '@element-plus/icons-vue'
 import { useAdminStore } from '@/stores/admin'
+import { changePassword } from '@/api/admin/auth'
 
 // 侧边栏菜单：结构对齐原型 renderAdminShell + scripts/seed/01_system.sql（目录 1-5 / 菜单 101-118）
 // 一级标题纯中文 + 双级图标（主人 2026-12-17 拍板）；分组保留折叠
-// 阶段 2 批1 B12 再切换为 store.menus 动态渲染 + 权限码过滤
+// 2026-12-18 主人拍板（Q2-A）：本批保持静态菜单树；动态渲染 store.menus 留待
+// 种子目录名纯中文化后再切换（种子现为「总览 Overview」中英混排，直接切换会打破纯中文拍板）
 const menuTree = [
   {
     key: 'overview',
@@ -158,6 +225,10 @@ const avatarText = computed(() => displayName.value.slice(0, 1))
 onMounted(async () => {
   try {
     await store.loadMe()
+    // 首登改密引导（BR-SYS-01）：must_change_password=1 时强制弹出
+    if (store.user?.must_change_password) {
+      forcePwdVisible.value = true
+    }
   } catch {
     // token 失效等情况由各页面按需提示；布局顶栏保持占位显示
   }
@@ -176,6 +247,52 @@ async function onLogout() {
   await store.logout()
   ElMessage.success('已退出登录')
   router.push('/admin/login')
+}
+
+// ---- 修改本人密码（B-B12-04） ----
+const pwdDialogVisible = ref(false)
+const forcePwdVisible = ref(false)
+const pwdSaving = ref(false)
+const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
+
+function goChangePassword() {
+  forcePwdVisible.value = false
+  pwdDialogVisible.value = true
+}
+
+function resetPwdForm() {
+  pwdForm.oldPassword = ''
+  pwdForm.newPassword = ''
+  pwdForm.confirmPassword = ''
+}
+
+async function onChangePassword() {
+  if (!pwdForm.oldPassword || !pwdForm.newPassword) {
+    ElMessage.warning('请输入原密码与新密码')
+    return
+  }
+  if (pwdForm.newPassword.length < 6 || pwdForm.newPassword.length > 20) {
+    ElMessage.warning('新密码长度须为 6-20 位')
+    return
+  }
+  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  pwdSaving.value = true
+  try {
+    await changePassword({
+      old_password: pwdForm.oldPassword,
+      new_password: pwdForm.newPassword,
+    })
+    pwdDialogVisible.value = false
+    ElMessage.success('密码修改成功，会话保持有效')
+    await store.loadMe() // 刷新 must_change_password 标记
+  } catch (err) {
+    ElMessage.error(err.message || '修改失败')
+  } finally {
+    pwdSaving.value = false
+  }
 }
 </script>
 
@@ -360,6 +477,24 @@ async function onLogout() {
 }
 .logout:hover {
   background: #b23a26;
+}
+.change-pwd {
+  height: 30px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.change-pwd:hover {
+  border-color: var(--cyan);
+  color: var(--cyan-2);
+  background: var(--cyan-tint);
 }
 
 /* ---------- 内容区：暖纸底 + 子页面卡片对齐原型 .card ---------- */

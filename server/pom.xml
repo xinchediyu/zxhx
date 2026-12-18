@@ -43,6 +43,17 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis</artifactId>
     </dependency>
+    <!-- AOP（X2：@RequirePermission 权限切面） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aop</artifactId>
+    </dependency>
+    <!-- Lombok（版本由 spring-boot-starter-parent 管理；控制器 @Slf4j 日志） -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
 
     <!-- ORM（02 第 8 项：MyBatis-Plus） -->
     <dependency>

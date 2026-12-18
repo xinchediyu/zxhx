@@ -11,6 +11,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
+    /**
+     * OpenAPI 元信息（knife4j/Swagger UI 展示用；接口契约基准以 04 文档为准）。
+     *
+     * @return OpenAPI 文档对象
+     */
     @Bean
     public OpenAPI skillRouteOpenApi() {
         return new OpenAPI().info(new Info()
