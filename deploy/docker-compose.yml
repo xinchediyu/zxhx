@@ -54,6 +54,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai                   # D21：容器时区（日志时间戳等）
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 设置 REDIS_PASSWORD}  # command/healthcheck 的 $$REDIS_PASSWORD 依赖此注入（缺了会以空密码启动）
     # 密码经 sh -c 展开容器环境变量（redis 镜像 entrypoint 不会展开，必须走 shell）
     # appendonly：会话/配额等状态数据落盘，容器重启不丢登录态
     command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec'
