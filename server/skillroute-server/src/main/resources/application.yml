@@ -10,7 +10,7 @@ spring:
   datasource:
     # UTC 存储口径（database-rules 3.5 / D7）：serverTimezone=UTC；
     # characterEncoding 须用 Java 编码名 UTF-8（Connector/J 自动映射服务端 utf8mb4）
-    url: "jdbc:mysql://${DB_HOST:192.168.100.128}:${DB_PORT:3307}/${DB_NAME:zxhx}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
+    url: "jdbc:mysql://${DB_HOST:<your_vm_ip>}:${DB_PORT:3307}/${DB_NAME:zxhx}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
     username: "${DB_USER:root}"
     password: "${DB_PASSWORD:}"
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -24,7 +24,7 @@ spring:
 
   data:
     redis:
-      host: "${REDIS_HOST:192.168.100.128}"
+      host: "${REDIS_HOST:<your_vm_ip>}"
       port: "${REDIS_PORT:6379}"
       password: "${REDIS_PASSWORD:}"
 

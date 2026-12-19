@@ -45,7 +45,7 @@
 | axios | 1.22.0 | 双实例（student/admin 会话分离） |
 | echarts | 5.6.0 | 图表（报告/看板，阶段 2 启用） |
 
-## 4. 中间件（192.168.100.128，连接信息见会话记忆 middleware-connections）
+## 4. 中间件（<your_vm_ip>，连接信息见会话记忆 middleware-connections）
 
 | 中间件 | 版本 | 说明 |
 |---|---|---|

@@ -1,6 +1,6 @@
 # =====================================================================
 # 智学航线 —— 一键部署（02 D13：Compose 6 容器 + Nginx 统一入口）
-# 部署位置：虚拟机 Linux 192.168.100.128（Docker 已就绪）
+# 部署位置：虚拟机 Linux <your_vm_ip>（Docker 已就绪）
 # 依据：02 §2.1 选型（MySQL 8.0 / Redis 7）与 D13（jar + Nginx + Compose 6 容器 + start.bat 兜底）
 #       02 D21：全容器 TZ=Asia/Shanghai；MySQL 例外——存储时区固定 UTC（time_zone='+00:00'）
 #       02 D22：agent 容器 uv sync --frozen 锁版（agent/Dockerfile）
@@ -8,7 +8,7 @@
 #       04 §2.6 R9：/api/internal/** 不对公网暴露（Nginx 404 + agent 不映射端口）
 #
 # 6 容器清单（D13）：mysql + redis + milvus + server + agent + web(Nginx)
-#   - milvus 走 profiles 开关（见下），默认不启动——现场已独立部署 @192.168.100.128:19530
+#   - milvus 走 profiles 开关（见下），默认不启动——现场已独立部署 @<your_vm_ip>:19530
 #
 # 使用：
 #   1. cp .env.example .env    # 按需修改密码与密钥
@@ -16,7 +16,7 @@
 #      docker compose --profile milvus up -d --build   # 含 milvus（新环境；见 milvus 注释）
 #   3. docker compose ps       # 等待各服务 healthy
 #   4. （首次/结构变更时）导入种子数据 —— 见 05 §5.2 执行清单（种子不入迁移链）
-#   5. 浏览器访问 http://192.168.100.128/  （Nginx 统一入口）
+#   5. 浏览器访问 http://<your_vm_ip>/  （Nginx 统一入口）
 #
 # 本机无 Docker 的开发兜底：deploy/start.bat（Windows）/ start.sh（Linux），直连远程中间件
 # =====================================================================
@@ -72,7 +72,7 @@ services:
       start_period: 10s
 
   # ---------------- Milvus（向量库，02 2026-12-11 改定；阶段 2 RAG 启用） ----------------
-  # profiles 开关：默认不启动（docker compose up 不拉起），现场已独立部署 @192.168.100.128:19530，
+  # profiles 开关：默认不启动（docker compose up 不拉起），现场已独立部署 @<your_vm_ip>:19530，
   # 端口 19530 已被占用——直接 up 会冲突。新环境初始化或现场迁移时再开：
   #   docker compose --profile milvus up -d
   # 注意：
@@ -107,7 +107,7 @@ services:
       QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       QWEN_MODEL: ${QWEN_MODEL:-qwen-plus}
       # 容器内走内网地址：默认沿用现场独立部署；启用 milvus profile 后在 .env 改 http://milvus:19530
-      MILVUS_URI: ${MILVUS_URI:-http://192.168.100.128:19530}
+      MILVUS_URI: ${MILVUS_URI:?请在 .env 设置 MILVUS_URI（现场独立部署地址）}
     networks:
       - zxhx-net
     healthcheck:
@@ -170,7 +170,7 @@ services:
     environment:
       TZ: Asia/Shanghai                   # D21
     ports:
-      - "80:80"                           # 演示统一入口：http://192.168.100.128/
+      - "80:80"                           # 演示统一入口：http://<your_vm_ip>/
     depends_on:
       server:
         condition: service_healthy

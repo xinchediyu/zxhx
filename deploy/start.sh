@@ -2,7 +2,7 @@
 # ============================================================
 # SkillRoute dev fallback (02 D13: start.sh, no Docker needed)
 # Starts server / agent / web as background processes with logs in deploy/logs/
-# Middleware (MySQL/Redis/Milvus) stays remote @192.168.100.128
+# Middleware (MySQL/Redis/Milvus) stays remote @<your_vm_ip>
 # Usage: bash deploy/start.sh   (stop: deploy/stop.sh or kill pids below)
 # ============================================================
 set -euo pipefail
@@ -39,5 +39,5 @@ echo "agent pid=$! log=$LOG_DIR/agent.log"
 echo "web pid=$! log=$LOG_DIR/web.log"
 
 echo "[OK] launched: server:8080 / agent:8000 / web:5173"
-echo "     middleware: MySQL 3307 / Redis 6379 / Milvus 19530 @192.168.100.128"
+echo "     middleware: MySQL 3307 / Redis 6379 / Milvus 19530 @<your_vm_ip>"
 echo "     stop: pkill -f 'spring-boot:run'; pkill -f 'uvicorn app.main'; pkill -f vite"

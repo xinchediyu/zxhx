@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 阶段 1 跑通标准集成冒烟（连真实中间件 192.168.100.128 + 本机 agent）：
+ * 阶段 1 跑通标准集成冒烟（连真实中间件 <your_vm_ip> + 本机 agent）：
  * ① Flyway 迁移成功 ② 登录联调通（种子 BCrypt 实测）③ 内部 REST 共享 token 打通。
  * 运行前置：deploy/.env 有效、MySQL/Redis 可达、agent 已启动（见部署说明）。
  */

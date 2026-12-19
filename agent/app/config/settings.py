@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     qwen_model: str = "qwen-plus"
 
     # Milvus（02 2026-12-11 改定）
-    milvus_uri: str = "http://192.168.100.128:19530"
+    milvus_uri: str = "http://<your_vm_ip>:19530"
 
 
 @lru_cache

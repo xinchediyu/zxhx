@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 阶段 2 批 1 集成测试（连真实 MySQL/Redis @192.168.100.128）：
+ * 阶段 2 批 1 集成测试（连真实 MySQL/Redis @<your_vm_ip>）：
  * X2 锁定/频控/门禁/RBAC + A1 注册改密 + B12 用户/角色/菜单 CRUD。
  * 频控维度前缀 dim=it 隔离生产键；测试数据以 it_ 前缀创建并在 AfterAll 清理。
  */
