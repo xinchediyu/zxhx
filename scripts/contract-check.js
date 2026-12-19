@@ -14,7 +14,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const DOC = fs.readFileSync(path.join(ROOT, 'docs/design/04.API接口设计.md'), 'utf8');
-const CTRL_DIR = path.join(ROOT, 'server/src/main/java/com/skillroute/controller');
+const CTRL_DIR = path.join(ROOT, 'server/skillroute-server/src/main/java/com/skillroute/controller');
 
 // 本批覆盖的接口编号（阶段 2 批 1：A1 注册改密 + B12 用户/角色/菜单 01~19；
 // B-B12-20~25 日志/设置不属本批。批次推进时在此追加，如 B-B3、C-A4）

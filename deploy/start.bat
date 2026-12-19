@@ -29,7 +29,7 @@ netstat -ano | findstr /c:":5173 " | findstr "LISTENING" >nul && echo [WARN] por
 rem ---- 3. launch 3 services (each in its own window; Ctrl+C in window stops it) ----
 rem NOTE: no nested quotes in cmd /k string (path has no spaces: d:\SkillRouteAI)
 rem server: Spring Boot @8080 (loads deploy/.env via DotEnvEnvironmentPostProcessor)
-start "zxhx-server" cmd /k "cd /d %ROOT%\server && mvn spring-boot:run"
+start "zxhx-server" cmd /k "cd /d %ROOT%\server && mvn install -DskipTests -q && cd /d %ROOT%\server\skillroute-server && mvn spring-boot:run"
 
 rem agent: uvicorn @8000 (UV_NATIVE_TLS=1 inherited from top of this script)
 start "zxhx-agent" cmd /k "cd /d %ROOT%\agent && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000"

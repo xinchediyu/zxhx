@@ -5,7 +5,7 @@
 > 升级小版本须同步更新本文件。Python 精确依赖以 `agent/uv.lock` 为准（容器 `uv sync --frozen` 复现，D22）；
 > 前端精确依赖以 `web/package-lock.json` 为准。
 
-## 1. 主服务 server/（Java 17 + Spring Boot 3）
+## 1. 主服务 server/skillroute-server/（Java 17 + Spring Boot 3）
 
 | 组件 | 版本 | 说明 |
 |---|---|---|

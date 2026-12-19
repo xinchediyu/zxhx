@@ -120,7 +120,7 @@ services:
   # ---------------- 主服务 server（Java 17 + Spring Boot 3 单体，02 第 1 项） ----------------
   server:
     build:
-      context: ../server                  # Maven 多阶段打 jar（server/Dockerfile，02 D13）
+      context: ../server/skillroute-server                # Maven 多阶段打 jar（server/skillroute-server/Dockerfile，02 D13）
       dockerfile: Dockerfile
     container_name: zxhx-server
     restart: unless-stopped
