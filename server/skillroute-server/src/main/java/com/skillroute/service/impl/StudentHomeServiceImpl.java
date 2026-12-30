@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.skillroute.enums.VideoStatus;
 import com.skillroute.enums.MasteryStatus;
 import com.skillroute.enums.ContentStatus;
+import com.skillroute.enums.RouteJoinStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.context.AuthUser;
 import com.skillroute.domain.entity.BilibiliVideo;
@@ -14,6 +15,7 @@ import com.skillroute.domain.entity.QuestionVersion;
 import com.skillroute.domain.entity.Route;
 import com.skillroute.domain.entity.RouteStage;
 import com.skillroute.domain.entity.Stage;
+import com.skillroute.domain.entity.StudentRouteRel;
 import com.skillroute.domain.entity.WrongQuestion;
 import com.skillroute.domain.vo.AiInterviewVo;
 import com.skillroute.domain.vo.ContinueLearningVo;
@@ -33,6 +35,7 @@ import com.skillroute.mapper.QuestionVersionMapper;
 import com.skillroute.mapper.RouteMapper;
 import com.skillroute.mapper.RouteStageMapper;
 import com.skillroute.mapper.StageMapper;
+import com.skillroute.mapper.StudentRouteRelMapper;
 import com.skillroute.mapper.WrongQuestionMapper;
 import com.skillroute.service.StudentHomeService;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +46,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +82,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
     private final QuestionVersionMapper questionVersionMapper;
     private final InterviewSessionMapper interviewSessionMapper;
     private final PracticeSessionMapper practiceSessionMapper;
+    private final StudentRouteRelMapper studentRouteRelMapper;
     private final StudentRouteServiceImpl studentRouteService;
 
     /**
@@ -107,6 +112,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
 
     /**
      * 继续学习：最近活动的 course_progress → 课程/阶段/路线（03 口径：默认最近学习路线）
+     * 路线归属：该阶段被本人在学（joined）的编排中取最近加入的一条；无在学编排时回退首条已发布（2026-12-30 修正）
      * @param studentId 学员 ID
      * @return 继续学习区块（无记录返回 null）
      */
@@ -122,7 +128,6 @@ public class StudentHomeServiceImpl implements StudentHomeService {
             return null;
         }
         Stage stage = stageMapper.selectById(course.getStageId());
-        // 路线=该阶段被本人在学（joined）的编排；取最近加入的一条
         List<RouteStage> refs = routeStageMapper.selectList(new QueryWrapper<RouteStage>()
                 .eq("stage_id", course.getStageId()));
         if (stage == null || refs.isEmpty()) {
@@ -134,10 +139,32 @@ public class StudentHomeServiceImpl implements StudentHomeService {
         if (routes.isEmpty()) {
             return null;
         }
-        Route route = routes.get(0);
+        Route route = pickContinueRoute(studentId, routes);
         return new ContinueLearningVo(route.getId(), route.getRouteName(),
                 stage.getId(), stage.getStageName(),
                 course.getId(), course.getCourseName(), latest.getStatus());
+    }
+
+    /**
+     * 继续学习的路线挑选：候选（编排该阶段的已发布路线）中优先本人在学（joined）的，
+     * 多条在学取 join_time 最近加入的一条；无在学回退首条。
+     */
+    private Route pickContinueRoute(Long studentId, List<Route> candidates) {
+        Set<Long> candidateIds = candidates.stream().map(Route::getId).collect(Collectors.toSet());
+        List<StudentRouteRel> joins = studentRouteRelMapper.selectList(new QueryWrapper<StudentRouteRel>()
+                .eq("student_id", studentId)
+                .eq("status", RouteJoinStatus.JOINED)
+                .in("route_id", candidateIds));
+        if (joins.isEmpty()) {
+            return candidates.get(0);
+        }
+        joins.sort(Comparator.comparing(StudentRouteRel::getJoinTime,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        Long chosenId = joins.get(0).getRouteId();
+        return candidates.stream()
+                .filter(r -> r.getId().equals(chosenId))
+                .findFirst()
+                .orElse(candidates.get(0));
     }
 
     /**
