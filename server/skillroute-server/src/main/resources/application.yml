@@ -41,6 +41,8 @@ logging:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+    # 状态枚举统一走 @EnumValue 数字落库（common/enums，03 §7 数字口径）
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
   global-config:
     banner: false
     # 逻辑删除不配全局（03 两种 deleted 语义：BIGINT 存 id / TINYINT 0-1），

@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -31,9 +32,9 @@ public class CourseVo {
     /** 关联 B 站视频 ID */
     @Schema(description = "关联 B 站视频 ID")
     private Long videoId;
-    /** 状态：draft/published/offline */
-    @Schema(description = "状态：draft/published/offline")
-    private String status;
+    /** 状态：1=草稿/2=已发布/3=已下线 */
+    @Schema(description = "状态：1=草稿/2=已发布/3=已下线")
+    private ContentStatus status;
     /** 所属阶段名称（join 结果） */
     @Schema(description = "所属阶段名称（join 结果）")
     private String stageName;

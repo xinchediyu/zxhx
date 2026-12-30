@@ -101,16 +101,16 @@
           <div class="kicker">Progress · 进度联动</div>
           <div class="prog-label">本课程学习状态</div>
           <div class="prog-value num">
-            {{ isDone ? '100' : progressState === 'started' ? '进行中' : '0' }}
+            {{ isDone ? '100' : progressState === 1 ? '进行中' : '0' }}
             <small v-if="isDone">%</small>
           </div>
           <div class="muted" style="font-size: 12px; margin-bottom: 8px">
-            {{ isDone ? '已完成本课程' : progressState === 'started' ? '已开始，待标记学完' : '尚未开始学习' }}
+            {{ isDone ? '已完成本课程' : progressState === 1 ? '已开始，待标记学完' : '尚未开始学习' }}
           </div>
           <div class="progress-track" style="background: var(--paper-3)">
             <div
               class="progress-fill"
-              :style="{ width: isDone ? '100%' : progressState === 'started' ? '50%' : '0%' }"
+              :style="{ width: isDone ? '100%' : progressState === 1 ? '50%' : '0%' }"
             ></div>
           </div>
         </div>
@@ -158,7 +158,7 @@ const stageName = computed(() => {
 const progressState = computed(() => {
   const p = course.value?.progress
   if (!p || (typeof p === 'object' && p.login_required)) return 'none'
-  return p.status === 'completed' ? 'done' : p.status === 'started' ? 'started' : 'none'
+  return p.status === 2 ? 'done' : p.status === 1 ? 1 : 'none'
 })
 
 const isDone = computed(() => progressState.value === 'done')
@@ -201,7 +201,7 @@ async function watchVideo() {
     try {
       await markCourseStart(course.value.id)
       ElMessage.success('已记录学习开始')
-      course.value.progress = { status: 'started', start_time: new Date().toISOString(), complete_time: null }
+      course.value.progress = { status: 1, start_time: new Date().toISOString(), complete_time: null }
     } catch {
       /* 不阻断外链 */
     }
@@ -220,7 +220,7 @@ async function markComplete() {
     ElMessage.success('已标记学完')
     setTimeout(() => ElMessage.success('进度已联动，回到路线详情可查看完成度更新'), 800)
     course.value.progress = {
-      status: 'completed',
+      status: 2,
       start_time: course.value.progress?.start_time || new Date().toISOString(),
       complete_time: new Date().toISOString(),
     }

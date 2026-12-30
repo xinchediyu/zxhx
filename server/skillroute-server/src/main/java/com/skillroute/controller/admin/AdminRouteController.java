@@ -2,6 +2,7 @@ package com.skillroute.controller.admin;
 
 import com.skillroute.annotation.RequirePermission;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateRouteDto;
 import com.skillroute.domain.dto.UpdateRouteDto;
 import com.skillroute.domain.query.RouteQuery;
@@ -54,7 +55,7 @@ public class AdminRouteController {
     @GetMapping
     @Operation(summary = "路线列表查询")
     public R<PageResult<RouteVo>> list(
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) ContentStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {

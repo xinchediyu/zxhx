@@ -1,5 +1,6 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.EnableStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.SysMenu;
@@ -86,7 +87,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             loginLockManager.recordFailure(JwtService.SIDE_ADMIN, request.getUsername());
             throw new CredentialsException(AuthMessageConstant.CREDENTIALS_ERROR);
         }
-        if ("disabled".equals(user.getStatus())) {
+        if (user.getStatus() == EnableStatus.DISABLED) {
             throw new AccountDisabledException(AuthMessageConstant.ACCOUNT_DISABLED);
         }
 
@@ -151,7 +152,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 .stream().map(SysUserRole::getRoleId).toList();
         List<SysRole> roles = roleIds.isEmpty() ? List.of() : sysRoleMapper.selectList(
                 new QueryWrapper<SysRole>().in("id", roleIds)
-                        .eq("deleted", 0).eq("status", "active"));
+                        .eq("deleted", 0).eq("status", EnableStatus.ACTIVE));
 
         // 菜单（经角色-菜单关联）
         List<Long> menuIds = roles.isEmpty() ? List.of() : sysRoleMenuMapper.selectList(
@@ -160,7 +161,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 .stream().map(SysRoleMenu::getMenuId).distinct().toList();
         List<SysMenu> menus = menuIds.isEmpty() ? List.of() : sysMenuMapper.selectList(
                 new QueryWrapper<SysMenu>().in("id", menuIds)
-                        .eq("deleted", 0).eq("status", "active"));
+                        .eq("deleted", 0).eq("status", EnableStatus.ACTIVE));
 
         List<String> permissionCodes = menus.stream()
                 .map(SysMenu::getPermissionCode)

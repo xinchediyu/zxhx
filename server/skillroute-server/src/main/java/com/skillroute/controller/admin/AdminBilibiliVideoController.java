@@ -2,6 +2,7 @@ package com.skillroute.controller.admin;
 
 import com.skillroute.annotation.RequirePermission;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.VideoStatus;
 import com.skillroute.domain.dto.BilibiliVideoCreateDto;
 import com.skillroute.domain.dto.BilibiliVideoUpdateDto;
 import com.skillroute.domain.dto.ImportCommitDto;
@@ -54,7 +55,7 @@ public class AdminBilibiliVideoController {
     /**
      * B-B2-01 视频列表（失效标红 + ref_course_count）
      *
-     * @param videoStatus 状态筛选（可空 normal/invalid）
+     * @param videoStatus 状态筛选（可空 1=正常/2=已失效）
      * @param keyword 关键词（可空，匹配标题或 BV）
      * @param page 页码（从 1 起，默认 1）
      * @param pageSize 页大小（默认 10，上限 100）
@@ -63,7 +64,7 @@ public class AdminBilibiliVideoController {
     @GetMapping
     @Operation(summary = "视频列表查询")
     public R<PageResult<BilibiliVideoVo>> list(
-            @RequestParam(value = "video_status", required = false) String videoStatus,
+            @RequestParam(value = "video_status", required = false) VideoStatus videoStatus,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {

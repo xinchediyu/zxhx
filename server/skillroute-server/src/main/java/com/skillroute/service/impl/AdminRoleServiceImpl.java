@@ -2,6 +2,7 @@ package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.result.R;
+import com.skillroute.enums.EnableStatus;
 import com.skillroute.domain.entity.SysMenu;
 import com.skillroute.domain.entity.SysRole;
 import com.skillroute.domain.entity.SysRoleMenu;
@@ -107,7 +108,7 @@ public class AdminRoleServiceImpl implements AdminRoleService {
         role.setRoleName(request.getRoleName().trim());
         role.setDataScope(request.getDataScope());
         role.setDescription(request.getDescription());
-        role.setStatus("active");
+        role.setStatus(EnableStatus.ACTIVE);
         sysRoleMapper.insert(role);
         operLogService.success("system", "role_create",
                 "{\"role_code\":\"" + role.getRoleCode() + "\"}", operator);

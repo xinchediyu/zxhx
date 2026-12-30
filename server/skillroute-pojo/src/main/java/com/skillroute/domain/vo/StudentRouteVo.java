@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,7 +29,7 @@ public class StudentRouteVo {
     private String coverUrl;
     /** 状态（C 端仅 published 可见） */
     @Schema(description = "状态（C 端仅 published 可见）")
-    private String status;
+    private ContentStatus status;
     /** 阶段数（计算字段） */
     @Schema(description = "阶段数（计算字段）")
     private Long stageCount;

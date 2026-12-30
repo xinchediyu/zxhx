@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,7 +25,7 @@ public class ContentStatusVo {
     private String type;
     /** 流转后状态：published/offline */
     @Schema(description = "流转后状态：published/offline")
-    private String status;
+    private ContentStatus status;
     /** 更新时间（UTC） */
     @Schema(description = "更新时间（UTC）")
     private LocalDateTime updateTime;

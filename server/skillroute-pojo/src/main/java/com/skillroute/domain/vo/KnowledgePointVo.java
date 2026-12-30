@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -34,9 +35,9 @@ public class KnowledgePointVo {
     /** 知识点描述 */
     @Schema(description = "知识点描述")
     private String description;
-    /** 状态：draft/published/offline */
-    @Schema(description = "状态：draft/published/offline")
-    private String status;
+    /** 状态：1=草稿/2=已发布/3=已下线 */
+    @Schema(description = "状态：1=草稿/2=已发布/3=已下线")
+    private ContentStatus status;
     /** 创建人 */
     @Schema(description = "创建人")
     private Long createUser;

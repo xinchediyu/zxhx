@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.VideoStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -31,5 +32,5 @@ public class StudentVideoVo {
     private String upName;
     /** 视频状态（C 端仅 normal 可见，失效课程已隐藏） */
     @Schema(description = "视频状态（C 端仅 normal 可见）")
-    private String videoStatus;
+    private VideoStatus videoStatus;
 }

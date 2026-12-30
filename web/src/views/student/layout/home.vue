@@ -78,7 +78,7 @@
               @click="$router.push(`/student/courses/${continueLearning.course_id}`)"
             >继续学习 →</button>
             <div class="block-foot muted">
-              当前状态：{{ continueLearning.progress_status === 'completed' ? '已学完' : '已开始' }}
+              当前状态：{{ continueLearning.progress_status === 2 ? '已学完' : '已开始' }}
             </div>
           </template>
           <div v-else class="empty-block">

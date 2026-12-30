@@ -1,8 +1,10 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.RouteJoinStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateRouteDto;
 import com.skillroute.domain.dto.RouteStageItemDto;
 import com.skillroute.domain.dto.UpdateRouteDto;
@@ -68,7 +70,7 @@ public class AdminRouteServiceImpl implements AdminRouteService {
     public PageResult<RouteVo> list(RouteQuery query) {
         QueryWrapper<Route> wrapper = new QueryWrapper<Route>()
                 .eq("deleted", 0)
-                .eq(query.getStatus() != null && !query.getStatus().isBlank(), "status", query.getStatus())
+                .eq(query.getStatus() != null, "status", query.getStatus())
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "route_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -113,7 +115,7 @@ public class AdminRouteServiceImpl implements AdminRouteService {
         route.setRouteName(request.getRouteName().trim());
         route.setDescription(request.getDescription());
         route.setCoverUrl(request.getCoverUrl());
-        route.setStatus("draft");
+        route.setStatus(ContentStatus.DRAFT);
         route.setDeleted(0L);
         route.setCreateUser(operator.userId());
         route.setUpdateUser(operator.userId());
@@ -272,7 +274,7 @@ public class AdminRouteServiceImpl implements AdminRouteService {
         List<Long> ids = routes.stream().map(Route::getId).toList();
         return studentRouteRelMapper.selectMaps(new QueryWrapper<StudentRouteRel>()
                         .select("route_id", "count(*) as cnt")
-                        .in("route_id", ids).eq("status", "joined").groupBy("route_id"))
+                        .in("route_id", ids).eq("status", RouteJoinStatus.JOINED).groupBy("route_id"))
                 .stream().collect(Collectors.toMap(
                         m -> ((Number) m.get("route_id")).longValue(),
                         m -> ((Number) m.get("cnt")).longValue()));

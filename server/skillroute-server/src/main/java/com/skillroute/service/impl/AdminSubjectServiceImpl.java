@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateSubjectDto;
 import com.skillroute.domain.dto.UpdateSubjectDto;
 import com.skillroute.domain.entity.Stage;
@@ -46,7 +47,7 @@ public class AdminSubjectServiceImpl implements AdminSubjectService {
     public PageResult<SubjectVo> list(SubjectQuery query) {
         QueryWrapper<Subject> wrapper = new QueryWrapper<Subject>()
                 .eq("deleted", 0)
-                .eq(query.getStatus() != null && !query.getStatus().isBlank(), "status", query.getStatus())
+                .eq(query.getStatus() != null, "status", query.getStatus())
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "subject_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -74,8 +75,8 @@ public class AdminSubjectServiceImpl implements AdminSubjectService {
         Subject subject = new Subject();
         subject.setSubjectName(request.getSubjectName().trim());
         subject.setDescription(request.getDescription());
-        subject.setStatus(request.getStatus() == null || request.getStatus().isBlank()
-                ? "draft" : request.getStatus());
+        subject.setStatus(request.getStatus() == null
+                ? ContentStatus.DRAFT : request.getStatus());
         subject.setDeleted(0L);
         subject.setCreateUser(operator.userId());
         subject.setUpdateUser(operator.userId());

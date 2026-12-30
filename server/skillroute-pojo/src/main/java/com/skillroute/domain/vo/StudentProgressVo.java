@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.CourseProgressStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -16,9 +17,9 @@ import java.time.LocalDateTime;
 @Schema(description = "C 端课程进度")
 public class StudentProgressVo {
 
-    /** 学习状态：started=已开始 completed=已学完 */
-    @Schema(description = "学习状态：started=已开始 completed=已学完")
-    private String status;
+    /** 学习状态：1=已开始 2=已学完 */
+    @Schema(description = "学习状态：1=已开始 2=已学完")
+    private CourseProgressStatus status;
     /** 开始时间（UTC） */
     @Schema(description = "开始时间（UTC）")
     private LocalDateTime startTime;

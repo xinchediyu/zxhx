@@ -1,5 +1,6 @@
 package com.skillroute.domain.dto;
 
+import com.skillroute.enums.EnableStatus;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -30,8 +31,7 @@ public class UpdateRoleDto {
     @Size(max = 200, message = "描述长度不能超过 200 位")
     private String description;
 
-    /** 角色状态（选填）：active/disabled */
-    @Schema(description = "角色状态（选填）：active/disabled")
-    @Pattern(regexp = "active|disabled", message = "状态取值须为 active 或 disabled")
-    private String status;
+    /** 角色状态（选填）：1=正常/2=禁用 */
+    @Schema(description = "角色状态（选填）：1=正常/2=禁用")
+    private EnableStatus status;
 }

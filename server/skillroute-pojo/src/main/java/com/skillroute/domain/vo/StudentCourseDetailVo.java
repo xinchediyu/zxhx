@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,7 +29,7 @@ public class StudentCourseDetailVo {
     private String description;
     /** 状态（仅 published 可见） */
     @Schema(description = "状态（仅 published 可见）")
-    private String status;
+    private ContentStatus status;
     /** 所属阶段 ID */
     @Schema(description = "所属阶段 ID")
     private Long stageId;

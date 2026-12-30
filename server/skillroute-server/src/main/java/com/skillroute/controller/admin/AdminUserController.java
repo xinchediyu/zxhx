@@ -47,7 +47,7 @@ public class AdminUserController {
      * B-B12-05 用户列表
      *
      * @param keyword 关键词（模糊匹配用户名/昵称，可空）
-     * @param status 状态筛选（active/disabled，可空）
+     * @param status 状态筛选（1=正常/2=禁用，可空）
      * @param page 页码（从 1 起，默认 1）
      * @param pageSize 页大小（默认 10，上限 100）
      * @return 统一响应（分页用户列表，含已删标记与角色引用）

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -58,6 +59,16 @@ public class GlobalExceptionHandler {
         R.FieldErrorItem item = new R.FieldErrorItem(ex.getName(), "参数格式不正确");
         return ResponseEntity.badRequest()
                 .body(R.fail(ErrorCode.VALIDATION_ERROR, "参数校验失败", List.of(item)));
+    }
+
+    /** 查询对象字段绑定失败（如 status 传未知状态编码）：400 / 20001 + 逐字段原因 */
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<R<Void>> handleBind(BindException ex) {
+        List<R.FieldErrorItem> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(this::toFieldError)
+                .toList();
+        return ResponseEntity.badRequest()
+                .body(R.fail(ErrorCode.VALIDATION_ERROR, "参数校验失败", fieldErrors));
     }
 
     /** 资源不存在：404 / 30001（04 §2.2） */

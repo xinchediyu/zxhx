@@ -1,5 +1,6 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.ExecStatus;
 import com.skillroute.service.OperLogService;
 import com.skillroute.utils.ClientIp;
 import com.skillroute.domain.entity.SysOperLog;
@@ -28,16 +29,16 @@ public class OperLogServiceImpl implements OperLogService {
 
     /** 成功留痕 */
     public void success(String module, String action, String params, AuthUser operator) {
-        write(module, action, params, operator, "success", null);
+        write(module, action, params, operator, ExecStatus.SUCCESS, null);
     }
 
     /** 失败留痕 */
     public void failure(String module, String action, String params, AuthUser operator, String errorMsg) {
-        write(module, action, params, operator, "failure", errorMsg);
+        write(module, action, params, operator, ExecStatus.FAILURE, errorMsg);
     }
 
     private void write(String module, String action, String params, AuthUser operator,
-                       String execStatus, String errorMsg) {
+                       ExecStatus execStatus, String errorMsg) {
         try {
             SysOperLog entry = new SysOperLog();
             entry.setModule(module);

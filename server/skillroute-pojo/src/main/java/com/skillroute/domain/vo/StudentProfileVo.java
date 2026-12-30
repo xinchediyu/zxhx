@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.EnableStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -35,9 +36,9 @@ public class StudentProfileVo {
     @Schema(description = "性别：male/female/secret")
     private String gender;
 
-    /** 账号状态：active/disabled */
-    @Schema(description = "账号状态：active/disabled")
-    private String status;
+    /** 账号状态：1=正常/2=禁用 */
+    @Schema(description = "账号状态：1=正常/2=禁用")
+    private EnableStatus status;
 
     /** 新手引导完成标记 */
     @Schema(description = "新手引导完成标记")

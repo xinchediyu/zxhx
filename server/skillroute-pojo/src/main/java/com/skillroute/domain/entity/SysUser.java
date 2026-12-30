@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.EnableStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -33,9 +34,9 @@ public class SysUser {
     /** 昵称/姓名（展示用） */
     @Schema(description = "昵称/姓名（展示用）")
     private String nickname;
-    /** 账号状态：active=正常 disabled=已禁用（禁用即撤销全部后台会话） */
-    @Schema(description = "账号状态：active=正常 disabled=已禁用（禁用即撤销全部后台会话）")
-    private String status;
+    /** 账号状态：1=正常 2=已禁用（禁用即撤销全部后台会话，EnableStatus） */
+    @Schema(description = "账号状态：1=正常 2=已禁用（禁用即撤销全部后台会话）")
+    private EnableStatus status;
     /** 首登改密标记：1=须先改密（写操作 403 code=10005，BR-SYS-01） */
     @Schema(description = "首登改密标记：1=须先改密（写操作 403 code=10005，BR-SYS-01）")
     private Boolean mustChangePassword;

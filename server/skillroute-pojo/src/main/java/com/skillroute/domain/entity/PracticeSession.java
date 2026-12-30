@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.PracticeSessionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -46,9 +47,9 @@ public class PracticeSession {
     /** 用时（秒，小结/统计用） */
     @Schema(description = "用时（秒，小结/统计用）")
     private Integer durationSec;
-    /** 状态：in_progress=进行中 completed=已完成 abandoned=提前结束 */
-    @Schema(description = "状态：in_progress=进行中 completed=已完成 abandoned=提前结束")
-    private String status;
+    /** 状态：1=进行中 2=已完成 3=提前结束（PracticeSessionStatus） */
+    @Schema(description = "状态：1=进行中 2=已完成 3=提前结束")
+    private PracticeSessionStatus status;
     /** 考试到时自动交卷标记：false=手动交卷 true=自动交卷（D20） */
     @Schema(description = "考试到时自动交卷标记：false=手动交卷 true=自动交卷（D20）")
     private Boolean autoSubmit;

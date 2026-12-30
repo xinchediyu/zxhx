@@ -15,6 +15,12 @@
   <description>数据实体模块（domain：dto / query / entity / vo，04 契约数据结构）</description>
 
   <dependencies>
+    <!-- 通用模块（enums 状态枚举：entity/dto/vo/query 字段类型引用） -->
+    <dependency>
+      <groupId>com.skillroute</groupId>
+      <artifactId>skillroute-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Lombok（class + 构造注解；版本由 spring-boot-starter-parent 管理） -->
     <dependency>
       <groupId>org.projectlombok</groupId>

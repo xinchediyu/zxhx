@@ -1,5 +1,6 @@
 package com.skillroute.domain.query;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -20,9 +21,9 @@ public class CourseQuery {
     /** 所属学科 ID（选填，经 stage 关联） */
     @Schema(description = "所属学科 ID（选填，经 stage 关联）")
     private Long subjectId;
-    /** 状态筛选：draft/published/offline（选填） */
-    @Schema(description = "状态筛选：draft/published/offline（选填）")
-    private String status;
+    /** 状态筛选：1=草稿/2=已发布/3=已下线（选填） */
+    @Schema(description = "状态筛选：1=草稿/2=已发布/3=已下线（选填）")
+    private ContentStatus status;
     /** 关键词（匹配 course_name，选填） */
     @Schema(description = "关键词（匹配 course_name，选填）")
     private String keyword;

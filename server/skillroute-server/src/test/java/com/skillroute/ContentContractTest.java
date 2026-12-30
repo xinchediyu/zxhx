@@ -1,5 +1,7 @@
 package com.skillroute;
 
+import com.skillroute.enums.ContentStatus;
+import com.skillroute.enums.RouteJoinStatus;
 import com.skillroute.config.JacksonConfig;
 import com.skillroute.config.SecurityConfig;
 import com.skillroute.controller.admin.AdminBilibiliVideoController;
@@ -125,13 +127,13 @@ class ContentContractTest {
     /** B-B1-23：状态机非法流转 409 / 30002 */
     @Test
     void contentStatusIllegalTransitionReturns409() throws Exception {
-        when(adminContentStateService.changeStatus(eq("subject"), eq(1L), eq("offline"), any()))
+        when(adminContentStateService.changeStatus(eq("subject"), eq(1L), eq(ContentStatus.OFFLINE), any()))
                 .thenThrow(new StateNotAllowedException(
                         "当前状态不允许该流转"));
         mockMvc.perform(put("/api/admin/content/subject/1/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"offline\"}"))
+                        .content("{\"target_status\":3}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(30002));
     }
@@ -163,7 +165,7 @@ class ContentContractTest {
     @Test
     void homeAnonymousReturnsLoginFalseWithPublicRoutes() throws Exception {
         HomeVo guest = new HomeVo(false, null, null, null, null, null,
-                List.of(new StudentRouteVo(1L, "AI 全栈", "desc", null, "published", 3L, 10L)));
+                List.of(new StudentRouteVo(1L, "AI 全栈", "desc", null, ContentStatus.PUBLISHED, 3L, 10L)));
         when(studentHomeService.home(null)).thenReturn(guest);
         mockMvc.perform(get("/api/student/home"))
                 .andExpect(status().isOk())
@@ -186,11 +188,11 @@ class ContentContractTest {
         String token = jwtService.issue(JwtService.SIDE_STUDENT, 9L, "it_contract").token();
         when(studentRouteService.join(eq(1L), any()))
                 .thenReturn(new com.skillroute.domain.vo.RouteJoinVo(
-                        1L, 9L, 1L, "joined", java.time.LocalDateTime.now(), null));
+                        1L, 9L, 1L, RouteJoinStatus.JOINED, java.time.LocalDateTime.now(), null));
         mockMvc.perform(post("/api/student/routes/1/join")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.status").value("joined"));
+                .andExpect(jsonPath("$.data.status").value(1));
     }
 }

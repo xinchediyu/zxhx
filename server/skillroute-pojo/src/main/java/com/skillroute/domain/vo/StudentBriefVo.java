@@ -1,6 +1,7 @@
 package com.skillroute.domain.vo;
 
 import com.skillroute.domain.entity.Student;
+import com.skillroute.enums.EnableStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -34,9 +35,9 @@ public class StudentBriefVo {
     @Schema(description = "性别：male/female/secret（默认 secret）")
     private String gender;
 
-    /** 账号状态：active=正常 disabled=已禁用（禁用 token 立即失效） */
-    @Schema(description = "账号状态：active=正常 disabled=已禁用（禁用 token 立即失效）")
-    private String status;
+    /** 账号状态：1=正常 2=已禁用（禁用 token 立即失效，EnableStatus） */
+    @Schema(description = "账号状态：1=正常 2=已禁用（禁用 token 立即失效）")
+    private EnableStatus status;
 
     /** 新手引导完成标记：false=未完成 true=已完成（P1） */
     @Schema(description = "新手引导完成标记：false=未完成 true=已完成（P1）")

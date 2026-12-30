@@ -1,5 +1,6 @@
 package com.skillroute.domain.dto;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -24,8 +25,7 @@ public class UpdateKnowledgePointDto {
     @Size(max = 500, message = "知识点描述长度须不超过 500 字")
     @Schema(description = "知识点描述（选填）")
     private String description;
-    /** 状态（选填 draft/published/offline，知识点修改可直接改状态，04 口径） */
-    @Pattern(regexp = "draft|published|offline", message = "状态仅允许 draft/published/offline")
-    @Schema(description = "状态（选填 draft/published/offline）")
-    private String status;
+    /** 状态（选填 1=草稿/2=已发布/3=已下线，知识点修改可直接改状态，04 口径） */
+    @Schema(description = "状态（选填 1=草稿/2=已发布/3=已下线）")
+    private ContentStatus status;
 }

@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.EnableStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -40,9 +41,9 @@ public class Student {
     /** 性别：male=男 female=女 secret=保密（默认 secret） */
     @Schema(description = "性别：male=男 female=女 secret=保密（默认 secret）")
     private String gender;
-    /** 账号状态：active=正常 disabled=已禁用（禁用 token 立即失效） */
-    @Schema(description = "账号状态：active=正常 disabled=已禁用（禁用 token 立即失效）")
-    private String status;
+    /** 账号状态：1=正常 2=已禁用（禁用 token 立即失效，EnableStatus） */
+    @Schema(description = "账号状态：1=正常 2=已禁用（禁用 token 立即失效）")
+    private EnableStatus status;
     /** 新手引导完成标记：0=未完成 1=已完成（P1） */
     @Schema(description = "新手引导完成标记：0=未完成 1=已完成（P1）")
     private Boolean guideCompleted;

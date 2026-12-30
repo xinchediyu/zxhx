@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,9 +31,9 @@ public class Subject {
     /** 学科描述（选填） */
     @Schema(description = "学科描述（选填）")
     private String description;
-    /** 状态：draft=草稿 published=已发布 offline=已下线 */
-    @Schema(description = "状态：draft=草稿 published=已发布 offline=已下线")
-    private String status;
+    /** 状态：1=草稿 2=已发布 3=已下线（ContentStatus） */
+    @Schema(description = "状态：1=草稿 2=已发布 3=已下线")
+    private ContentStatus status;
     /** 创建人（逻辑关联 sys_user.id） */
     @Schema(description = "创建人（逻辑关联 sys_user.id）")
     private Long createUser;

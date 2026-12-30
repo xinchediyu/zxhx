@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.QuestionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -51,9 +52,9 @@ public class QuestionVersion {
     /** 解析（可空） */
     @Schema(description = "解析（可空）")
     private String analysis;
-    /** 状态：draft/pending/rejected/onshelf/offshelf */
-    @Schema(description = "状态：draft/pending/rejected/onshelf/offshelf")
-    private String status;
+    /** 状态：1=草稿 2=待审核 3=已驳回 4=已上架 5=已下架（QuestionStatus） */
+    @Schema(description = "状态：1=草稿 2=待审核 3=已驳回 4=已上架 5=已下架")
+    private QuestionStatus status;
     /** 审核备注/驳回理由 */
     @Schema(description = "审核备注/驳回理由")
     private String reviewNote;

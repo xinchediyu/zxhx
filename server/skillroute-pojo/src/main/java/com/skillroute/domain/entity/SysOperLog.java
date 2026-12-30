@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.ExecStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -54,9 +55,9 @@ public class SysOperLog {
     /** 处理耗时（毫秒） */
     @Schema(description = "处理耗时（毫秒）")
     private Integer durationMs;
-    /** 执行结果：success=成功 failure=失败 */
-    @Schema(description = "执行结果：success=成功 failure=失败")
-    private String execStatus;
+    /** 执行结果：1=成功 2=失败（ExecStatus） */
+    @Schema(description = "执行结果：1=成功 2=失败")
+    private ExecStatus execStatus;
     /** 失败原因（成功为空） */
     @Schema(description = "失败原因（成功为空）")
     private String errorMsg;

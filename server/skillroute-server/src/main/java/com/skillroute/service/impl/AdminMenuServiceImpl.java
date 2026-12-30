@@ -2,6 +2,7 @@ package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.result.R;
+import com.skillroute.enums.EnableStatus;
 import com.skillroute.domain.entity.SysMenu;
 import com.skillroute.domain.entity.SysRoleMenu;
 import com.skillroute.mapper.SysMenuMapper;
@@ -78,7 +79,7 @@ public class AdminMenuServiceImpl implements AdminMenuService {
         menu.setIcon(blankToNull(request.getIcon()));
         menu.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
         menu.setVisible(request.getVisible() == null || request.getVisible());
-        menu.setStatus(request.getStatus() == null ? "active" : request.getStatus());
+        menu.setStatus(request.getStatus() == null ? EnableStatus.ACTIVE : request.getStatus());
         sysMenuMapper.insert(menu);
         operLogService.success("system", "menu_create",
                 "{\"menu_name\":\"" + menu.getMenuName() + "\"}", operator);

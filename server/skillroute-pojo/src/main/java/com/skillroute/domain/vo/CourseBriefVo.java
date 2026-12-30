@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -20,9 +21,9 @@ public class CourseBriefVo {
     /** 课程名称 */
     @Schema(description = "课程名称")
     private String courseName;
-    /** 状态：draft/published/offline */
-    @Schema(description = "状态：draft/published/offline")
-    private String status;
+    /** 状态：1=草稿/2=已发布/3=已下线 */
+    @Schema(description = "状态：1=草稿/2=已发布/3=已下线")
+    private ContentStatus status;
     /** 关联视频摘要 */
     @Schema(description = "关联视频摘要")
     private VideoBriefVo video;

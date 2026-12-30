@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.InterviewSessionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -61,9 +62,9 @@ public class InterviewSession {
     /** 粘贴的 JD 文本（画像+JD 生成面试依据，可空） */
     @Schema(description = "粘贴的 JD 文本（画像+JD 生成面试依据，可空）")
     private String jdText;
-    /** 会话状态：in_progress=进行中 completed=已完成 terminated=已终止 */
-    @Schema(description = "会话状态：in_progress=进行中 completed=已完成 terminated=已终止")
-    private String status;
+    /** 会话状态：1=进行中 2=已完成 3=已终止（InterviewSessionStatus） */
+    @Schema(description = "会话状态：1=进行中 2=已完成 3=已终止")
+    private InterviewSessionStatus status;
     /** 当前题号（断线恢复/超时推进定位） */
     @Schema(description = "当前题号（断线恢复/超时推进定位）")
     private Integer currentSeq;

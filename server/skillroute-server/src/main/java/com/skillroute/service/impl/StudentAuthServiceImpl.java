@@ -1,5 +1,6 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.EnableStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.Student;
@@ -115,7 +116,7 @@ public class StudentAuthServiceImpl implements StudentAuthService {
             // 统一提示不区分（防枚举，04 C-A1-02）
             throw new CredentialsException(AuthMessageConstant.CREDENTIALS_ERROR);
         }
-        if ("disabled".equals(student.getStatus())) {
+        if (student.getStatus() == EnableStatus.DISABLED) {
             throw new AccountDisabledException(AuthMessageConstant.ACCOUNT_DISABLED);
         }
 

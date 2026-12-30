@@ -2,6 +2,7 @@ package com.skillroute.controller.admin;
 
 import com.skillroute.annotation.RequirePermission;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateStageDto;
 import com.skillroute.domain.dto.UpdateStageDto;
 import com.skillroute.domain.query.StageQuery;
@@ -55,7 +56,7 @@ public class AdminStageController {
     @Operation(summary = "阶段列表查询")
     public R<PageResult<StageVo>> list(
             @RequestParam(value = "subject_id", required = false) Long subjectId,
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) ContentStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long page,
             @RequestParam(required = false) Long pageSize) {

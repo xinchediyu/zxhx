@@ -1,5 +1,6 @@
 package com.skillroute.redis;
 
+import com.skillroute.enums.EnableStatus;
 import com.skillroute.constant.RedisConstant;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -134,7 +135,7 @@ public class AdminContextCacheManager {
         }
         Set<Long> activeRoleIds = sysRoleMapper.selectList(
                         new QueryWrapper<SysRole>().in("id", roleIds)
-                                .eq("deleted", 0).eq("status", "active"))
+                                .eq("deleted", 0).eq("status", EnableStatus.ACTIVE))
                 .stream().map(SysRole::getId).collect(Collectors.toSet());
         if (activeRoleIds.isEmpty()) {
             return new AdminContext(mustChange, Set.of());
@@ -147,7 +148,7 @@ public class AdminContextCacheManager {
         }
         Set<String> codes = sysMenuMapper.selectList(
                         new QueryWrapper<SysMenu>().in("id", menuIds)
-                                .eq("deleted", 0).eq("status", "active")
+                                .eq("deleted", 0).eq("status", EnableStatus.ACTIVE)
                                 .isNotNull("permission_code"))
                 .stream().map(SysMenu::getPermissionCode)
                 .filter(c -> c != null && !c.isBlank())

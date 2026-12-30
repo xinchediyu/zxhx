@@ -1,5 +1,6 @@
 package com.skillroute;
 
+import com.skillroute.enums.EnableStatus;
 import com.skillroute.config.JacksonConfig;
 import com.skillroute.config.SecurityConfig;
 import com.skillroute.properties.JwtProperties;
@@ -118,7 +119,7 @@ class AuthContractTest {
     @Test
     void studentLoginReturnsContractShape() throws Exception {
         var brief = new StudentBriefVo(
-                101L, "stu_demo", null, null, "secret", "active", true, true);
+                101L, "stu_demo", null, null, "secret", EnableStatus.ACTIVE, true, true);
         when(studentAuthService.login(any(), any()))
                 .thenReturn(new StudentLoginVo("fake-token", 7200L, brief));
 
@@ -137,7 +138,7 @@ class AuthContractTest {
     /** 04 B-B12-01：后台登录载荷含 must_change_password 与 user */
     @Test
     void adminLoginReturnsContractShape() throws Exception {
-        var user = new AdminUserBriefVo(1L, "admin", "超管", "active", null);
+        var user = new AdminUserBriefVo(1L, "admin", "超管", EnableStatus.ACTIVE, null);
         when(adminAuthService.login(any(), any()))
                 .thenReturn(new AdminLoginVo("fake-admin-token", 7200L, false, user));
 

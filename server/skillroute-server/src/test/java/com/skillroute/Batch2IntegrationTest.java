@@ -137,8 +137,8 @@ class Batch2IntegrationTest {
         mockMvc.perform(put("/api/admin/content/route/" + routeId + "/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"draft\"}"))
-                .andExpect(status().isBadRequest()); // @Pattern 仅允许 published/offline
+                        .content("{\"target_status\":1}"))
+                .andExpect(status().isBadRequest()); // 目标白名单：draft 作目标=参数非法 400
 
         // ---- 删除闸门（2026-12-24 从下往上）：阶段其下有课程/被路线引用 → 409 30004；课程确认即删（移至清理段断言） ----
         mockMvc.perform(delete("/api/admin/stages/" + stageId)
@@ -174,22 +174,22 @@ class Batch2IntegrationTest {
             mockMvc.perform(post("/api/student/routes/" + routeId + "/join")
                             .header("Authorization", "Bearer " + stuToken))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.status").value("joined"));
+                    .andExpect(jsonPath("$.data.status").value(1));
         }
 
         // 进度：开始 → 学完（幂等）
         mockMvc.perform(post("/api/student/courses/" + courseId + "/progress/start")
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("started"));
+                .andExpect(jsonPath("$.data.status").value(1));
         mockMvc.perform(post("/api/student/courses/" + courseId + "/progress/complete")
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("completed"));
+                .andExpect(jsonPath("$.data.status").value(2));
         mockMvc.perform(post("/api/student/courses/" + courseId + "/progress/complete")
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("completed"));
+                .andExpect(jsonPath("$.data.status").value(2));
 
         // 在学列表：progress rate=1（1/1）
         MvcResult myRoutes = mockMvc.perform(get("/api/student/my/routes")
@@ -206,8 +206,8 @@ class Batch2IntegrationTest {
         mockMvc.perform(get("/api/student/routes/" + routeId)
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.join_status").value("joined"))
-                .andExpect(jsonPath("$.data.stages[0].courses[0].progress.status").value("completed"));
+                .andExpect(jsonPath("$.data.join_status").value(1))
+                .andExpect(jsonPath("$.data.stages[0].courses[0].progress.status").value(2));
 
         // ---- A2 首页 ----
         mockMvc.perform(get("/api/student/home"))
@@ -226,11 +226,11 @@ class Batch2IntegrationTest {
         mockMvc.perform(post("/api/student/routes/" + routeId + "/exit")
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("exited"));
+                .andExpect(jsonPath("$.data.status").value(2));
         mockMvc.perform(get("/api/student/my/routes")
                         .header("Authorization", "Bearer " + stuToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.list[0].status").value("exited"));
+                .andExpect(jsonPath("$.data.list[0].status").value(2));
 
         // ---- 清理：自内向外删除（从下往上 03 §4.2；阶段须先解除路线引用）----
         // 课程确认即删（2026-12-24 无引用矩阵）
@@ -310,7 +310,7 @@ class Batch2IntegrationTest {
         mockMvc.perform(put("/api/admin/content/course/" + courseId + "/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"published\"}"))
+                        .content("{\"target_status\":2}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(30002))
                 .andExpect(jsonPath("$.message").value("所属阶段未发布，请先发布阶段后再发布课程"));
@@ -320,7 +320,7 @@ class Batch2IntegrationTest {
         mockMvc.perform(put("/api/admin/content/knowledge-point/" + kp2 + "/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"published\"}"))
+                        .content("{\"target_status\":2}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(30002))
                 .andExpect(jsonPath("$.message").value("所属知识域未发布，请先发布知识域"));
@@ -330,7 +330,7 @@ class Batch2IntegrationTest {
         mockMvc.perform(put("/api/admin/content/route/" + routeId + "/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"published\"}"))
+                        .content("{\"target_status\":2}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(30002))
                 .andExpect(jsonPath("$.message").value("存在 1 个未发布阶段，请先发布阶段后再发布路线"));
@@ -343,7 +343,7 @@ class Batch2IntegrationTest {
         Long qId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM question", Long.class);
         jdbcTemplate.update("INSERT INTO question_version (question_id, version_no, question_type, "
                 + "subject_id, stage_id, difficulty, content, answer, status, source, create_time, update_time) "
-                + "VALUES (?, 1, 'single', ?, ?, 'easy', '守卫测试题干', 'A', 'onshelf', 'manual', NOW(3), NOW(3))",
+                + "VALUES (?, 1, 'single', ?, ?, 'easy', '守卫测试题干', 'A', 4, 'manual', NOW(3), NOW(3))",
                 qId, subjectId, stageId);
         Long verId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM question_version", Long.class);
         jdbcTemplate.update("INSERT INTO question_knowledge_rel (question_version_id, knowledge_point_id, "
@@ -677,9 +677,9 @@ class Batch2IntegrationTest {
         mockMvc.perform(put("/api/admin/content/" + type + "/" + id + "/status")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"target_status\":\"published\"}"))
+                        .content("{\"target_status\":2}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("published"));
+                .andExpect(jsonPath("$.data.status").value(2));
     }
 
     private String registerStudent(String username) throws Exception {

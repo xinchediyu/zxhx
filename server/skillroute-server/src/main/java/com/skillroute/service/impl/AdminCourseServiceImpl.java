@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateCourseDto;
 import com.skillroute.domain.dto.UpdateCourseDto;
 import com.skillroute.domain.entity.BilibiliVideo;
@@ -72,7 +73,7 @@ public class AdminCourseServiceImpl implements AdminCourseService {
         QueryWrapper<Course> wrapper = new QueryWrapper<Course>()
                 .eq("deleted", 0)
                 .eq(query.getStageId() != null, "stage_id", query.getStageId())
-                .eq(query.getStatus() != null && !query.getStatus().isBlank(), "status", query.getStatus())
+                .eq(query.getStatus() != null, "status", query.getStatus())
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "course_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -126,7 +127,7 @@ public class AdminCourseServiceImpl implements AdminCourseService {
         course.setCourseName(request.getCourseName().trim());
         course.setDescription(request.getDescription());
         course.setVideoId(request.getVideoId());
-        course.setStatus("draft");
+        course.setStatus(ContentStatus.DRAFT);
         course.setDeleted(0L);
         course.setCreateUser(operator.userId());
         course.setUpdateUser(operator.userId());

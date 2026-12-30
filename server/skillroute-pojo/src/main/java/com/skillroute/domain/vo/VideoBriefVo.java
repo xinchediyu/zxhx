@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.VideoStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -32,7 +33,7 @@ public class VideoBriefVo {
     /** UP 主名称 */
     @Schema(description = "UP 主名称")
     private String upName;
-    /** 视频状态：normal=正常 invalid=已失效（B 端标红提示） */
-    @Schema(description = "视频状态：normal=正常 invalid=已失效（B 端标红提示）")
-    private String videoStatus;
+    /** 视频状态：1=正常 2=已失效（B 端标红提示） */
+    @Schema(description = "视频状态：1=正常 2=已失效（B 端标红提示）")
+    private VideoStatus videoStatus;
 }

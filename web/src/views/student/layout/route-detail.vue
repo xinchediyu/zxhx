@@ -14,7 +14,7 @@
               <button class="btn btn-accent" @click="goLogin">登录后可加入路线</button>
               <div class="rd-guest-note">访客只读浏览 · 加入 / 退出 / 标记需登录</div>
             </template>
-            <template v-else-if="joinStatus === 'joined'">
+            <template v-else-if="joinStatus === 1">
               <span class="badge badge-green">✓ 在学中</span>
               <button class="btn btn-ghost rd-ghost" @click="onExit">退出路线</button>
             </template>
@@ -163,8 +163,8 @@ const progressPercent = computed(() =>
 function progressOf(course) {
   const p = course.progress
   if (!p || typeof p === 'object' && p.login_required) return 'none'
-  if (p.status === 'completed') return 'done'
-  if (p.status === 'started') return 'started'
+  if (p.status === 2) return 'done'
+  if (p.status === 1) return 1
   return 'none'
 }
 

@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.result.R;
+import com.skillroute.enums.EnableStatus;
 import com.skillroute.domain.entity.SysRole;
 import com.skillroute.domain.entity.SysUser;
 import com.skillroute.domain.entity.SysUserRole;
@@ -63,7 +64,7 @@ public class AdminUserServiceImpl implements AdminUserService {
      * B-B12-05 用户列表（keyword/status 筛选，含已删标记，按 create_time 倒序）
      *
      * @param keyword 关键词（用户名/昵称模糊，可空）
-     * @param status 状态筛选（active/disabled，可空）
+     * @param status 状态筛选（1=正常/2=禁用，可空）
      * @param page 页码（从 1 起）
      * @param pageSize 页大小（1~100，控制器已夹取）
      * @return 分页用户列表（含已删标记与角色引用）
@@ -109,7 +110,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setUsername(request.getUsername().trim());
         user.setNickname(request.getNickname().trim());
         user.setPasswordHash(passwordEncoder.encode(DEFAULT_PASSWORD));
-        user.setStatus("active");
+        user.setStatus(EnableStatus.ACTIVE);
         user.setMustChangePassword(true);
         sysUserMapper.insert(user);
 
@@ -151,7 +152,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
 
         // 禁用即失效：撤销全部后台会话并刷新上下文缓存（04 §2.6）
-        if ("disabled".equals(request.getStatus())) {
+        if (request.getStatus() == EnableStatus.DISABLED) {
             sessionManager.invalidateByUser(JwtService.SIDE_ADMIN, user.getId());
         }
         adminContextCache.evict(user.getId());

@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.RouteJoinStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,9 +31,9 @@ public class StudentRouteRel {
     /** 路线 ID（逻辑关联 route.id） */
     @Schema(description = "路线 ID（逻辑关联 route.id）")
     private Long routeId;
-    /** 在学状态：joined=在学 exited=已退出（进度保留，可重新加入） */
-    @Schema(description = "在学状态：joined=在学 exited=已退出（进度保留，可重新加入）")
-    private String status;
+    /** 在学状态：1=在学 2=已退出（进度保留，可重新加入，RouteJoinStatus） */
+    @Schema(description = "在学状态：1=在学 2=已退出（进度保留，可重新加入）")
+    private RouteJoinStatus status;
     /** 加入时间（UTC，最近一次加入） */
     @Schema(description = "加入时间（UTC，最近一次加入）")
     private LocalDateTime joinTime;

@@ -12,7 +12,7 @@
 
   <artifactId>skillroute-common</artifactId>
   <name>skillroute-common</name>
-  <description>通用模块（constant / context / exception / result / utils / properties）</description>
+  <description>通用模块（constant / context / enums / exception / result / utils / properties）</description>
 
   <dependencies>
     <!-- Lombok（R 等类的 @Getter；版本由 spring-boot-starter-parent 管理） -->
@@ -21,10 +21,15 @@
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- JSON 注解（R 的 @JsonInclude/@JsonProperty） -->
+    <!-- JSON 注解（R 的 @JsonInclude/@JsonProperty、enums 的 @JsonValue/@JsonCreator） -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-annotations</artifactId>
+    </dependency>
+    <!-- ORM 注解（enums 的 @EnumValue，MyBatis-Plus 数字落库） -->
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-annotation</artifactId>
     </dependency>
     <!-- 配置属性（properties 包 @ConfigurationProperties）与注解扫描（@Component） -->
     <dependency>

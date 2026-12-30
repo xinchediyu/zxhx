@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.EnableStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -48,9 +49,9 @@ public class SysMenu {
     /** 是否可见：0=隐藏 1=显示 */
     @Schema(description = "是否可见：0=隐藏 1=显示")
     private Boolean visible;
-    /** 状态：active=正常 disabled=停用 */
-    @Schema(description = "状态：active=正常 disabled=停用")
-    private String status;
+    /** 状态：1=正常 2=停用（EnableStatus） */
+    @Schema(description = "状态：1=正常 2=停用")
+    private EnableStatus status;
     /** 逻辑删除：0=未删除 1=已删除 */
     @Schema(description = "逻辑删除：0=未删除 1=已删除")
     private Integer deleted;

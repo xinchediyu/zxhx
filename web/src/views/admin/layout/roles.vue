@@ -72,8 +72,8 @@
               </span>
             </td>
             <td>
-              <span class="badge" :class="r.status === 'active' ? 'badge-green' : 'badge-red'">
-                {{ r.status === 'active' ? '正常' : '已停用' }}
+              <span class="badge" :class="r.status === 1 ? 'badge-green' : 'badge-red'">
+                {{ r.status === 1 ? '正常' : '已停用' }}
               </span>
             </td>
             <td class="num">{{ r.menu_count }}</td>
@@ -145,8 +145,8 @@
             v-model="form.active"
             active-text="正常"
             inactive-text="停用"
-            active-value="active"
-            inactive-value="disabled"
+            :active-value="1"
+            :inactive-value="2"
           />
         </el-form-item>
       </el-form>
@@ -219,7 +219,7 @@ const form = reactive({
   roleName: '',
   dataScope: 'all',
   description: '',
-  active: 'active',
+  active: 1,
 })
 
 const assignVisible = ref(false)
@@ -269,7 +269,7 @@ function resetForm() {
   form.roleName = ''
   form.dataScope = 'all'
   form.description = ''
-  form.active = 'active'
+  form.active = 1
   editing.value = null
 }
 

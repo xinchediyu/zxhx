@@ -80,9 +80,9 @@
         </select>
         <select v-model="filters.status" class="select" @change="page = 1">
           <option value="">全部状态</option>
-          <option value="draft">草稿</option>
-          <option value="published">已发布</option>
-          <option value="offline">已下线</option>
+          <option :value="1">草稿</option>
+          <option :value="2">已发布</option>
+          <option :value="3">已下线</option>
         </select>
         <button class="btn btn-ghost btn-sm" @click="resetFilters">重置筛选</button>
         <button
@@ -96,8 +96,8 @@
     <!-- 批量操作条（勾选后显示） -->
     <div v-if="selectedIds.length" class="batch-bar mb-16">
       <span>已选 <b>{{ selectedIds.length }}</b> 项</span>
-      <button class="btn btn-ghost btn-sm" @click="batchStatus('published')">批量发布</button>
-      <button class="btn btn-ghost btn-sm" @click="batchStatus('offline')">批量下线</button>
+      <button class="btn btn-ghost btn-sm" @click="batchStatus(2)">批量发布</button>
+      <button class="btn btn-ghost btn-sm" @click="batchStatus(3)">批量下线</button>
       <button class="btn btn-danger btn-sm" @click="batchDelete">批量删除</button>
       <button class="link-btn" @click="selectedIds = []">清空勾选</button>
     </div>
@@ -168,12 +168,12 @@
               </button>
               <button class="link-btn" @click="openPreview(row)">预览</button>
               <button
-                v-if="hasPerm('content:publish') && row.status !== 'published'"
+                v-if="hasPerm('content:publish') && row.status !== 2"
                 class="link-btn"
                 @click="onPublish(row)"
-              >{{ row.status === 'offline' ? '重新发布' : '发布' }}</button>
+              >{{ row.status === 3 ? '重新发布' : '发布' }}</button>
               <button
-                v-if="hasPerm('content:publish') && row.status === 'published'"
+                v-if="hasPerm('content:publish') && row.status === 2"
                 class="link-btn"
                 @click="onOffline(row)"
               >下线</button>
@@ -446,7 +446,7 @@
         <div style="font-size: 12px">
           {{ previewMode
             ? '预览为只读展示，不可修改数据；如需调整请点击「编辑」。'
-            : editing && editing.status === 'published'
+            : editing && editing.status === 2
               ? '该内容为「已发布」状态，修改即生效（题目除外）。'
               : '新增内容默认为「草稿」状态，发布后前台可见。' }}
         </div>
@@ -535,7 +535,7 @@ function nameOf(row) {
 }
 
 function statusText(s) {
-  return { draft: '草稿', published: '已发布', offline: '已下线' }[s] || s
+  return { 1: '草稿', 2: '已发布', 3: '已下线' }[s] || s
 }
 
 /** 同名约定比较：忽略所有空白字符（防种子/手工数据空格失配，2026-12-27 拍板） */
@@ -544,7 +544,7 @@ function sameName(a, b) {
 }
 
 function statusTone(s) {
-  return { draft: 'badge-amber', published: 'badge-green', offline: 'badge-red' }[s] || 'badge-ink'
+  return { 1: 'badge-amber', 2: 'badge-green', 3: 'badge-red' }[s] || 'badge-ink'
 }
 
 function formatTime(v) {
@@ -640,9 +640,9 @@ const pagedRows = computed(() => {
 
 const stats = computed(() => {
   const rows = allRows.value
-  const published = rows.filter((r) => r.status === 'published').length
-  const draft = rows.filter((r) => r.status === 'draft').length
-  const offline = rows.filter((r) => r.status === 'offline').length
+  const published = rows.filter((r) => r.status === 2).length
+  const draft = rows.filter((r) => r.status === 1).length
+  const offline = rows.filter((r) => r.status === 3).length
   if (activeTab.value === 'knowledge') {
     return [
       { label: '知识点总数', value: rows.length, tone: '' },
@@ -793,7 +793,7 @@ function switchTab(key) {
 // ---- 状态流转与删除 ----
 
 function publishPayload(row) {
-  return changeContentStatus(typeOf(), row.id, 'published')
+  return changeContentStatus(typeOf(), row.id, 2)
 }
 
 function typeOf() {
@@ -862,7 +862,7 @@ async function onOffline(row) {
     )
   } catch { return }
   try {
-    await changeContentStatus(typeOf(), row.id, 'offline')
+    await changeContentStatus(typeOf(), row.id, 3)
     ElMessage.success('已下线')
     load()
   } catch (err) {
@@ -897,7 +897,7 @@ async function batchStatus(target) {
     ElMessage.warning('请先勾选要操作的条目')
     return
   }
-  const label = target === 'published' ? '批量发布' : '批量下线'
+  const label = target === 2 ? '批量发布' : '批量下线'
   try {
     await ElMessageBox.confirm(
       `确定对已勾选的 ${selectedIds.value.length} 项执行「${label}」吗？`,
@@ -909,7 +909,7 @@ async function batchStatus(target) {
     for (const id of selectedIds.value) {
       await changeContentStatus(typeOf(), id, target)
     }
-    ElMessage.success(target === 'published'
+    ElMessage.success(target === 2
       ? `已发布 ${selectedIds.value.length} 项，前台立即可见`
       : `已下线 ${selectedIds.value.length} 项`)
     selectedIds.value = []
@@ -1069,10 +1069,10 @@ async function loadCourseKpPool() {
     const all = d.list || []
     // 同名知识域须已发布（比对忽略空白）；域不存在/已下线/已删除 → 池为空（前端提示「目前阶段课程暂无知识点」）
     const domain = all.find((k) => Number(k.kp_level) === 1
-      && sameName(k.kp_name, stage.stage_name) && k.status === 'published')
+      && sameName(k.kp_name, stage.stage_name) && k.status === 2)
     const pool = domain
       ? all.filter((k) => Number(k.kp_level) === 2
-        && String(k.parent_id) === String(domain.id) && k.status === 'published')
+        && String(k.parent_id) === String(domain.id) && k.status === 2)
       : []
     // 编辑回显：已选但不在池中的标签（跨域/已下线的历史数据）追加展示，提交不丢
     const extras = all.filter((k) => form.kpIds.includes(k.id) && !pool.some((p) => p.id === k.id))
@@ -1142,7 +1142,7 @@ async function onSubmit() {
     const payload = buildPayload()
     if (editing.value) {
       await updateRow(editing.value.id, payload)
-      ElMessage.success(editing.value.status === 'published'
+      ElMessage.success(editing.value.status === 2
         ? '保存成功，已发布内容修改即生效' : '保存成功')
     } else {
       const created = await createRow(payload)

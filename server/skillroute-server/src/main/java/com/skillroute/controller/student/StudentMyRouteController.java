@@ -1,6 +1,7 @@
 package com.skillroute.controller.student;
 
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.RouteJoinStatus;
 import com.skillroute.domain.query.MyRouteQuery;
 import com.skillroute.domain.vo.MyRouteVo;
 import com.skillroute.result.PageResult;
@@ -31,7 +32,7 @@ public class StudentMyRouteController {
     /**
      * C-A3-06 在学路线列表（学员；退出记录一并返回，进度保留可回看）
      *
-     * @param status 状态筛选（可空 joined/exited/all，默认 all）
+     * @param status 状态筛选（可空 1=在学/2=已退出，缺省=全部）
      * @param page 页码（从 1 起，默认 1）
      * @param pageSize 页大小（默认 10，上限 100）
      * @param user 当前登录学员
@@ -40,7 +41,7 @@ public class StudentMyRouteController {
     @GetMapping
     @Operation(summary = "我的在学路线")
     public R<PageResult<MyRouteVo>> list(
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) RouteJoinStatus status,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize,
             @AuthenticationPrincipal AuthUser user) {

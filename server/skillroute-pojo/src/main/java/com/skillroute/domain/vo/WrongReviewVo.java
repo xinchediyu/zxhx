@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.MasteryStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,7 +29,7 @@ public class WrongReviewVo {
      *
      * @param questionId 题目 ID
      * @param content 题干摘要
-     * @param masteryStatus 掌握状态 weak/mastered
+     * @param masteryStatus 掌握状态 1=薄弱/2=已掌握
      */
     @Data
     @NoArgsConstructor
@@ -39,7 +40,7 @@ public class WrongReviewVo {
         private Long questionId;
         @Schema(description = "题干摘要")
         private String content;
-        @Schema(description = "掌握状态 weak/mastered")
-        private String masteryStatus;
+        @Schema(description = "掌握状态 1=薄弱/2=已掌握")
+        private MasteryStatus masteryStatus;
     }
 }

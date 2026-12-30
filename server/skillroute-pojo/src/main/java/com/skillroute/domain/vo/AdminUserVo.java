@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.EnableStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -28,9 +29,9 @@ public class AdminUserVo {
     @Schema(description = "昵称/姓名（展示用）")
     private String nickname;
 
-    /** 账号状态：active=正常 disabled=已禁用 */
-    @Schema(description = "账号状态：active=正常 disabled=已禁用")
-    private String status;
+    /** 账号状态：1=正常 2=已禁用 */
+    @Schema(description = "账号状态：1=正常 2=已禁用")
+    private EnableStatus status;
 
     /** 首登改密标记：true=需先改密才能执行写操作 */
     @Schema(description = "首登改密标记：true=需先改密才能执行写操作")

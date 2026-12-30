@@ -1,5 +1,6 @@
 package com.skillroute.domain.dto;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -26,8 +27,7 @@ public class CreateSubjectDto {
     @Size(max = 500, message = "学科描述长度须不超过 500 字")
     @Schema(description = "学科描述（选填）")
     private String description;
-    /** 状态（选填 draft/published，默认 draft） */
-    @Pattern(regexp = "draft|published", message = "状态仅允许 draft/published")
-    @Schema(description = "状态（选填 draft/published，默认 draft）")
-    private String status;
+    /** 状态（选填 1=草稿/2=已发布，默认 draft） */
+    @Schema(description = "状态（选填 1=草稿/2=已发布，默认 draft）")
+    private ContentStatus status;
 }

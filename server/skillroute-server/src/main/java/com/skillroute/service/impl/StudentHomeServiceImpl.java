@@ -1,5 +1,8 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.VideoStatus;
+import com.skillroute.enums.MasteryStatus;
+import com.skillroute.enums.ContentStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.skillroute.context.AuthUser;
 import com.skillroute.domain.entity.BilibiliVideo;
@@ -127,7 +130,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
         }
         Set<Long> routeIds = refs.stream().map(RouteStage::getRouteId).collect(Collectors.toSet());
         List<Route> routes = routeMapper.selectList(new QueryWrapper<Route>()
-                .in("id", routeIds).eq("deleted", 0).eq("status", "published"));
+                .in("id", routeIds).eq("deleted", 0).eq("status", ContentStatus.PUBLISHED));
         if (routes.isEmpty()) {
             return null;
         }
@@ -143,7 +146,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
      */
     private RecommendationListVo recommendations() {
         List<Route> routes = routeMapper.selectList(new QueryWrapper<Route>()
-                .eq("deleted", 0).eq("status", "published")
+                .eq("deleted", 0).eq("status", ContentStatus.PUBLISHED)
                 .orderByAsc("id").last("LIMIT 5"));
         List<RecommendationItemVo> items = routes.stream()
                 .map(r -> new RecommendationItemVo("route", r.getId(), r.getRouteName(),
@@ -160,7 +163,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
     private WrongReviewVo wrongReview(Long studentId) {
         LocalDateTime dueBefore = LocalDateTime.now().minusDays(REVIEW_INTERVAL_DAYS);
         List<WrongQuestion> due = wrongQuestionMapper.selectList(new QueryWrapper<WrongQuestion>()
-                .eq("student_id", studentId).eq("mastery_status", "weak")
+                .eq("student_id", studentId).eq("mastery_status", MasteryStatus.WEAK)
                 .le("last_wrong_at", dueBefore).eq("deleted", 0)
                 .orderByAsc("last_wrong_at"));
         if (due.isEmpty()) {
@@ -221,7 +224,7 @@ public class StudentHomeServiceImpl implements StudentHomeService {
      */
     private List<StudentRouteVo> publicRoutes() {
         List<Route> routes = routeMapper.selectList(new QueryWrapper<Route>()
-                .eq("deleted", 0).eq("status", "published")
+                .eq("deleted", 0).eq("status", ContentStatus.PUBLISHED)
                 .orderByAsc("id").last("LIMIT 5"));
         if (routes.isEmpty()) {
             return List.of();
@@ -244,19 +247,19 @@ public class StudentHomeServiceImpl implements StudentHomeService {
      */
     private long visibleCourseTotal() {
         List<Course> courses = courseMapper.selectList(new QueryWrapper<Course>()
-                .eq("deleted", 0).eq("status", "published"));
+                .eq("deleted", 0).eq("status", ContentStatus.PUBLISHED));
         if (courses.isEmpty()) {
             return 0;
         }
         Set<Long> stageIds = courses.stream().map(Course::getStageId).collect(Collectors.toSet());
         Set<Long> publishedStages = stageMapper.selectList(new QueryWrapper<Stage>()
-                        .in("id", stageIds).eq("status", "published").eq("deleted", 0))
+                        .in("id", stageIds).eq("status", ContentStatus.PUBLISHED).eq("deleted", 0))
                 .stream().map(Stage::getId).collect(Collectors.toSet());
         Set<Long> videoIds = courses.stream().map(Course::getVideoId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Set<Long> normalVideos = videoIds.isEmpty() ? Set.of()
                 : bilibiliVideoMapper.selectList(new QueryWrapper<BilibiliVideo>()
-                        .in("id", videoIds).eq("video_status", "normal"))
+                        .in("id", videoIds).eq("video_status", VideoStatus.NORMAL))
                         .stream().map(BilibiliVideo::getId).collect(Collectors.toSet());
         return courses.stream()
                 .filter(c -> publishedStages.contains(c.getStageId()))

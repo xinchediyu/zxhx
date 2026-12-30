@@ -33,11 +33,11 @@
       </div>
       <div class="card stat-card chart-card">
         <div class="stat-label">有效</div>
-        <div class="stat-value cyan">{{ allRows.filter((v) => v.video_status === 'normal').length }}</div>
+        <div class="stat-value cyan">{{ allRows.filter((v) => v.video_status === 1).length }}</div>
       </div>
       <div class="card stat-card chart-card">
         <div class="stat-label">失效</div>
-        <div class="stat-value red">{{ allRows.filter((v) => v.video_status === 'invalid').length }}</div>
+        <div class="stat-value red">{{ allRows.filter((v) => v.video_status === 2).length }}</div>
       </div>
       <div class="card stat-card chart-card">
         <div class="stat-label">今日新增</div>
@@ -57,8 +57,8 @@
         >
         <select v-model="filters.status" class="select" @change="page = 1">
           <option value="">全部状态</option>
-          <option value="normal">有效</option>
-          <option value="invalid">失效</option>
+          <option :value="1">有效</option>
+          <option :value="2">失效</option>
         </select>
         <select v-model="filters.upName" class="select" @change="page = 1">
           <option value="">全部 UP 主</option>
@@ -106,7 +106,7 @@
           <tr
             v-for="v in pagedRows"
             :key="v.id"
-            :class="{ 'row-invalid': v.video_status === 'invalid' }"
+            :class="{ 'row-invalid': v.video_status === 2 }"
           >
             <td>
               <input
@@ -131,8 +131,8 @@
             <td class="num">{{ fmtDuration(v.duration_sec) }}</td>
             <td class="muted">{{ v.up_name || '—' }}</td>
             <td>
-              <span class="badge" :class="v.video_status === 'normal' ? 'badge-green' : 'badge-red'">
-                {{ v.video_status === 'normal' ? '有效' : '失效' }}
+              <span class="badge" :class="v.video_status === 1 ? 'badge-green' : 'badge-red'">
+                {{ v.video_status === 1 ? '有效' : '失效' }}
               </span>
             </td>
             <td class="num muted" style="font-size: 12px">{{ formatTime(v.create_time) }}</td>
@@ -256,14 +256,14 @@
         <div class="preview-row"><span>时长</span>{{ fmtDuration(previewRow?.duration_sec) }}</div>
         <div class="preview-row"><span>UP 主</span>{{ previewRow?.up_name || '—' }}</div>
         <div class="preview-row"><span>状态</span>
-          <span class="badge" :class="previewRow?.video_status === 'normal' ? 'badge-green' : 'badge-red'">
-            {{ previewRow?.video_status === 'normal' ? '有效' : '失效' }}
+          <span class="badge" :class="previewRow?.video_status === 1 ? 'badge-green' : 'badge-red'">
+            {{ previewRow?.video_status === 1 ? '有效' : '失效' }}
           </span>
         </div>
         <div class="preview-row"><span>创建时间</span>{{ formatTime(previewRow?.create_time) }}</div>
       </div>
       <div
-        v-if="previewRow?.video_status === 'invalid'"
+        v-if="previewRow?.video_status === 2"
         class="notice notice-red"
         style="padding: 10px 13px; margin-top: 12px"
       >

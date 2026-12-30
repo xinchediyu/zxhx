@@ -45,8 +45,8 @@
         >
         <select v-model="filters.status" class="select" @change="reload">
           <option value="">全部状态</option>
-          <option value="active">正常</option>
-          <option value="disabled">已禁用</option>
+          <option :value="1">正常</option>
+          <option :value="2">已禁用</option>
         </select>
         <button class="btn btn-ghost btn-sm" @click="resetFilter">重置筛选</button>
       </div>
@@ -81,7 +81,7 @@
             </td>
             <td>
               <span v-if="u.deleted === 1" class="badge badge-line">已删除</span>
-              <span v-else-if="u.status === 'active'" class="badge badge-green">正常</span>
+              <span v-else-if="u.status === 1" class="badge badge-green">正常</span>
               <span v-else class="badge badge-red">已禁用</span>
             </td>
             <td class="num muted" style="font-size: 12px">{{ formatTime(u.last_login_at) }}</td>
@@ -107,9 +107,9 @@
                 <button
                   v-if="hasPerm('user:update')"
                   class="link-btn"
-                  :class="{ danger: u.status === 'active' }"
+                  :class="{ danger: u.status === 1 }"
                   @click="onToggle(u)"
-                >{{ u.status === 'active' ? '禁用' : '启用' }}</button>
+                >{{ u.status === 1 ? '禁用' : '启用' }}</button>
                 <button
                   v-if="hasPerm('user:delete')"
                   class="link-btn danger"
@@ -246,8 +246,8 @@ async function loadStats() {
   try {
     const [all, active, disabled] = await Promise.all([
       listUsers({ page: 1, pageSize: 1 }),
-      listUsers({ status: 'active', page: 1, pageSize: 1 }),
-      listUsers({ status: 'disabled', page: 1, pageSize: 1 }),
+      listUsers({ status: 1, page: 1, pageSize: 1 }),
+      listUsers({ status: 2, page: 1, pageSize: 1 }),
     ])
     stats.total = all.total
     stats.active = active.total
@@ -345,7 +345,7 @@ async function onSubmit() {
 }
 
 async function onToggle(user) {
-  const disabling = user.status === 'active'
+  const disabling = user.status === 1
   try {
     await ElMessageBox.confirm(
       disabling
@@ -358,7 +358,7 @@ async function onToggle(user) {
     return
   }
   try {
-    await updateUser(user.id, { status: disabling ? 'disabled' : 'active' })
+    await updateUser(user.id, { status: disabling ? 2 : 1 })
     ElMessage.success(disabling ? '用户已禁用' : '用户已启用')
     load()
     loadStats()

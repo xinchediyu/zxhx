@@ -1,5 +1,6 @@
 package com.skillroute.domain.dto;
 
+import com.skillroute.enums.EnableStatus;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -52,8 +53,7 @@ public class UpdateMenuDto {
     @Schema(description = "是否可见（选填）")
     private Boolean visible;
 
-    /** 状态（选填）：active/disabled */
-    @Schema(description = "状态（选填）：active/disabled")
-    @Pattern(regexp = "active|disabled", message = "状态取值须为 active 或 disabled")
-    private String status;
+    /** 状态（选填）：1=正常/2=禁用 */
+    @Schema(description = "状态（选填）：1=正常/2=禁用")
+    private EnableStatus status;
 }

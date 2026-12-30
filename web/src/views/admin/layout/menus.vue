@@ -90,8 +90,8 @@
               <td>
                 <span
                   class="badge"
-                  :class="row.node.status === 'active' ? 'badge-green' : 'badge-red'"
-                >{{ row.node.status === 'active' ? '启用' : '停用' }}</span>
+                  :class="row.node.status === 1 ? 'badge-green' : 'badge-red'"
+                >{{ row.node.status === 1 ? '启用' : '停用' }}</span>
               </td>
               <td>
                 <button
@@ -174,8 +174,8 @@
               v-model="form.status"
               active-text="启用"
               inactive-text="停用"
-              active-value="active"
-              inactive-value="disabled"
+              :active-value="1"
+              :inactive-value="2"
             />
           </el-form-item>
         </div>
@@ -215,7 +215,7 @@ const form = reactive({
   path: '',
   sortOrder: 0,
   visible: true,
-  status: 'active',
+  status: 1,
 })
 
 /** 树 → 扁平行（深度缩进） */
@@ -314,7 +314,7 @@ function openCreate(parent) {
   form.path = ''
   form.sortOrder = 0
   form.visible = true
-  form.status = 'active'
+  form.status = 1
   dialogVisible.value = true
 }
 

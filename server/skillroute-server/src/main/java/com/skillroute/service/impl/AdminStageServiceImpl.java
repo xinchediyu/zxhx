@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateStageDto;
 import com.skillroute.domain.dto.UpdateStageDto;
 import com.skillroute.domain.entity.Course;
@@ -61,7 +62,7 @@ public class AdminStageServiceImpl implements AdminStageService {
         QueryWrapper<Stage> wrapper = new QueryWrapper<Stage>()
                 .eq("deleted", 0)
                 .eq(query.getSubjectId() != null, "subject_id", query.getSubjectId())
-                .eq(query.getStatus() != null && !query.getStatus().isBlank(), "status", query.getStatus())
+                .eq(query.getStatus() != null, "status", query.getStatus())
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "stage_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -93,7 +94,7 @@ public class AdminStageServiceImpl implements AdminStageService {
         stage.setSubjectId(subject.getId());
         stage.setStageName(request.getStageName().trim());
         stage.setDescription(request.getDescription());
-        stage.setStatus("draft");
+        stage.setStatus(ContentStatus.DRAFT);
         stage.setDeleted(0L);
         stage.setCreateUser(operator.userId());
         stage.setUpdateUser(operator.userId());

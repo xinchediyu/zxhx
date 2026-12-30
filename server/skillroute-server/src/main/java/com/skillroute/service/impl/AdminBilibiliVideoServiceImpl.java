@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.client.BilibiliVideoClient;
 import com.skillroute.utils.AliOssUtil;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
+import com.skillroute.enums.VideoStatus;
 import com.skillroute.domain.dto.BilibiliVideoCreateDto;
 import com.skillroute.domain.dto.BilibiliVideoUpdateDto;
 import com.skillroute.domain.dto.ImportCommitDto;
@@ -95,7 +97,7 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
     public PageResult<BilibiliVideoVo> list(BilibiliVideoQuery query) {
         QueryWrapper<BilibiliVideo> wrapper = new QueryWrapper<BilibiliVideo>()
                 .eq("deleted", 0)
-                .eq(query.getVideoStatus() != null && !query.getVideoStatus().isBlank(),
+                .eq(query.getVideoStatus() != null,
                         "video_status", query.getVideoStatus())
                 .and(query.getKeyword() != null && !query.getKeyword().isBlank(), w -> w
                         .like("title", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
@@ -129,7 +131,7 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
         video.setCoverUrl(transferCoverToOss(meta.coverUrl(), bvCode));
         video.setDurationSec(meta.durationSec());
         video.setUpName(meta.upName());
-        video.setVideoStatus("normal");
+        video.setVideoStatus(VideoStatus.NORMAL);
         video.setLastCheckAt(LocalDateTime.now());
         video.setDeleted(0L);
         video.setCreateUser(operator.userId());
@@ -172,12 +174,12 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
     public Map<String, Object> delete(Long id, String confirm, AuthUser operator) {
         requireVideo(id);
         long published = courseMapper.selectCount(new QueryWrapper<Course>()
-                .eq("video_id", id).eq("status", "published").eq("deleted", 0));
+                .eq("video_id", id).eq("status", ContentStatus.PUBLISHED).eq("deleted", 0));
         if (published > 0) {
             throw new DeletionNotAllowedException(String.format(BiliMessageConstant.VIDEO_REF_PUBLISHED, published));
         }
         long draft = courseMapper.selectCount(new QueryWrapper<Course>()
-                .eq("video_id", id).ne("status", "published").eq("deleted", 0));
+                .eq("video_id", id).ne("status", ContentStatus.PUBLISHED).eq("deleted", 0));
         if (draft > 0 && !"true".equalsIgnoreCase(confirm)) {
             throw new DeletionNotAllowedException(String.format(BiliMessageConstant.VIDEO_REF_DRAFT, draft));
         }
@@ -287,7 +289,7 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
             video.setCoverUrl(transferCoverToOss(meta.coverUrl(), item.bvCode()));
             video.setDurationSec(meta.durationSec());
             video.setUpName(meta.upName());
-            video.setVideoStatus("normal");
+            video.setVideoStatus(VideoStatus.NORMAL);
             video.setLastCheckAt(LocalDateTime.now());
             video.setDeleted(0L);
             video.setCreateUser(operator.userId());
@@ -335,7 +337,7 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
         if (reachable == null) {
             throw new ThirdPartyUnavailableException(BiliMessageConstant.RECHECK_FAILED);
         }
-        video.setVideoStatus(reachable ? "normal" : "invalid");
+        video.setVideoStatus(reachable ? VideoStatus.NORMAL : VideoStatus.INVALID);
         video.setLastCheckAt(LocalDateTime.now());
         video.setUpdateUser(operator.userId());
         bilibiliVideoMapper.updateById(video);
@@ -361,7 +363,7 @@ public class AdminBilibiliVideoServiceImpl implements AdminBilibiliVideoService 
                 skipped++;
                 continue;
             }
-            video.setVideoStatus(reachable ? "normal" : "invalid");
+            video.setVideoStatus(reachable ? VideoStatus.NORMAL : VideoStatus.INVALID);
             video.setLastCheckAt(LocalDateTime.now());
             bilibiliVideoMapper.updateById(video);
             if (reachable) {

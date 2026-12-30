@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.EnableStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -27,9 +28,9 @@ public class AdminUserBriefVo {
     @Schema(description = "昵称/姓名（展示用）")
     private String nickname;
 
-    /** 账号状态：active=正常 disabled=已禁用 */
-    @Schema(description = "账号状态：active=正常 disabled=已禁用")
-    private String status;
+    /** 账号状态：1=正常 2=已禁用 */
+    @Schema(description = "账号状态：1=正常 2=已禁用")
+    private EnableStatus status;
 
     /** 首登改密标记（仅 me 响应携带，登录响应省略） */
     @Schema(description = "首登改密标记（仅 me 响应携带，登录响应省略）")

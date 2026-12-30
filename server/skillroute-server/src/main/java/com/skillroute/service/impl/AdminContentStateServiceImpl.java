@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.skillroute.constant.ErrorCode;
 import com.skillroute.context.AuthUser;
 import com.skillroute.domain.entity.Course;
+import com.skillroute.enums.ContentStatus;
+import com.skillroute.enums.QuestionStatus;
 import com.skillroute.domain.entity.KnowledgePoint;
 import com.skillroute.domain.entity.QuestionKnowledgeRel;
 import com.skillroute.domain.entity.QuestionVersion;
@@ -61,31 +63,37 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
     private final OperLogServiceImpl operLogService;
 
     /** 合法状态转换表（04 B-B1-23 状态机）：from → 允许的 to 集合 */
-    private static final Map<String, List<String>> TRANSITIONS = Map.of(
-            "draft", List.of("published"),
-            "published", List.of("offline"),
-            "offline", List.of("published"));
+    private static final Map<ContentStatus, List<ContentStatus>> TRANSITIONS = Map.of(
+            ContentStatus.DRAFT, List.of(ContentStatus.PUBLISHED),
+            ContentStatus.PUBLISHED, List.of(ContentStatus.OFFLINE),
+            ContentStatus.OFFLINE, List.of(ContentStatus.PUBLISHED));
 
     /**
      * B-B1-23 内容状态流转（当前=目标幂等返回；非法转换 409 code=30002）
      * @param type 内容类型（五类白名单）
      * @param id 内容 ID
-     * @param targetStatus 目标状态 published/offline
+     * @param targetStatus 目标状态 2=已发布/3=已下线
      * @param operator 当前操作人
      * @return 流转结果
      */
     @Transactional
     @Override
-    public ContentStatusVo changeStatus(String type, Long id, String targetStatus, AuthUser operator) {
-        String current = currentStatus(type, id);
+    public ContentStatusVo changeStatus(String type, Long id, ContentStatus targetStatus, AuthUser operator) {
+        // 目标白名单（04 B-B1-23：target_status 仅允许 2=已发布/3=已下线，draft 作目标=参数非法 400）
+        if (targetStatus != ContentStatus.PUBLISHED && targetStatus != ContentStatus.OFFLINE) {
+            throw new ValidationException(MessageConstant.PARAM_INVALID,
+                    List.of(new com.skillroute.result.R.FieldErrorItem("targetStatus",
+                            "目标状态仅允许 2=已发布/3=已下线")));
+        }
+        ContentStatus current = currentStatus(type, id);
         Map<String, Long> cascadeCounts = Map.of();
         if (!current.equals(targetStatus)) {
-            List<String> allowed = TRANSITIONS.getOrDefault(current, List.of());
+            List<ContentStatus> allowed = TRANSITIONS.getOrDefault(current, List.of());
             if (!allowed.contains(targetStatus)) {
                 throw new StateNotAllowedException(ContentMessageConstant.STATE_TRANSITION_INVALID);
             }
             // 发布守卫（2026-12-25）：上线须上级链全部已发布（全链到学科）；下线方向不设守卫
-            if ("published".equals(targetStatus)) {
+            if (targetStatus == ContentStatus.PUBLISHED) {
                 requireAncestorsPublished(type, id);
             }
             applyStatus(type, id, targetStatus, operator);
@@ -107,8 +115,8 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
      * @param operator 操作人
      * @return 各类型级联更新行数（供操作日志留痕）
      */
-    private Map<String, Long> cascade(String type, Long id, String target, AuthUser operator) {
-        String from = "published".equals(target) ? "offline" : "published";
+    private Map<String, Long> cascade(String type, Long id, ContentStatus target, AuthUser operator) {
+        ContentStatus from = target == ContentStatus.PUBLISHED ? ContentStatus.OFFLINE : ContentStatus.PUBLISHED;
         Map<String, Long> counts = new LinkedHashMap<>();
         switch (type) {
             case "subject" -> cascadeSubject(id, from, target, operator, counts);
@@ -120,7 +128,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
     }
 
     /** 学科：阶段（仅递归处于目标态的阶段，草稿阶段整支跳过） */
-    private void cascadeSubject(Long subjectId, String from, String to, AuthUser operator,
+    private void cascadeSubject(Long subjectId, ContentStatus from, ContentStatus to, AuthUser operator,
                                 Map<String, Long> counts) {
         bump(counts, "stage", stageMapper.update(null, new UpdateWrapper<Stage>()
                 .eq("subject_id", subjectId).eq("deleted", 0).eq("status", from)
@@ -131,7 +139,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
     }
 
     /** 阶段：课程 + 同学科同名知识域（含其最小标签）+ 引用该阶段的路线 */
-    private void cascadeStage(Long stageId, String from, String to, AuthUser operator,
+    private void cascadeStage(Long stageId, ContentStatus from, ContentStatus to, AuthUser operator,
                               Map<String, Long> counts) {
         Stage stage = stageMapper.selectById(stageId);
         if (stage == null || (stage.getDeleted() != null && stage.getDeleted() != 0)) {
@@ -160,7 +168,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
     }
 
     /** 知识域（kp_level=1）：其下最小标签；最小标签级联其题目 onshelf↔offshelf */
-    private void cascadeKnowledgePoint(Long kpId, String from, String to, AuthUser operator,
+    private void cascadeKnowledgePoint(Long kpId, ContentStatus from, ContentStatus to, AuthUser operator,
                                        Map<String, Long> counts) {
         KnowledgePoint kp = knowledgePointMapper.selectById(kpId);
         if (kp == null || (kp.getDeleted() != null && kp.getDeleted() != 0)) {
@@ -192,7 +200,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
      * 最小标签 → 题目级联：关联版本 onshelf↔offshelf（只动上架/下架态，draft/pending/rejected 不动；
      * 级联恢复自动上架跳过再审，2026-12-25 拍板）
      */
-    private void cascadeQuestions(List<Long> labelIds, String from, String to, AuthUser operator,
+    private void cascadeQuestions(List<Long> labelIds, ContentStatus from, ContentStatus to, AuthUser operator,
                                   Map<String, Long> counts) {
         if (labelIds == null || labelIds.isEmpty()) {
             return;
@@ -203,8 +211,8 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
             return;
         }
         // 内容态 ↔ 题目版本态映射：published→onshelf、offline→offshelf
-        String versionFrom = "published".equals(from) ? "onshelf" : "offshelf";
-        String versionTo = "published".equals(to) ? "onshelf" : "offshelf";
+        QuestionStatus versionFrom = from == ContentStatus.PUBLISHED ? QuestionStatus.ONSHELF : QuestionStatus.OFFSHELF;
+        QuestionStatus versionTo = to == ContentStatus.PUBLISHED ? QuestionStatus.ONSHELF : QuestionStatus.OFFSHELF;
         Set<Long> versionIds = rels.stream()
                 .map(QuestionKnowledgeRel::getQuestionVersionId).collect(Collectors.toSet());
         bump(counts, "question", questionVersionMapper.update(null,
@@ -262,14 +270,14 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
                 List<Stage> stages = stageMapper.selectList(new QueryWrapper<Stage>()
                         .in("id", stageIds).eq("deleted", 0));
                 long unpublished = stages.stream()
-                        .filter(s -> !"published".equals(s.getStatus())).count();
+                        .filter(s -> s.getStatus() != ContentStatus.PUBLISHED).count();
                 if (unpublished > 0) {
                     throw new StateNotAllowedException(String.format(ContentMessageConstant.ROUTE_UNPUBLISHED_STAGES, unpublished));
                 }
                 Set<Long> subjectIds = stages.stream().map(Stage::getSubjectId).collect(Collectors.toSet());
                 long unpublishedSubjects = subjectMapper.selectList(new QueryWrapper<Subject>()
                                 .in("id", subjectIds).eq("deleted", 0)).stream()
-                        .filter(s -> !"published".equals(s.getStatus())).count();
+                        .filter(s -> s.getStatus() != ContentStatus.PUBLISHED).count();
                 if (unpublishedSubjects > 0) {
                     throw new StateNotAllowedException(ContentMessageConstant.ROUTE_UNPUBLISHED_SUBJECT);
                 }
@@ -279,7 +287,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
     }
 
     private void requirePublished(Object entity, String message) {
-        String status = null;
+        ContentStatus status = null;
         if (entity instanceof Subject s) {
             status = s.getStatus();
         } else if (entity instanceof Stage s) {
@@ -289,7 +297,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
         } else if (entity instanceof KnowledgePoint k) {
             status = k.getStatus();
         }
-        if (!"published".equals(status)) {
+        if (status != ContentStatus.PUBLISHED) {
             throw new StateNotAllowedException(message);
         }
     }
@@ -314,8 +322,8 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
         }
     }
 
-    private String statusDetail(String type, Long id, String target, Map<String, Long> counts) {
-        String base = "{\"type\":\"" + type + "\",\"id\":" + id + ",\"status\":\"" + target + "\"";
+    private String statusDetail(String type, Long id, ContentStatus target, Map<String, Long> counts) {
+        String base = "{\"type\":\"" + type + "\",\"id\":" + id + ",\"status\":" + target.getValue();
         if (counts.isEmpty()) {
             return base + "}";
         }
@@ -333,7 +341,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
      * @param id 内容 ID
      * @return 当前状态
      */
-    private String currentStatus(String type, Long id) {
+    private ContentStatus currentStatus(String type, Long id) {
         return switch (type) {
             case "subject" -> requireSubject(id).getStatus();
             case "stage" -> requireStage(id).getStatus();
@@ -353,7 +361,7 @@ public class AdminContentStateServiceImpl implements AdminContentStateService {
      * @param status 目标状态
      * @param operator 当前操作人
      */
-    private void applyStatus(String type, Long id, String status, AuthUser operator) {
+    private void applyStatus(String type, Long id, ContentStatus status, AuthUser operator) {
         switch (type) {
             case "subject" -> subjectMapper.update(null, new UpdateWrapper<Subject>()
                     .eq("id", id).set("status", status).set("update_user", operator.userId()));

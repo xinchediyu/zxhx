@@ -1,8 +1,12 @@
 package com.skillroute.service.impl;
 
+import com.skillroute.enums.VideoStatus;
+import com.skillroute.enums.ContentStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.CourseProgressStatus;
+import com.skillroute.enums.RouteJoinStatus;
 import com.skillroute.domain.entity.BilibiliVideo;
 import com.skillroute.domain.entity.Course;
 import com.skillroute.domain.entity.CourseKnowledgeRel;
@@ -86,7 +90,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     @Override
     public PageResult<StudentRouteVo> listRoutes(StudentRouteQuery query) {
         QueryWrapper<Route> wrapper = new QueryWrapper<Route>()
-                .eq("deleted", 0).eq("status", "published")
+                .eq("deleted", 0).eq("status", ContentStatus.PUBLISHED)
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "route_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -138,7 +142,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
                 RouteStage::getStageId, RouteStage::getSortOrder, (a, b) -> a));
         Map<Long, Stage> stages = stageMapper.selectList(new QueryWrapper<Stage>()
                         .in("id", refs.stream().map(RouteStage::getStageId).toList())
-                        .eq("status", "published").eq("deleted", 0))
+                        .eq("status", ContentStatus.PUBLISHED).eq("deleted", 0))
                 .stream().collect(Collectors.toMap(Stage::getId, s -> s));
         List<StudentStageVo> stageVos = new ArrayList<>();
         Map<Long, List<Long>> courseIdsByStage = new HashMap<>();
@@ -181,16 +185,16 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         }
         Stage stage = stageMapper.selectById(course.getStageId());
         if (stage == null || isDeleted(stage.getDeleted())
-                || !"published".equals(stage.getStatus())) {
+                || stage.getStatus() != ContentStatus.PUBLISHED) {
             throw notFound();
         }
-        if (!"published".equals(course.getStatus())) {
+        if (course.getStatus() != ContentStatus.PUBLISHED) {
             throw notFound();
         }
         BilibiliVideo video = course.getVideoId() == null ? null
                 : bilibiliVideoMapper.selectById(course.getVideoId());
         if (video == null || isDeleted(video.getDeleted())
-                || !"normal".equals(video.getVideoStatus())) {
+                || video.getVideoStatus() != VideoStatus.NORMAL) {
             // 失效视频课程 C 端直接隐藏（FR-ROUTE-06）
             throw notFound();
         }
@@ -222,11 +226,11 @@ public class StudentRouteServiceImpl implements StudentRouteService {
             rel = new StudentRouteRel();
             rel.setStudentId(user.userId());
             rel.setRouteId(route.getId());
-            rel.setStatus("joined");
+            rel.setStatus(RouteJoinStatus.JOINED);
             rel.setJoinTime(now);
             studentRouteRelMapper.insert(rel);
-        } else if ("exited".equals(rel.getStatus())) {
-            rel.setStatus("joined");
+        } else if (rel.getStatus() == RouteJoinStatus.EXITED) {
+            rel.setStatus(RouteJoinStatus.JOINED);
             rel.setJoinTime(now);
             rel.setExitTime(null);
             studentRouteRelMapper.updateById(rel);
@@ -248,10 +252,10 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         if (rel == null) {
             throw new ResourceNotFoundException(ContentMessageConstant.NOT_IN_ROUTE);
         }
-        if ("exited".equals(rel.getStatus())) {
+        if (rel.getStatus() == RouteJoinStatus.EXITED) {
             return toJoinVo(rel);
         }
-        rel.setStatus("exited");
+        rel.setStatus(RouteJoinStatus.EXITED);
         rel.setExitTime(LocalDateTime.now());
         studentRouteRelMapper.updateById(rel);
         writeBehavior(user.userId(), "learning", "route", id);
@@ -259,7 +263,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     }
 
     /**
-     * C-A3-06 我的在学路线（仅本人；joined/exited/all 筛选；进度=可见课程完成比例）
+     * C-A3-06 我的在学路线（仅本人；1=在学/2=已退出 筛选（缺省=全部）；进度=可见课程完成比例）
      * @param query 筛选条件（status/page/pageSize）
      * @param user 当前登录学员
      * @return 分页在学路线列表
@@ -269,8 +273,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         QueryWrapper<StudentRouteRel> wrapper = new QueryWrapper<StudentRouteRel>()
                 .eq("student_id", user.userId())
                 .orderByDesc("join_time");
-        if (query.getStatus() != null && !query.getStatus().isBlank()
-                && !"all".equals(query.getStatus())) {
+        if (query.getStatus() != null) {
             wrapper.eq("status", query.getStatus());
         }
         Page<StudentRouteRel> result = studentRouteRelMapper.selectPage(new Page<>(
@@ -309,7 +312,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     }
 
     /**
-     * C-A3-07 标记课程已开始（幂等：已 started/completed 不改状态不覆盖 start_time；写埋点）
+     * C-A3-07 标记课程已开始（幂等：已 1=开始/2=学完 不改状态不覆盖 start_time；写埋点）
      * @param courseId 课程 ID
      * @param user 当前登录学员
      * @return 进度主体
@@ -327,7 +330,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         progress = new CourseProgress();
         progress.setStudentId(user.userId());
         progress.setCourseId(courseId);
-        progress.setStatus("started");
+        progress.setStatus(CourseProgressStatus.STARTED);
         progress.setStartTime(now);
         courseProgressMapper.insert(progress);
         writeBehavior(user.userId(), "learning", "course", courseId);
@@ -351,17 +354,17 @@ public class StudentRouteServiceImpl implements StudentRouteService {
             progress = new CourseProgress();
             progress.setStudentId(user.userId());
             progress.setCourseId(courseId);
-            progress.setStatus("completed");
+            progress.setStatus(CourseProgressStatus.COMPLETED);
             progress.setStartTime(now);
             progress.setCompleteTime(now);
             courseProgressMapper.insert(progress);
             writeBehavior(user.userId(), "learning", "course", courseId);
             return toMarkVo(progress);
         }
-        if ("completed".equals(progress.getStatus())) {
+        if (progress.getStatus() == CourseProgressStatus.COMPLETED) {
             return toMarkVo(progress);
         }
-        progress.setStatus("completed");
+        progress.setStatus(CourseProgressStatus.COMPLETED);
         progress.setCompleteTime(now);
         courseProgressMapper.updateById(progress);
         writeBehavior(user.userId(), "learning", "course", courseId);
@@ -388,7 +391,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
      */
     public long countCompleted(Long studentId) {
         return courseProgressMapper.selectCount(new QueryWrapper<CourseProgress>()
-                .eq("student_id", studentId).eq("status", "completed"));
+                .eq("student_id", studentId).eq("status", CourseProgressStatus.COMPLETED));
     }
 
     // ---- 内部工具 ----
@@ -401,7 +404,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     private Route requirePublishedRoute(Long id) {
         Route route = routeMapper.selectById(id);
         if (route == null || isDeleted(route.getDeleted())
-                || !"published".equals(route.getStatus())) {
+                || route.getStatus() != ContentStatus.PUBLISHED) {
             throw notFound();
         }
         return route;
@@ -426,9 +429,9 @@ public class StudentRouteServiceImpl implements StudentRouteService {
      * @return 是否 C 端可见
      */
     private boolean isVisible(Course course, Stage stage, BilibiliVideo video) {
-        return stage != null && "published".equals(stage.getStatus())
-                && "published".equals(course.getStatus())
-                && video != null && "normal".equals(video.getVideoStatus());
+        return stage != null && stage.getStatus() == ContentStatus.PUBLISHED
+                && course.getStatus() == ContentStatus.PUBLISHED
+                && video != null && video.getVideoStatus() == VideoStatus.NORMAL;
     }
 
     /**
@@ -441,7 +444,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
             return Map.of();
         }
         List<Course> courses = courseMapper.selectList(new QueryWrapper<Course>()
-                .in("stage_id", stageIds).eq("status", "published").eq("deleted", 0));
+                .in("stage_id", stageIds).eq("status", ContentStatus.PUBLISHED).eq("deleted", 0));
         if (courses.isEmpty()) {
             return Map.of();
         }
@@ -452,7 +455,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
                 .filter(Objects::nonNull).distinct().toList();
         Map<Long, BilibiliVideo> videos = videoIds.isEmpty() ? Map.of()
                 : bilibiliVideoMapper.selectList(new QueryWrapper<BilibiliVideo>()
-                        .in("id", videoIds).eq("video_status", "normal")).stream()
+                        .in("id", videoIds).eq("video_status", VideoStatus.NORMAL)).stream()
                         .collect(Collectors.toMap(BilibiliVideo::getId, v -> v));
         Map<Long, Course> visible = new LinkedHashMap<>();
         for (Course c : courses) {
@@ -500,7 +503,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
             return Map.of();
         }
         Set<Long> publishedStages = stageMapper.selectList(new QueryWrapper<Stage>()
-                        .in("id", allStageIds).eq("status", "published").eq("deleted", 0))
+                        .in("id", allStageIds).eq("status", ContentStatus.PUBLISHED).eq("deleted", 0))
                 .stream().map(Stage::getId).collect(Collectors.toSet());
         Map<Long, Long> counts = new HashMap<>();
         refsByRoute.forEach((routeId, refs) -> counts.put(routeId,
@@ -581,7 +584,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
             return Map.of();
         }
         Set<Long> completed = courseProgressMapper.selectList(new QueryWrapper<CourseProgress>()
-                        .eq("student_id", studentId).eq("status", "completed")
+                        .eq("student_id", studentId).eq("status", CourseProgressStatus.COMPLETED)
                         .in("course_id", visibleCourseIds)).stream()
                 .map(CourseProgress::getCourseId).collect(Collectors.toSet());
         Map<Long, Set<Long>> byRoute = new HashMap<>();
@@ -656,12 +659,12 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     }
 
     /**
-     * 本人加入状态（joined/exited/null）
+     * 本人加入状态（1=在学/2=已退出/null）
      * @param studentId 学员 ID
      * @param routeId 路线 ID
      * @return 状态值
      */
-    private String joinStatusOf(Long studentId, Long routeId) {
+    private RouteJoinStatus joinStatusOf(Long studentId, Long routeId) {
         StudentRouteRel rel = studentRouteRelMapper.selectOne(new QueryWrapper<StudentRouteRel>()
                 .eq("student_id", studentId).eq("route_id", routeId));
         return rel == null ? null : rel.getStatus();

@@ -86,7 +86,7 @@ async function load() {
     rows.value = data.list || []
     if (store.isLoggedIn) {
       try {
-        const mine = await listMyRoutes({ status: 'joined', pageSize: 100 })
+        const mine = await listMyRoutes({ status: 1, pageSize: 100 })
         joinedIds.value = (mine.list || []).map((m) => m.route.id)
       } catch {
         joinedIds.value = []

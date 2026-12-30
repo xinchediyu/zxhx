@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.RouteJoinStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -19,9 +20,9 @@ public class MyRouteVo {
     /** 在学关系 ID */
     @Schema(description = "在学关系 ID")
     private Long id;
-    /** 状态：joined=在学 exited=已退出 */
-    @Schema(description = "状态：joined=在学 exited=已退出")
-    private String status;
+    /** 状态：1=在学 2=已退出 */
+    @Schema(description = "状态：1=在学 2=已退出")
+    private RouteJoinStatus status;
     /** 加入时间（UTC） */
     @Schema(description = "加入时间（UTC）")
     private LocalDateTime joinTime;

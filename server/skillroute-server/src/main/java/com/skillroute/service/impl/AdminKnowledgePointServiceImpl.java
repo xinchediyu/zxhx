@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateKnowledgePointDto;
 import com.skillroute.domain.dto.UpdateKnowledgePointDto;
 import com.skillroute.domain.entity.KnowledgePoint;
@@ -63,7 +64,7 @@ public class AdminKnowledgePointServiceImpl implements AdminKnowledgePointServic
         QueryWrapper<KnowledgePoint> wrapper = new QueryWrapper<KnowledgePoint>()
                 .eq("deleted", 0)
                 .eq("subject_id", query.getSubjectId())
-                .eq(query.getStatus() != null && !query.getStatus().isBlank(), "status", query.getStatus())
+                .eq(query.getStatus() != null, "status", query.getStatus())
                 .like(query.getKeyword() != null && !query.getKeyword().isBlank(),
                         "kp_name", (query.getKeyword() == null ? "" : query.getKeyword().trim()))
                 .orderByDesc("update_time");
@@ -106,7 +107,7 @@ public class AdminKnowledgePointServiceImpl implements AdminKnowledgePointServic
         kp.setKpLevel(request.getKpLevel());
         kp.setKpName(request.getKpName().trim());
         kp.setDescription(request.getDescription());
-        kp.setStatus("draft");
+        kp.setStatus(ContentStatus.DRAFT);
         kp.setDeleted(0L);
         kp.setCreateUser(operator.userId());
         kp.setUpdateUser(operator.userId());
@@ -154,7 +155,7 @@ public class AdminKnowledgePointServiceImpl implements AdminKnowledgePointServic
         if (request.getDescription() != null) {
             kp.setDescription(request.getDescription());
         }
-        if (request.getStatus() != null && !request.getStatus().isBlank()) {
+        if (request.getStatus() != null) {
             kp.setStatus(request.getStatus());
         }
         kp.setUpdateUser(operator.userId());

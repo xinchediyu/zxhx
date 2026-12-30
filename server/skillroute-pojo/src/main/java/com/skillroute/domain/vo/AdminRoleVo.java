@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.EnableStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -37,9 +38,9 @@ public class AdminRoleVo {
     @Schema(description = "角色职责描述（选填）")
     private String description;
 
-    /** 角色状态：active=正常 disabled=停用 */
-    @Schema(description = "角色状态：active=正常 disabled=停用")
-    private String status;
+    /** 角色状态：1=正常 2=停用 */
+    @Schema(description = "角色状态：1=正常 2=停用")
+    private EnableStatus status;
 
     /** 逻辑删除标记：0=未删除 1=已删除（B 类占用） */
     @Schema(description = "逻辑删除标记：0=未删除 1=已删除（B 类占用）")

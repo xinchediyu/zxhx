@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.CourseProgressStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -32,7 +33,7 @@ public class ContinueLearningVo {
     /** 课程名称 */
     @Schema(description = "课程名称")
     private String courseName;
-    /** 进度状态：started/completed */
-    @Schema(description = "进度状态：started/completed")
-    private String progressStatus;
+    /** 进度状态：1=已开始/2=已学完 */
+    @Schema(description = "进度状态：1=已开始/2=已学完")
+    private CourseProgressStatus progressStatus;
 }

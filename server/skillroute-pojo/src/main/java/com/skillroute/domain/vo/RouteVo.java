@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.ContentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,9 +29,9 @@ public class RouteVo {
     /** 路线封面 URL */
     @Schema(description = "路线封面 URL")
     private String coverUrl;
-    /** 状态：draft/published/offline */
-    @Schema(description = "状态：draft/published/offline")
-    private String status;
+    /** 状态：1=草稿/2=已发布/3=已下线 */
+    @Schema(description = "状态：1=草稿/2=已发布/3=已下线")
+    private ContentStatus status;
     /** 阶段数（计算字段，route_stage 计数） */
     @Schema(description = "阶段数（计算字段）")
     private Long stageCount;

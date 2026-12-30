@@ -2,6 +2,7 @@ package com.skillroute.controller.admin;
 
 import com.skillroute.annotation.RequirePermission;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateCourseDto;
 import com.skillroute.domain.dto.UpdateCourseDto;
 import com.skillroute.domain.query.CourseQuery;
@@ -58,7 +59,7 @@ public class AdminCourseController {
     public R<PageResult<CourseVo>> list(
             @RequestParam(value = "stage_id", required = false) Long stageId,
             @RequestParam(value = "subject_id", required = false) Long subjectId,
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) ContentStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {

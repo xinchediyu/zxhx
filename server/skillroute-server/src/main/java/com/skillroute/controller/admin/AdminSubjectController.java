@@ -2,6 +2,7 @@ package com.skillroute.controller.admin;
 
 import com.skillroute.annotation.RequirePermission;
 import com.skillroute.context.AuthUser;
+import com.skillroute.enums.ContentStatus;
 import com.skillroute.domain.dto.CreateSubjectDto;
 import com.skillroute.domain.dto.UpdateSubjectDto;
 import com.skillroute.domain.query.SubjectQuery;
@@ -53,7 +54,7 @@ public class AdminSubjectController {
     @GetMapping
     @Operation(summary = "学科列表查询")
     public R<PageResult<SubjectVo>> list(
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) ContentStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long page,
             @RequestParam(required = false) Long pageSize) {

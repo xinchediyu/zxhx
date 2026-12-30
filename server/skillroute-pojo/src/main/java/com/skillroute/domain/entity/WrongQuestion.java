@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.MasteryStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -39,9 +40,9 @@ public class WrongQuestion {
     /** 连续答对计数（0~3，展示 已纠正 N/3；答错清零重计） */
     @Schema(description = "连续答对计数（0~3，展示 已纠正 N/3；答错清零重计）")
     private Integer correctStreak;
-    /** 掌握状态：weak=薄弱 mastered=已掌握（连对 3 次自动流转） */
-    @Schema(description = "掌握状态：weak=薄弱 mastered=已掌握（连对 3 次自动流转）")
-    private String masteryStatus;
+    /** 掌握状态：1=薄弱 2=已掌握（连对 3 次自动流转，MasteryStatus） */
+    @Schema(description = "掌握状态：1=薄弱 2=已掌握（连对 3 次自动流转）")
+    private MasteryStatus masteryStatus;
     /** 首次入本原因码：wrong=答错 unanswered_exam=考试未作答 short_fail=简答 3 次未过 */
     @Schema(description = "首次入本原因码：wrong=答错 unanswered_exam=考试未作答 short_fail=简答 3 次未过")
     private String errorReasonCode;

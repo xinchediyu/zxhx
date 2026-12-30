@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.VideoStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -39,9 +40,9 @@ public class BilibiliVideo {
     /** UP 主名称（B 站元数据） */
     @Schema(description = "UP 主名称（B 站元数据）")
     private String upName;
-    /** 视频状态：normal=正常 invalid=已失效（失效前台隐藏、后台标红） */
-    @Schema(description = "视频状态：normal=正常 invalid=已失效（失效前台隐藏、后台标红）")
-    private String videoStatus;
+    /** 视频状态：1=正常 2=已失效（失效前台隐藏、后台标红，VideoStatus） */
+    @Schema(description = "视频状态：1=正常 2=已失效（失效前台隐藏、后台标红）")
+    private VideoStatus videoStatus;
     /** 最近失效检测时间（UTC，每日 1 次定时任务） */
     @Schema(description = "最近失效检测时间（UTC，每日 1 次定时任务）")
     private LocalDateTime lastCheckAt;

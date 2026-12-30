@@ -3,6 +3,7 @@ package com.skillroute.domain.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.skillroute.enums.CourseProgressStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,9 +31,9 @@ public class CourseProgress {
     /** 课程 ID（逻辑关联 course.id） */
     @Schema(description = "课程 ID（逻辑关联 course.id）")
     private Long courseId;
-    /** 学习状态：started=已开始 completed=已学完 */
-    @Schema(description = "学习状态：started=已开始 completed=已学完")
-    private String status;
+    /** 学习状态：1=已开始 2=已学完（CourseProgressStatus） */
+    @Schema(description = "学习状态：1=已开始 2=已学完")
+    private CourseProgressStatus status;
     /** 开始时间（UTC，首次点击；重复点击幂等不覆盖） */
     @Schema(description = "开始时间（UTC，首次点击；重复点击幂等不覆盖）")
     private LocalDateTime startTime;

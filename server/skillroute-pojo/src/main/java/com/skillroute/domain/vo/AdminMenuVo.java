@@ -1,5 +1,6 @@
 package com.skillroute.domain.vo;
 
+import com.skillroute.enums.EnableStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -52,9 +53,9 @@ public class AdminMenuVo {
     @Schema(description = "是否可见：true=显示 false=隐藏")
     private Boolean visible;
 
-    /** 状态：active=正常 disabled=停用 */
-    @Schema(description = "状态：active=正常 disabled=停用")
-    private String status;
+    /** 状态：1=正常 2=停用 */
+    @Schema(description = "状态：1=正常 2=停用")
+    private EnableStatus status;
 
     /** 逻辑删除标记：0=未删除 1=已删除 */
     @Schema(description = "逻辑删除标记：0=未删除 1=已删除")
