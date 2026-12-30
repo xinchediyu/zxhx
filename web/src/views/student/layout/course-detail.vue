@@ -250,14 +250,16 @@ function openBilibili() {
 }
 
 async function watchVideo() {
-  if (progressState.value === 'none') {
-    try {
-      await markCourseStart(course.value.id)
+  // 总是调用（后端幂等刷 update_time）：点开即最近活动，供「继续学习」排序（2026-12-30 拍板）
+  const wasNone = progressState.value === 'none'
+  try {
+    await markCourseStart(course.value.id)
+    if (wasNone) {
       ElMessage.success('已记录学习开始')
       course.value.progress = { status: 1, start_time: new Date().toISOString(), complete_time: null }
-    } catch {
-      /* 不阻断外链 */
     }
+  } catch {
+    /* 不阻断外链 */
   }
   openBilibili()
 }

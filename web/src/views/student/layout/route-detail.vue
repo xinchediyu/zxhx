@@ -252,13 +252,13 @@ async function openCourse(c) {
     setTimeout(() => router.push(target), 700)
     return
   }
-  if (progressOf(c) === 'none') {
-    try {
-      await markCourseStart(c.id)
-      ElMessage.success('已记录学习开始')
-    } catch {
-      /* 进度记录失败不阻断跳转 */
-    }
+  // 总是调用（后端幂等刷 update_time）：点开即最近活动，供「继续学习」排序（2026-12-30 拍板）
+  const wasNone = progressOf(c) === 'none'
+  try {
+    await markCourseStart(c.id)
+    ElMessage.success(wasNone ? '已记录学习开始' : '已记录最近学习')
+  } catch {
+    /* 进度记录失败不阻断跳转 */
   }
   setTimeout(() => router.push(target), 300)
 }

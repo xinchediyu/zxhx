@@ -3,6 +3,7 @@ package com.skillroute.service.impl;
 import com.skillroute.enums.VideoStatus;
 import com.skillroute.enums.ContentStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.skillroute.context.AuthUser;
 import com.skillroute.enums.CourseProgressStatus;
@@ -324,6 +325,12 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         CourseProgress progress = courseProgressMapper.selectOne(new QueryWrapper<CourseProgress>()
                 .eq("student_id", user.userId()).eq("course_id", courseId));
         if (progress != null) {
+            // 点开即最近活动：已有记录也刷新 update_time（start_time/status 不动，
+            // 否则「继续学习」按 update_time 排序会漏掉重复点开的课程，2026-12-30 拍板）
+            courseProgressMapper.update(null, new UpdateWrapper<CourseProgress>()
+                    .eq("id", progress.getId())
+                    .setSql("update_time = CURRENT_TIMESTAMP"));
+            progress = courseProgressMapper.selectById(progress.getId());
             return toMarkVo(progress);
         }
         LocalDateTime now = LocalDateTime.now();
