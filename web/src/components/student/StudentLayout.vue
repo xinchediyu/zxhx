@@ -19,7 +19,11 @@
           <router-link to="/student/home" class="st-nav-item" :class="{ active: isActive('/student/home') }">
             首页
           </router-link>
-          <router-link to="/student/routes" class="st-nav-item" :class="{ active: isActive('/student/routes') }">
+          <router-link
+            to="/student/routes"
+            class="st-nav-item"
+            :class="{ active: isActive('/student/routes') || isActive('/student/courses') }"
+          >
             学习路线
           </router-link>
           <span v-if="store.isLoggedIn" class="st-nav-item muted" style="cursor: default">

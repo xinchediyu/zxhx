@@ -274,10 +274,18 @@ async function markComplete() {
     await markCourseComplete(course.value.id)
     ElMessage.success('已标记学完')
     setTimeout(() => ElMessage.success('进度已联动，回到路线详情可查看完成度更新'), 800)
-    course.value.progress = {
+    const doneProgress = {
       status: 2,
       start_time: course.value.progress?.start_time || new Date().toISOString(),
       complete_time: new Date().toISOString(),
+    }
+    course.value.progress = doneProgress
+    // 同步路线详情快照中本课程的进度 → 「路线总进度」卡实时重算（2026-12-30 修：原需手动刷新）
+    if (ownerRoute.value) {
+      for (const st of (ownerRoute.value.stages || [])) {
+        const hit = (st.courses || []).find((c) => c.id === course.value.id)
+        if (hit) hit.progress = doneProgress
+      }
     }
   } catch (err) {
     ElMessage.error(err.message || '标记失败')
