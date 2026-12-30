@@ -11,16 +11,12 @@
             ? `${displayName}，继续你的学习航线`
             : '规划你的学习航线' }}
         </h1>
-        <p class="hero-sub">
-          {{ store.isLoggedIn
-            ? '今天也要沿着航线前进。学 → 练 → 测 → 评 → 荐，一步一个脚印。'
-            : '「学 → 练 → 测 → 评 → 荐」完整学习闭环，注册后开启个性化学习之旅。' }}
-        </p>
+        <p class="hero-sub">{{ heroSub }}</p>
         <div class="hero-stats">
           <template v-if="store.isLoggedIn && stats">
             <div class="hero-stat">
-              <b class="num amber">{{ stats.learned_courses }}</b>
-              <span>已学完课程</span>
+              <b class="num amber">{{ studyRate }}%</b>
+              <span>在学路线进度</span>
             </div>
             <div class="hero-stat">
               <b class="num amber">{{ stats.practice_count }}</b>
@@ -63,21 +59,37 @@
     <!-- 登录态：双栏 + 通栏 -->
     <template v-if="store.isLoggedIn">
       <div class="home-grid">
-        <!-- 左上：继续学习 -->
+        <!-- 左上：继续学习（对齐原型：左内容右按钮 + 路线总进度条） -->
         <div class="card card-pad">
-          <div class="kicker">Continue · 继续学习</div>
           <template v-if="continueLearning">
-            <h3 class="block-title">
-              {{ continueLearning.route_name }} · {{ continueLearning.stage_name }}
-            </h3>
-            <p class="muted" style="font-size: 13px; margin: 6px 0 14px">
-              上次学到：{{ continueLearning.course_name }}
-            </p>
-            <button
-              class="btn btn-primary"
-              @click="$router.push(`/student/courses/${continueLearning.course_id}`)"
-            >继续学习 →</button>
-            <div class="block-foot muted">
+            <div class="continue-head">
+              <div>
+                <div class="kicker">Continue · 继续学习</div>
+                <h3 class="block-title">
+                  {{ continueLearning.route_name }} · {{ continueLearning.stage_name }}
+                </h3>
+                <p class="muted" style="font-size: 12.5px; margin: 6px 0 0">
+                  上次学到：{{ continueLearning.course_name }}
+                </p>
+              </div>
+              <button
+                class="btn btn-primary"
+                @click="$router.push(`/student/courses/${continueLearning.course_id}?route=${continueLearning.route_id}`)"
+              >继续学习 →</button>
+            </div>
+            <div v-if="continueRouteStat" class="continue-progress">
+              <div class="continue-progress-head">
+                <span class="muted" style="font-size: 12px">路线总进度</span>
+                <b class="num" style="font-size: 12.5px; color: var(--cyan-2)">
+                  {{ continueRouteStat.completed_count }} / {{ continueRouteStat.total_count }} 门课程 ·
+                  {{ continueRouteStat.rate ?? 0 }}%
+                </b>
+              </div>
+              <div class="progress-track" style="background: var(--paper-3)">
+                <div class="progress-fill" :style="{ width: (continueRouteStat.rate ?? 0) + '%' }"></div>
+              </div>
+            </div>
+            <div v-else class="block-foot muted">
               当前状态：{{ continueLearning.progress_status === 2 ? '已学完' : '已开始' }}
             </div>
           </template>
@@ -89,87 +101,72 @@
           </div>
         </div>
 
-        <!-- 右上：待复习错题 -->
+        <!-- 右上：待复习错题（对齐原型：大数字 + 去复习 + ⏰今日复习 notice） -->
         <div class="card card-pad">
           <div class="kicker">Review · 待复习错题</div>
-          <template v-if="wrongReview">
+          <template v-if="wrongReview && wrongReview.today_count > 0">
             <div class="review-head">
-              <b class="num amber" style="font-size: 34px">{{ wrongReview.today_count }}</b>
-              <span class="muted" style="font-size: 13px"> 道待复习</span>
+              <div>
+                <div class="stat-value amber" style="font-size: 34px">
+                  {{ wrongReview.today_count }} <span class="unit" style="font-size: 14px">道待复习</span>
+                </div>
+                <div class="muted" style="font-size: 11.5px; margin-top: 4px">
+                  刷题答错的题目会自动进入错题本
+                </div>
+              </div>
               <div style="flex: 1"></div>
-              <button class="btn btn-accent btn-sm" @click="$router.push('/student/wrongbook')">
-                去复习
-              </button>
+              <button class="btn btn-accent btn-sm" @click="gotoWrongbook">去复习</button>
             </div>
-            <div
-              v-for="it in wrongReview.top_items"
-              :key="it.question_id"
-              class="review-item"
-            >
-              <span class="muted" style="font-size: 12px">⏰ 入本满 3 天</span>
-              <span class="review-content">{{ it.content || `题目 #${it.question_id}` }}</span>
-            </div>
-            <div v-if="!wrongReview.top_items.length" class="empty-block">
-              暂无错题——刷题答错的题目会自动进入错题本
+            <div class="notice notice-amber" style="margin-top: 14px; padding: 10px 13px">
+              <span class="icon">⏰</span>
+              <div>
+                <b>建议今日复习</b>（固定间隔 3 天）<br>
+                <span style="font-size: 12px">
+                  {{ wrongReview.top_items?.length
+                    ? `「${wrongReview.top_items[0].content || `题目 #${wrongReview.top_items[0].question_id}`}」已到期，建议今天巩固。`
+                    : '错题已到期，建议今天巩固。' }}
+                </span>
+              </div>
             </div>
           </template>
-          <div v-else class="empty-block">加载中…</div>
-        </div>
-
-        <!-- 左下：学习进度概览（契约 learning_stats 五计数） -->
-        <div class="card card-pad">
-          <div class="kicker">Progress · 学习进度概览</div>
-          <div v-if="stats" class="stat-mini-grid">
-            <div class="stat-mini">
-              <b class="num cyan">{{ stats.learned_courses }}/{{ stats.total_courses }}</b>
-              <span>已学完 / 总课程</span>
-            </div>
-            <div class="stat-mini">
-              <b class="num">{{ stats.practice_count }}</b>
-              <span>练习会话</span>
-            </div>
-            <div class="stat-mini">
-              <b class="num">{{ stats.wrong_count }}</b>
-              <span>错题本</span>
-            </div>
-            <div class="stat-mini">
-              <b class="num">{{ stats.interview_count }}</b>
-              <span>面试场次</span>
-            </div>
+          <div v-else-if="wrongReview" class="empty-block">
+            <div>暂无错题</div>
+            <div class="muted" style="font-size: 12.5px">刷题答错的题目会自动进入错题本</div>
           </div>
           <div v-else class="empty-block">加载中…</div>
         </div>
 
-        <!-- 右下：近期面试 -->
+        <!-- 左下：学习进度概览（对齐原型：在学路线进度条列表） -->
         <div class="card card-pad">
-          <div class="kicker">Interview · 近期面试</div>
-          <template v-if="aiInterview">
-            <div class="review-head">
-              <b class="num cyan" style="font-size: 34px">{{ aiInterview.quota_remaining }}</b>
-              <span class="muted" style="font-size: 13px"> / 5 今日剩余次数</span>
-            </div>
-            <div v-if="aiInterview.last_session_id" class="interview-row">
-              <div>
-                <b>最近一场面试</b>
-                <div class="muted" style="font-size: 12px; margin-top: 4px">
-                  会话 #{{ aiInterview.last_session_id }}
+          <div class="kicker">Progress · 学习进度概览</div>
+          <div v-if="routeMinis.length" class="route-mini-list">
+            <div v-for="r in routeMinis" :key="r.id" class="route-mini">
+              <div class="route-icon">{{ routeEmoji(r.id) }}</div>
+              <div class="route-mini-body">
+                <div class="route-mini-head">
+                  <b style="font-size: 13.5px">{{ r.name }}</b>
+                  <span class="num" style="font-size: 12.5px; color: var(--cyan-2); font-weight: 700">
+                    {{ r.rate }}%
+                  </span>
+                </div>
+                <div class="progress-track" style="background: var(--paper-3)">
+                  <div class="progress-fill" :style="{ width: r.rate + '%' }"></div>
                 </div>
               </div>
-              <b
-                class="num"
-                :style="{ fontSize: '20px', color: scoreColor(aiInterview.last_overall_score) }"
-              >{{ aiInterview.last_overall_score ?? '—' }}</b>
             </div>
-            <div v-else class="empty-block">
-              暂无面试记录——发起 AI 模拟面试，检验你的技能掌握度
-            </div>
-            <div style="margin-top: 10px">
-              <button class="btn btn-ghost btn-sm" @click="$router.push('/student/interview-records')">
-                全部记录 →
-              </button>
-            </div>
-          </template>
-          <div v-else class="empty-block">加载中…</div>
+          </div>
+          <div v-else class="empty-block">
+            暂无在学路线——加入路线后这里会展示进度概览
+          </div>
+        </div>
+
+        <!-- 右下：近期面试（记录列表接口 C-A7 属批 4 未实现 → 占位） -->
+        <div class="card card-pad">
+          <div class="kicker">Interview · 近期面试</div>
+          <div class="empty-block">
+            <div>该功能暂未实现，敬请期待</div>
+            <div class="muted" style="font-size: 12.5px">发起 AI 模拟面试，检验你的技能掌握度</div>
+          </div>
         </div>
       </div>
 
@@ -248,19 +245,51 @@
       </div>
       <div v-else class="muted" style="padding: 24px 0">路线上架后会展示在这里，敬请期待</div>
     </template>
+
+    <!-- 新手引导（P1 · FR-HOME-06，对齐原型 openGuide 三步卡片） -->
+    <div v-if="guideVisible" class="guide-overlay" @click.self="closeGuide(false)">
+      <div class="guide-modal">
+        <div class="kicker">Onboarding · 新手引导</div>
+        <h3 class="guide-title">三步开启你的学习航线</h3>
+        <div class="guide-steps">
+          <div class="guide-step">
+            <div class="n">1</div>
+            <h4>选择技术方向</h4>
+            <p>挑选一条学习路线，系统为你编排阶段与课程</p>
+          </div>
+          <div class="guide-step">
+            <div class="n">2</div>
+            <h4>开始刷题练习</h4>
+            <p>按知识点练习，暴露薄弱点、沉淀错题本</p>
+          </div>
+          <div class="guide-step">
+            <div class="n">3</div>
+            <h4>AI 面试检验</h4>
+            <p>模拟真实面试拿反馈，报告驱动精准提升</p>
+          </div>
+        </div>
+        <div class="guide-foot">
+          <button class="btn btn-ghost" @click="skipGuide">跳过引导</button>
+          <button class="btn btn-primary" @click="startGuide">开始学习</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { getHome } from '@/api/student/home'
+import { listMyRoutes } from '@/api/student/route'
 import { useStudentStore } from '@/stores/student'
 
 const store = useStudentStore()
 const router = useRouter()
 
 const home = ref(null)
+const myRoutes = ref([])
 
 const displayName = computed(() =>
   store.profile?.nickname || store.profile?.username || '同学')
@@ -274,10 +303,6 @@ const wrongReview = computed(() => {
   const w = home.value?.wrong_review
   return w && !w.login_required ? w : null
 })
-const aiInterview = computed(() => {
-  const a = home.value?.ai_interview
-  return a && !a.login_required ? a : null
-})
 const recommendations = computed(() => {
   const r = home.value?.recommendations
   return r && !r.login_required ? r : null
@@ -286,11 +311,46 @@ const publicRoutes = computed(() => home.value?.public_routes || [])
 const totalCourses = computed(() =>
   publicRoutes.value.reduce((n, r) => n + (r.course_count || 0), 0))
 
-function scoreColor(score) {
-  if (score == null) return 'var(--ink-soft)'
-  if (score >= 85) return 'var(--green)'
-  if (score >= 70) return 'var(--amber-deep)'
-  return 'var(--red)'
+/** 继续学习对应路线的进度（hero 文案 % + 继续学习卡进度条） */
+const continueRouteStat = computed(() => {
+  const rid = continueLearning.value?.route_id
+  if (!rid) return null
+  const hit = myRoutes.value.find((m) => m.route?.id === rid)
+  return hit?.progress || null
+})
+
+/** hero 登录态副文案（对齐原型：你的「XX」路线已航行 N%） */
+const heroSub = computed(() => {
+  if (!store.isLoggedIn) {
+    return '「学 → 练 → 测 → 评 → 荐」完整学习闭环，注册后开启个性化学习之旅。'
+  }
+  const stat = continueRouteStat.value
+  const name = continueLearning.value?.route_name
+  if (stat && name) {
+    return `今天也要沿着航线前进。你的「${name}」路线已航行 ${stat.rate ?? 0}%。`
+  }
+  return '今天也要沿着航线前进。学 → 练 → 测 → 评 → 荐，一步一个脚印。'
+})
+
+/** hero stats 第一项：在学路线进度（myRoutes 平均完成率） */
+const studyRate = computed(() => {
+  const list = myRoutes.value.map((m) => m.progress?.rate ?? 0)
+  if (!list.length) return 0
+  return Math.round(list.reduce((a, b) => a + b, 0) / list.length)
+})
+
+/** 路线进度条列表（进度概览卡，对齐原型 route-mini） */
+const routeMinis = computed(() =>
+  myRoutes.value.filter((m) => m.route).map((m) => ({
+    id: m.route.id,
+    name: m.route.route_name,
+    rate: m.progress?.rate ?? 0,
+  })))
+
+const EMOJIS = ['🧭', '🌐', '☕', '📊', '🐍', '🚀', '📚', '🎯']
+function routeEmoji(id) {
+  const idx = Math.abs(String(id).charCodeAt(0) || 0) % EMOJIS.length
+  return EMOJIS[idx]
 }
 
 function gotoRef(refPath) {
@@ -300,15 +360,44 @@ function gotoRef(refPath) {
   router.push(path)
 }
 
+/** 错题本页面未做（批 3），入口占位 */
+function gotoWrongbook() {
+  ElMessage.info('该功能暂未实现，敬请期待')
+}
+
+/** 新手引导（P1 · FR-HOME-06，对齐原型 openGuide：三步卡片，首次进入弹出） */
+const guideVisible = ref(false)
+const GUIDE_KEY = 'sr-guide-done'
+function openGuide() {
+  guideVisible.value = true
+}
+function closeGuide(mark) {
+  guideVisible.value = false
+  if (mark) localStorage.setItem(GUIDE_KEY, '1')
+}
+function skipGuide() {
+  closeGuide(true)
+  ElMessage.success('已跳过引导，可从演示面板重播')
+}
+function startGuide() {
+  closeGuide(true)
+  router.push('/student/routes')
+}
+
 onMounted(async () => {
   try {
     home.value = await getHome()
   } catch {
     home.value = { login: false, public_routes: [] }
   }
-  // 登录态补全 profile（hero 昵称）
-  if (store.isLoggedIn && !store.profile) {
-    store.loadProfile().catch(() => {})
+  // 登录态补全 profile（hero 昵称）+ 在学路线进度（hero%/进度条列表）
+  if (store.isLoggedIn) {
+    if (!store.profile) store.loadProfile().catch(() => {})
+    listMyRoutes({ status: 1, pageSize: 100 })
+      .then((d) => { myRoutes.value = d.list || [] })
+      .catch(() => { myRoutes.value = [] })
+    // 首次进入弹出新手引导（仅已登录学员，同原型）
+    if (!localStorage.getItem(GUIDE_KEY)) setTimeout(openGuide, 600)
   }
 })
 </script>
@@ -565,5 +654,145 @@ onMounted(async () => {
 }
 .mt-16 {
   margin-top: 16px;
+}
+/* 继续学习卡（原型：左内容右按钮 + 路线总进度条） */
+.continue-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+.continue-progress {
+  margin-top: 16px;
+}
+.continue-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+/* 进度概览卡（原型 route-mini 列表） */
+.route-mini-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.route-mini {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.route-mini:last-child {
+  border-bottom: none;
+}
+.route-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: var(--cyan-tint);
+  border: 1.5px dashed var(--cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+.route-mini-body {
+  flex: 1;
+  min-width: 0;
+}
+.route-mini-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+/* 今日复习 notice（原型 notice-amber） */
+.notice-amber {
+  background: var(--amber-tint);
+  border: 1px solid rgba(227, 155, 45, 0.4);
+  border-radius: var(--radius);
+  display: flex;
+  gap: 9px;
+  font-size: 13px;
+  color: #6b5423;
+}
+.stat-value.amber {
+  color: var(--amber);
+  font-weight: 700;
+}
+/* 新手引导弹窗（对齐原型 modal） */
+.guide-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 40, 63, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.guide-modal {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  max-width: 720px;
+  width: 100%;
+  padding: 26px 28px;
+}
+.guide-title {
+  margin: 8px 0 0;
+  font-size: 19px;
+}
+.guide-steps {
+  display: flex;
+  gap: 14px;
+  margin-top: 18px;
+}
+.guide-step {
+  flex: 1;
+  padding: 16px 14px;
+  text-align: center;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.guide-step .n {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+.guide-step h4 {
+  font-size: 13.5px;
+  margin: 0 0 5px;
+}
+.guide-step p {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  margin: 0;
+}
+.guide-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+@media (max-width: 720px) {
+  .guide-steps {
+    flex-direction: column;
+  }
 }
 </style>

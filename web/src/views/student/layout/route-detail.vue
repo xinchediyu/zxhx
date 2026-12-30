@@ -110,9 +110,13 @@
       />
     </div>
 
-    <div class="st-foot-note muted" style="font-size: 12px; margin-top: 18px; line-height: 1.7">
-      完成度口径：阶段 / 路线完成度 = 阶段内课程完成比例（学员手动标记「已学完」计为完成）；
-      失效隐藏的课程不计入分母，即视频失效课程前台直接隐藏，不影响完成度统计。
+    <!-- 页脚口径（对齐原型 foot-note：居中两行排版） -->
+    <div class="st-foot-note">
+      <span>
+        完成度口径：阶段 / 路线完成度 = 阶段内课程完成比例（学员手动标记「已学完」计为完成）；
+        <b>失效隐藏的课程不计入分母</b>，即视频失效课程前台直接隐藏，不影响完成度统计。
+      </span>
+      <span>智学航线 SkillRoute AI · 学员端</span>
     </div>
   </div>
   <div v-else class="muted" style="padding: 60px 0; text-align: center">
@@ -164,7 +168,7 @@ function progressOf(course) {
   const p = course.progress
   if (!p || typeof p === 'object' && p.login_required) return 'none'
   if (p.status === 2) return 'done'
-  if (p.status === 1) return 1
+  if (p.status === 1) return 'started'
   return 'none'
 }
 
@@ -241,9 +245,11 @@ async function onExit() {
 }
 
 async function openCourse(c) {
+  // 携带 routeId 供课程详情聚合「路线总进度」（原型形态）；直链进入则降级
+  const target = { path: `/student/courses/${c.id}`, query: { route: route.value.id } }
   if (!store.isLoggedIn) {
     ElMessage.warning('登录后才会记录你的学习进度')
-    setTimeout(() => router.push(`/student/courses/${c.id}`), 700)
+    setTimeout(() => router.push(target), 700)
     return
   }
   if (progressOf(c) === 'none') {
@@ -254,7 +260,7 @@ async function openCourse(c) {
       /* 进度记录失败不阻断跳转 */
     }
   }
-  setTimeout(() => router.push(`/student/courses/${c.id}`), 300)
+  setTimeout(() => router.push(target), 300)
 }
 
 watch(() => routeParam.params.id, load)
@@ -436,7 +442,7 @@ onMounted(load)
   border: 1px solid var(--line);
   background: var(--paper-3);
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -447,16 +453,17 @@ onMounted(load)
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: 6px;
 }
 .status-dot {
   position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 10px;
-  height: 10px;
+  right: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #b0a894;
-  border: 1.5px solid var(--paper-2);
+  border: 2px solid var(--paper-2);
 }
 .status-dot.started {
   background: var(--cyan);
@@ -497,5 +504,16 @@ onMounted(load)
   background: var(--amber);
   color: #2b1b00;
   border: none;
+}
+.st-foot-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 18px;
+  line-height: 1.7;
 }
 </style>

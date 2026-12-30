@@ -31,15 +31,21 @@
         </nav>
         <div class="st-user">
           <template v-if="store.isLoggedIn">
-            <div class="st-avatar" @click.stop="menuOpen = !menuOpen">
+            <div class="st-avatar">
               {{ (store.profile?.nickname || store.profile?.username || '?').charAt(0) }}
             </div>
-            <div class="st-username" @click.stop="menuOpen = !menuOpen">
+            <div class="st-username">
               {{ store.profile?.nickname || store.profile?.username }}
             </div>
-            <div v-if="menuOpen" class="st-menu" @mouseleave="menuOpen = false">
-              <div class="st-menu-item" @click="go('/student/my-records')">我的记录</div>
-              <div class="st-menu-item" @click="go('/student/wrongbook')">我的错题</div>
+            <!-- 用户下拉（对齐原型 NAV_USER_MENU：hover 展开 + 当前页高亮；页面未做的项点击占位） -->
+            <div class="st-menu">
+              <div
+                v-for="it in userMenu"
+                :key="it.text"
+                class="st-menu-item"
+                :class="{ active: it.path && route.path === it.path }"
+                @click="onMenuClick(it)"
+              >{{ it.text }}</div>
               <div class="st-menu-divider"></div>
               <div class="st-menu-item danger" @click="onLogout">退出登录</div>
             </div>
@@ -66,27 +72,36 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useStudentStore } from '@/stores/student'
 
 const route = useRoute()
 const router = useRouter()
 const store = useStudentStore()
-const menuOpen = ref(false)
+
+/** 用户下拉菜单（对齐原型 NAV_USER_MENU；path=null 表示功能页面未做，点击占位） */
+const userMenu = [
+  { text: '个人中心', path: null },
+  { text: '我的记录', path: null },
+  { text: '我的错题', path: null },
+  { text: '面试记录', path: null },
+]
 
 function isActive(prefix) {
   return route.path === prefix || route.path.startsWith(prefix + '/')
 }
 
-function go(path) {
-  menuOpen.value = false
-  router.push(path)
+function onMenuClick(it) {
+  if (it.path) {
+    router.push(it.path)
+    return
+  }
+  // 功能页面先不做（2026-12-30 拍板），占位提示
+  ElMessage.info('该功能暂未实现，敬请期待')
 }
 
 async function onLogout() {
-  menuOpen.value = false
   try {
     await ElMessageBox.confirm('确定要退出当前账号吗？', '退出登录', {
       confirmButtonText: '退出',
@@ -99,13 +114,6 @@ async function onLogout() {
   await store.logout()
   router.push('/student/home')
 }
-
-function closeMenu() {
-  menuOpen.value = false
-}
-
-onMounted(() => window.addEventListener('click', closeMenu))
-onUnmounted(() => window.removeEventListener('click', closeMenu))
 </script>
 
 <style scoped>
@@ -173,43 +181,73 @@ onUnmounted(() => window.removeEventListener('click', closeMenu))
   gap: 9px;
 }
 .st-avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--cyan);
-  color: #fff;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--amber);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 15px;
   cursor: pointer;
 }
 .st-username {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
+/* 用户下拉（对齐原型 .nav-user-menu：hover 展开 + 桥接区防闪 + 过渡） */
 .st-menu {
   position: absolute;
   right: 0;
   top: 44px;
   background: var(--paper-2);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow-lg);
-  min-width: 150px;
+  border-radius: var(--radius, 8px);
+  box-shadow: 0 12px 28px rgba(18, 40, 63, 0.14);
+  min-width: 168px;
   padding: 6px;
   z-index: 50;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: all 0.15s;
+}
+.st-menu::before {
+  /* 桥接触发区与菜单的间隙，保证鼠标移入不消失 */
+  content: '';
+  position: absolute;
+  top: -14px;
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+.st-user:hover .st-menu,
+.st-menu:hover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 .st-menu-item {
   padding: 9px 12px;
-  font-size: 13px;
-  border-radius: 7px;
+  font-size: 13.5px;
+  border-radius: 6px;
   cursor: pointer;
+  color: var(--ink);
 }
 .st-menu-item:hover {
   background: var(--cyan-tint);
+  color: var(--cyan-2);
+}
+.st-menu-item.active,
+.st-menu-item.active:hover {
+  background: var(--amber-tint);
+  color: var(--amber-deep);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--amber);
 }
 .st-menu-item.danger {
   color: var(--red);
@@ -217,7 +255,7 @@ onUnmounted(() => window.removeEventListener('click', closeMenu))
 .st-menu-divider {
   height: 1px;
   background: var(--line);
-  margin: 5px 4px;
+  margin: 5px 8px;
 }
 .st-main {
   flex: 1;

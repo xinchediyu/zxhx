@@ -9,7 +9,7 @@
           路线 = 阶段 + 课程的有序编排。加入即生效、无需审核，可同时在学多条路线。
         </p>
       </div>
-      <span v-if="joinedIds.length" class="badge badge-cyan">
+      <span v-if="store.isLoggedIn" class="badge badge-cyan num">
         在学 {{ joinedIds.length }} 条路线
       </span>
     </div>

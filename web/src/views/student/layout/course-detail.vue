@@ -47,6 +47,14 @@
             <span>视频时长</span>
             <b>{{ fmtDuration(course.video?.duration_sec) }}</b>
           </div>
+          <div v-if="routeIdFromQuery && ownerRoute" class="info-row">
+            <span>所属路线</span>
+            <b>
+              <a href="javascript:;" class="route-link" @click="$router.push(`/student/routes/${ownerRoute.id}`)">
+                🧭 {{ ownerRoute.route_name }}
+              </a>
+            </b>
+          </div>
           <div class="info-row">
             <span>所属阶段</span>
             <b>{{ stageName }}</b>
@@ -96,23 +104,37 @@
           </template>
         </div>
 
-        <!-- 进度联动 -->
+        <!-- 进度联动（带 routeId：原型「路线总进度」形态；直链降级：本课程学习状态） -->
         <div class="card card-pad">
           <div class="kicker">Progress · 进度联动</div>
-          <div class="prog-label">本课程学习状态</div>
-          <div class="prog-value num">
-            {{ isDone ? '100' : progressState === 1 ? '进行中' : '0' }}
-            <small v-if="isDone">%</small>
-          </div>
-          <div class="muted" style="font-size: 12px; margin-bottom: 8px">
-            {{ isDone ? '已完成本课程' : progressState === 1 ? '已开始，待标记学完' : '尚未开始学习' }}
-          </div>
-          <div class="progress-track" style="background: var(--paper-3)">
-            <div
-              class="progress-fill"
-              :style="{ width: isDone ? '100%' : progressState === 1 ? '50%' : '0%' }"
-            ></div>
-          </div>
+          <template v-if="routeStat && ownerRoute">
+            <div class="prog-label">路线「{{ ownerRoute.route_name }}」总进度</div>
+            <div class="prog-value num">
+              {{ routeStat.pct }}<small>%</small>
+            </div>
+            <div class="muted" style="font-size: 12px; margin-bottom: 8px">
+              {{ routeStat.done }} / {{ routeStat.total }} 门课程已完成
+            </div>
+            <div class="progress-track" style="background: var(--paper-3)">
+              <div class="progress-fill" :style="{ width: routeStat.pct + '%' }"></div>
+            </div>
+          </template>
+          <template v-else>
+            <div class="prog-label">本课程学习状态</div>
+            <div class="prog-value num">
+              {{ isDone ? '100' : progressState === 'started' ? '进行中' : '0' }}
+              <small v-if="isDone">%</small>
+            </div>
+            <div class="muted" style="font-size: 12px; margin-bottom: 8px">
+              {{ isDone ? '已完成本课程' : progressState === 'started' ? '已开始，待标记学完' : '尚未开始学习' }}
+            </div>
+            <div class="progress-track" style="background: var(--paper-3)">
+              <div
+                class="progress-fill"
+                :style="{ width: isDone ? '100%' : progressState === 'started' ? '50%' : '0%' }"
+              ></div>
+            </div>
+          </template>
         </div>
 
         <!-- 失效口径提示 -->
@@ -140,7 +162,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute as useRouteStore, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getCourseDetail, markCourseStart, markCourseComplete } from '@/api/student/route'
+import { getCourseDetail, getRouteDetail, markCourseStart, markCourseComplete } from '@/api/student/route'
 import { useStudentStore } from '@/stores/student'
 
 const store = useStudentStore()
@@ -148,17 +170,41 @@ const router = useRouter()
 const routeParam = useRouteStore()
 
 const course = ref(null)
+const ownerRoute = ref(null)
 const loadError = ref('')
 
+/** 路线详情跳转携带的 routeId（直链进入为 null → 进度卡降级为课程状态） */
+const routeIdFromQuery = computed(() => routeParam.query.route || null)
+
+/** 所属阶段（在路线详情 stages 中找含本课程的阶段） */
+const ownerStage = computed(() => {
+  if (!ownerRoute.value || !course.value) return null
+  return (ownerRoute.value.stages || []).find(
+    (s) => (s.courses || []).some((c) => c.id === course.value.id)) || null
+})
+
 const stageName = computed(() => {
-  // 契约 C-A3-03 不返回阶段名，仅 stage_id；名称在路线详情可见，此处占位提示
+  if (ownerStage.value) return ownerStage.value.stage_name
+  // 契约 C-A3-03 不返回阶段名，仅 stage_id；直链进入时占位提示
   return course.value?.stage_id ? `阶段 #${course.value.stage_id}` : '—'
+})
+
+/** 路线总进度（原型 Progress 卡：N/M 门课程 · P%） */
+const routeStat = computed(() => {
+  if (!ownerRoute.value) return null
+  const all = (ownerRoute.value.stages || []).flatMap((s) => s.courses || [])
+  if (!all.length) return { done: 0, total: 0, pct: 0 }
+  const done = all.filter((c) => {
+    const p = c.progress
+    return p && typeof p === 'object' && !p.login_required && p.status === 2
+  }).length
+  return { done, total: all.length, pct: Math.round((done / all.length) * 100) }
 })
 
 const progressState = computed(() => {
   const p = course.value?.progress
   if (!p || (typeof p === 'object' && p.login_required)) return 'none'
-  return p.status === 2 ? 'done' : p.status === 1 ? 1 : 'none'
+  return p.status === 2 ? 'done' : p.status === 1 ? 'started' : 'none'
 })
 
 const isDone = computed(() => progressState.value === 'done')
@@ -184,10 +230,17 @@ function onCoverError(e) {
 
 async function load() {
   loadError.value = ''
+  ownerRoute.value = null
   try {
     course.value = await getCourseDetail(routeParam.params.id)
   } catch (err) {
     loadError.value = err.message || '课程不存在或不可见（可能视频已失效）'
+    return
+  }
+  // 带 routeId 进入：拉路线详情聚合「路线总进度 / 所属阶段名 / 所属路线」（原型形态）
+  const rid = routeParam.query.route
+  if (rid) {
+    ownerRoute.value = await getRouteDetail(rid).catch(() => null)
   }
 }
 
@@ -234,6 +287,7 @@ function goLogin() {
 }
 
 watch(() => routeParam.params.id, load)
+watch(() => routeParam.query.route, load)
 onMounted(load)
 </script>
 
@@ -400,5 +454,10 @@ onMounted(load)
   background: var(--amber);
   color: #2b1b00;
   border: none;
+}
+.route-link {
+  color: var(--cyan-2);
+  cursor: pointer;
+  font-weight: 700;
 }
 </style>
