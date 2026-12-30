@@ -59,7 +59,8 @@
     <!-- 登录态：双栏 + 通栏 -->
     <template v-if="store.isLoggedIn">
       <div class="home-grid">
-        <!-- 左上：继续学习（对齐原型：左内容右按钮 + 路线总进度条） -->
+        <div class="home-col">
+<!-- 左上：继续学习（对齐原型：左内容右按钮 + 路线总进度条） -->
         <div class="card card-pad">
           <template v-if="continueLearning">
             <div class="continue-head">
@@ -82,11 +83,11 @@
                 <span class="muted" style="font-size: 12px">路线总进度</span>
                 <b class="num" style="font-size: 12.5px; color: var(--cyan-2)">
                   {{ continueRouteStat.completed_count }} / {{ continueRouteStat.total_count }} 门课程 ·
-                  {{ continueRouteStat.rate ?? 0 }}%
+                  {{ pct(continueRouteStat.rate) }}%
                 </b>
               </div>
               <div class="progress-track" style="background: var(--paper-3)">
-                <div class="progress-fill" :style="{ width: (continueRouteStat.rate ?? 0) + '%' }"></div>
+                <div class="progress-fill" :style="{ width: pct(continueRouteStat.rate) + '%' }"></div>
               </div>
             </div>
             <div v-else class="block-foot muted">
@@ -101,7 +102,32 @@
           </div>
         </div>
 
-        <!-- 右上：待复习错题（对齐原型：大数字 + 去复习 + ⏰今日复习 notice） -->
+<!-- 左下：学习进度概览（对齐原型：在学路线进度条列表） -->
+        <div class="card card-pad">
+          <div class="kicker">Progress · 学习进度概览</div>
+          <div v-if="routeMinis.length" class="route-mini-list">
+            <div v-for="r in routeMinis" :key="r.id" class="route-mini">
+              <div class="route-icon">{{ routeEmoji(r.id) }}</div>
+              <div class="route-mini-body">
+                <div class="route-mini-head">
+                  <b style="font-size: 13.5px">{{ r.name }}</b>
+                  <span class="num" style="font-size: 12.5px; color: var(--cyan-2); font-weight: 700">
+                    {{ r.rate }}%
+                  </span>
+                </div>
+                <div class="progress-track" style="background: var(--paper-3)">
+                  <div class="progress-fill" :style="{ width: r.rate + '%' }"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="empty-block">
+            暂无在学路线——加入路线后这里会展示进度概览
+          </div>
+        </div>
+        </div>
+        <div class="home-col">
+<!-- 右上：待复习错题（对齐原型：大数字 + 去复习 + ⏰今日复习 notice） -->
         <div class="card card-pad">
           <div class="kicker">Review · 待复习错题</div>
           <template v-if="wrongReview && wrongReview.today_count > 0">
@@ -136,31 +162,7 @@
           <div v-else class="empty-block">加载中…</div>
         </div>
 
-        <!-- 左下：学习进度概览（对齐原型：在学路线进度条列表） -->
-        <div class="card card-pad">
-          <div class="kicker">Progress · 学习进度概览</div>
-          <div v-if="routeMinis.length" class="route-mini-list">
-            <div v-for="r in routeMinis" :key="r.id" class="route-mini">
-              <div class="route-icon">{{ routeEmoji(r.id) }}</div>
-              <div class="route-mini-body">
-                <div class="route-mini-head">
-                  <b style="font-size: 13.5px">{{ r.name }}</b>
-                  <span class="num" style="font-size: 12.5px; color: var(--cyan-2); font-weight: 700">
-                    {{ r.rate }}%
-                  </span>
-                </div>
-                <div class="progress-track" style="background: var(--paper-3)">
-                  <div class="progress-fill" :style="{ width: r.rate + '%' }"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-else class="empty-block">
-            暂无在学路线——加入路线后这里会展示进度概览
-          </div>
-        </div>
-
-        <!-- 右下：近期面试（记录列表接口 C-A7 属批 4 未实现 → 占位） -->
+<!-- 右下：近期面试（记录列表接口 C-A7 属批 4 未实现 → 占位） -->
         <div class="card card-pad">
           <div class="kicker">Interview · 近期面试</div>
           <div class="empty-block">
@@ -168,8 +170,8 @@
             <div class="muted" style="font-size: 12.5px">发起 AI 模拟面试，检验你的技能掌握度</div>
           </div>
         </div>
+        </div>
       </div>
-
       <!-- 通栏：轻推荐 -->
       <div class="card card-pad mt-16">
         <div class="kicker">Recommend · 轻推荐</div>
@@ -319,6 +321,11 @@ const continueRouteStat = computed(() => {
   return hit?.progress || null
 })
 
+/** 后端 progress.rate 为 0~1 比例（4/11=0.3636）→ 显示用整数百分比 */
+function pct(rate) {
+  return Math.round((rate ?? 0) * 100)
+}
+
 /** hero 登录态副文案（对齐原型：你的「XX」路线已航行 N%） */
 const heroSub = computed(() => {
   if (!store.isLoggedIn) {
@@ -327,24 +334,24 @@ const heroSub = computed(() => {
   const stat = continueRouteStat.value
   const name = continueLearning.value?.route_name
   if (stat && name) {
-    return `今天也要沿着航线前进。你的「${name}」路线已航行 ${stat.rate ?? 0}%。`
+    return `今天也要沿着航线前进。你的「${name}」路线已航行 ${pct(stat.rate)}%。`
   }
   return '今天也要沿着航线前进。学 → 练 → 测 → 评 → 荐，一步一个脚印。'
 })
 
-/** hero stats 第一项：在学路线进度（myRoutes 平均完成率） */
+/** hero stats 第一项：在学路线进度（myRoutes 平均完成率，整数百分比） */
 const studyRate = computed(() => {
   const list = myRoutes.value.map((m) => m.progress?.rate ?? 0)
   if (!list.length) return 0
-  return Math.round(list.reduce((a, b) => a + b, 0) / list.length)
+  return Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 100)
 })
 
-/** 路线进度条列表（进度概览卡，对齐原型 route-mini） */
+/** 路线进度条列表（进度概览卡，对齐原型 route-mini；rate 已转整数百分比） */
 const routeMinis = computed(() =>
   myRoutes.value.filter((m) => m.route).map((m) => ({
     id: m.route.id,
     name: m.route.route_name,
-    rate: m.progress?.rate ?? 0,
+    rate: pct(m.progress?.rate),
   })))
 
 const EMOJIS = ['🧭', '🌐', '☕', '📊', '🐍', '🚀', '📚', '🎯']
@@ -459,11 +466,32 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 16px;
+  align-items: start;
+}
+/* 两列结构（对齐原型 two-col：列内卡自然高度，避免行拉伸留白） */
+.home-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 @media (max-width: 960px) {
   .home-grid {
     grid-template-columns: 1fr;
   }
+}
+/* 进度条（对齐原型 progress-track/fill） */
+.progress-track {
+  height: 8px;
+  background: var(--paper-3);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--cyan);
+  border-radius: 999px;
+  transition: width 0.3s;
 }
 .block-title {
   margin: 10px 0 0;
