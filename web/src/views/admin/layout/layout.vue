@@ -148,6 +148,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useAdminStore } from '@/stores/admin'
 import { changePassword } from '@/api/admin/auth'
+import { getRecheckNotice } from '@/api/admin/bilibili'
 
 // 侧边栏菜单：结构对齐原型 renderAdminShell + scripts/seed/01_system.sql（目录 1-5 / 菜单 101-118）
 // 一级标题纯中文 + 双级图标（主人 2026-12-17 拍板）；分组保留折叠
@@ -231,6 +232,15 @@ onMounted(async () => {
     }
   } catch {
     // token 失效等情况由各页面按需提示；布局顶栏保持占位显示
+  }
+  // 定时失效检测通知（读后即清的轻提示，2026-12-28）：无权限/失败静默
+  try {
+    const n = await getRecheckNotice()
+    if (n?.invalid_count > 0) {
+      ElMessage.info(`定时检测发现 ${n.invalid_count} 个失效视频，请及时处理`)
+    }
+  } catch {
+    // 通知为可选信息，查询失败不打扰
   }
 })
 

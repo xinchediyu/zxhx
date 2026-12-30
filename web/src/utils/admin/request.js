@@ -20,6 +20,10 @@ adminHttp.interceptors.request.use((config) => {
 
 adminHttp.interceptors.response.use(
   (response) => {
+    // 文件下载（responseType=blob，如导入模板）：data 是 Blob 而非业务 JSON，直接放行给调用方
+    if (response.config?.responseType === 'blob') {
+      return response.data
+    }
     const { code, message, data, fieldErrors } = response.data ?? {}
     if (code === 0) {
       return data

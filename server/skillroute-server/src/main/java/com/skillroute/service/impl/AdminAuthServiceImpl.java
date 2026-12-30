@@ -1,8 +1,6 @@
 package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.SysMenu;
 import com.skillroute.domain.entity.SysRole;
@@ -25,7 +23,6 @@ import com.skillroute.service.AdminAuthService;
 import com.skillroute.domain.vo.AdminLoginVo;
 import com.skillroute.domain.dto.LoginDto;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +40,11 @@ import com.skillroute.domain.vo.AdminMeVo;
 import com.skillroute.domain.vo.AdminMenuNodeVo;
 import com.skillroute.domain.vo.AdminRoleItemVo;
 import com.skillroute.domain.vo.AdminUserBriefVo;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.exception.AccountDisabledException;
+import com.skillroute.exception.CredentialsException;
+import com.skillroute.exception.OldPasswordException;
+import com.skillroute.exception.TokenInvalidException;
 
 /**
  * B12 系统管理-认证（B-B12-01/02/03/04）。
@@ -82,10 +84,10 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 .eq("deleted", 0));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             loginLockManager.recordFailure(JwtService.SIDE_ADMIN, request.getUsername());
-            throw new BizException(ErrorCode.CREDENTIALS_ERROR, HttpStatus.UNAUTHORIZED, "账号或密码错误");
+            throw new CredentialsException(AuthMessageConstant.CREDENTIALS_ERROR);
         }
         if ("disabled".equals(user.getStatus())) {
-            throw new BizException(ErrorCode.ACCOUNT_DISABLED, HttpStatus.FORBIDDEN, "账号已禁用");
+            throw new AccountDisabledException(AuthMessageConstant.ACCOUNT_DISABLED);
         }
 
         loginLockManager.reset(JwtService.SIDE_ADMIN, request.getUsername());
@@ -120,11 +122,10 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     public void changePassword(AuthUser authUser, String oldPassword, String newPassword) {
         SysUser user = sysUserMapper.selectById(authUser.userId());
         if (user == null || (user.getDeleted() != null && user.getDeleted() != 0)) {
-            throw new BizException(ErrorCode.TOKEN_INVALID, HttpStatus.UNAUTHORIZED, "token 无效或已过期");
+            throw new TokenInvalidException(AuthMessageConstant.TOKEN_INVALID);
         }
         if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
-            throw new BizException(ErrorCode.OLD_PASSWORD_ERROR, HttpStatus.BAD_REQUEST, "原密码错误",
-                    List.of(new R.FieldErrorItem("old_password", "原密码错误")));
+            throw new OldPasswordException(AuthMessageConstant.OLD_PASSWORD_ERROR, List.of(new R.FieldErrorItem("old_password", AuthMessageConstant.FIELD_OLD_PASSWORD)));
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
@@ -141,7 +142,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     public AdminMeVo me(AuthUser authUser) {
         SysUser user = sysUserMapper.selectById(authUser.userId());
         if (user == null || user.getDeleted() != null && user.getDeleted() != 0) {
-            throw new BizException(ErrorCode.TOKEN_INVALID, HttpStatus.UNAUTHORIZED, "token 无效或已过期");
+            throw new TokenInvalidException(AuthMessageConstant.TOKEN_INVALID);
         }
 
         // 角色

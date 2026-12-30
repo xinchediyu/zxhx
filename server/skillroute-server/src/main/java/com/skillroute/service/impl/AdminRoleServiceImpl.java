@@ -1,8 +1,6 @@
 package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.SysMenu;
 import com.skillroute.domain.entity.SysRole;
@@ -17,7 +15,6 @@ import com.skillroute.redis.IdempotencyManager;
 import com.skillroute.context.AuthUser;
 import com.skillroute.service.AdminRoleService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +25,11 @@ import com.skillroute.domain.dto.CreateRoleDto;
 import com.skillroute.domain.dto.UpdateRoleDto;
 import com.skillroute.domain.vo.AdminRoleVo;
 import com.skillroute.domain.vo.AssignMenusVo;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.constant.MessageConstant;
+import com.skillroute.exception.DuplicateException;
+import com.skillroute.exception.ResourceNotFoundException;
+import com.skillroute.exception.ValidationException;
 
 /**
  * B12 角色管理（B-B12-11~15，BR-SYS-02）：
@@ -98,7 +100,7 @@ public class AdminRoleServiceImpl implements AdminRoleService {
         long taken = sysRoleMapper.selectCount(new QueryWrapper<SysRole>()
                 .eq("role_code", request.getRoleCode()));
         if (taken > 0) {
-            throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "角色编码已被占用");
+            throw new DuplicateException(AuthMessageConstant.ROLE_CODE_EXISTS);
         }
         SysRole role = new SysRole();
         role.setRoleCode(request.getRoleCode().trim());
@@ -151,8 +153,7 @@ public class AdminRoleServiceImpl implements AdminRoleService {
     @Transactional
     public Map<String, Object> delete(Long id, String confirm, AuthUser operator) {
         if (!"true".equalsIgnoreCase(confirm)) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("confirm", "须二次确认后执行")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("confirm", MessageConstant.CONFIRM_REQUIRED)));
         }
         SysRole role = requireRole(id);
         role.setDeleted(1);
@@ -180,15 +181,13 @@ public class AdminRoleServiceImpl implements AdminRoleService {
         }
         SysRole role = requireRole(id);
         if (menuIds == null) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("menu_ids", "菜单 ID 列表不能为空")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("menu_ids", AuthMessageConstant.FIELD_MENU_IDS_EMPTY)));
         }
         List<Long> distinctIds = menuIds.stream().distinct().toList();
         long existCount = distinctIds.isEmpty() ? 0 : sysMenuMapper.selectCount(
                 new QueryWrapper<SysMenu>().in("id", distinctIds).eq("deleted", 0));
         if (existCount != distinctIds.size()) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("menu_ids", "菜单不存在")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("menu_ids", AuthMessageConstant.FIELD_MENU_NOT_FOUND)));
         }
 
         sysRoleMenuMapper.delete(new QueryWrapper<SysRoleMenu>().eq("role_id", role.getId()));
@@ -224,7 +223,7 @@ public class AdminRoleServiceImpl implements AdminRoleService {
     private SysRole requireRole(Long id) {
         SysRole role = sysRoleMapper.selectById(id);
         if (role == null || (role.getDeleted() != null && role.getDeleted() != 0)) {
-            throw new BizException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "资源不存在或不可见");
+            throw new ResourceNotFoundException(MessageConstant.RESOURCE_NOT_FOUND);
         }
         return role;
     }

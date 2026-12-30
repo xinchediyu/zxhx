@@ -89,6 +89,13 @@
       <version>${knife4j.version}</version>
     </dependency>
 
+    <!-- Excel 导入导出（批 2 B-B2-05~07 批量导入，表头按列名识别；小版本锁定记入 deploy/DEPENDENCIES.md） -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+      <version>${poi.version}</version>
+    </dependency>
+
     <!-- 测试（02 第 8 项：JUnit5 + MockMvc） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

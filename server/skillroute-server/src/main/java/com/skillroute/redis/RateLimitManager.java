@@ -2,14 +2,13 @@ package com.skillroute.redis;
 
 import com.skillroute.constant.RedisConstant;
 
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.exception.TooFrequentException;
 
 /**
  * 接口频控（04 §2.6，X2）：固定窗口 INCR+EXPIRE，IP+账号双维度。
@@ -36,8 +35,7 @@ public class RateLimitManager {
             redis.expire(key, window);
         }
         if (count != null && count > limit) {
-            throw new BizException(ErrorCode.TOO_FREQUENT, HttpStatus.TOO_MANY_REQUESTS,
-                    "操作过于频繁，请稍后再试");
+            throw new TooFrequentException(AuthMessageConstant.TOO_FREQUENT);
         }
     }
 }

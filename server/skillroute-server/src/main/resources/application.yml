@@ -47,6 +47,16 @@ mybatis-plus:
     # 查询条件由各 mapper 显式带 deleted=0，批2 按表语义逐实体配置
 
 app:
+  alioss:
+    # 设置bucket容器地址（空默认：测试/未配置环境可启动，上传时失败由调用方降级）
+    endpoint: "${alioss_endpoint:}"
+    # 设置密钥id
+    access-key-id: "${alioss_access_key_id:}"
+    # 设置密钥值
+    access-key-secret: "${alioss_access_key_secret:}"
+    # 设置容器名字
+    bucket-name: "${alioss_bucket_name:}"
+
   jwt:
     # 双端独立 JWT（D2/D3）：签名键同源，端别靠 claim side 区分
     secret: "${JWT_SECRET:}"
@@ -57,6 +67,14 @@ app:
     internal-token: "${INTERNAL_TOKEN:}"
     connect-timeout-ms: 3000
     read-timeout-ms: 30000
+
+  bilibili:
+    # B 站开放接口（B-B2-02/08 元数据拉取与失效检测，外部调用有限超时）
+    api-base-url: "${BILIBILI_API_BASE_URL:https://api.bilibili.com}"
+    connect-timeout-ms: 3000
+    read-timeout-ms: 5000
+    # 每日批量失效检测定时开关（@Scheduled 03:00；false=仅手动补偿）
+    recheck-enabled: true
 
   security:
     rate:

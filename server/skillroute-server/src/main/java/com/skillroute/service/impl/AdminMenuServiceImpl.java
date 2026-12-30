@@ -1,8 +1,6 @@
 package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.SysMenu;
 import com.skillroute.domain.entity.SysRoleMenu;
@@ -12,7 +10,6 @@ import com.skillroute.redis.AdminContextCacheManager;
 import com.skillroute.context.AuthUser;
 import com.skillroute.service.AdminMenuService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +22,13 @@ import java.util.stream.Collectors;
 import com.skillroute.domain.dto.CreateMenuDto;
 import com.skillroute.domain.dto.UpdateMenuDto;
 import com.skillroute.domain.vo.AdminMenuVo;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.constant.MessageConstant;
+import com.skillroute.exception.DeletionNotAllowedException;
+import com.skillroute.exception.DuplicateException;
+import com.skillroute.exception.ResourceNotFoundException;
+import com.skillroute.exception.BaseException;
+import com.skillroute.exception.ValidationException;
 
 /**
  * B12 菜单管理（B-B12-16~19，BR-SYS-02）：
@@ -145,15 +149,13 @@ public class AdminMenuServiceImpl implements AdminMenuService {
     @Transactional
     public Map<String, Object> delete(Long id, String confirm, AuthUser operator) {
         if (!"true".equalsIgnoreCase(confirm)) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("confirm", "须二次确认后执行")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("confirm", MessageConstant.CONFIRM_REQUIRED)));
         }
         SysMenu menu = requireMenu(id);
         long childCount = sysMenuMapper.selectCount(new QueryWrapper<SysMenu>()
                 .eq("parent_id", id).eq("deleted", 0));
         if (childCount > 0) {
-            throw new BizException(ErrorCode.REFERENCE_CONSTRAINT, HttpStatus.CONFLICT,
-                    "存在子级菜单，无法删除");
+            throw new DeletionNotAllowedException(AuthMessageConstant.CHILD_MENU_EXISTS);
         }
         menu.setDeleted(1);
         sysMenuMapper.updateById(menu);
@@ -172,7 +174,7 @@ public class AdminMenuServiceImpl implements AdminMenuService {
     private SysMenu requireMenu(Long id) {
         SysMenu menu = sysMenuMapper.selectById(id);
         if (menu == null || (menu.getDeleted() != null && menu.getDeleted() != 0)) {
-            throw new BizException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "资源不存在或不可见");
+            throw new ResourceNotFoundException(MessageConstant.RESOURCE_NOT_FOUND);
         }
         return menu;
     }
@@ -183,16 +185,14 @@ public class AdminMenuServiceImpl implements AdminMenuService {
      */
     private void requireParent(Long parentId) {
         if (parentId == null) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("parent_id", "父级 ID 不能为空")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("parent_id", AuthMessageConstant.FIELD_PARENT_ID_REQUIRED)));
         }
         if (parentId == 0L) {
             return;
         }
         SysMenu parent = sysMenuMapper.selectById(parentId);
         if (parent == null || (parent.getDeleted() != null && parent.getDeleted() != 0)) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("parent_id", "父级菜单不存在")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("parent_id", AuthMessageConstant.FIELD_PARENT_MENU_NOT_FOUND)));
         }
     }
 
@@ -212,7 +212,7 @@ public class AdminMenuServiceImpl implements AdminMenuService {
             wrapper.ne("id", selfId);
         }
         if (sysMenuMapper.selectCount(wrapper) > 0) {
-            throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "权限码已被占用");
+            throw new DuplicateException(AuthMessageConstant.PERMISSION_CODE_EXISTS);
         }
     }
 
@@ -235,9 +235,8 @@ public class AdminMenuServiceImpl implements AdminMenuService {
         return false;
     }
 
-    private BizException parentError() {
-        return new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                List.of(new R.FieldErrorItem("parent_id", "父级菜单不能指向自身或其子孙")));
+    private BaseException parentError() {
+        return new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("parent_id", AuthMessageConstant.FIELD_PARENT_MENU_INVALID)));
     }
 
     private String blankToNull(String value) {

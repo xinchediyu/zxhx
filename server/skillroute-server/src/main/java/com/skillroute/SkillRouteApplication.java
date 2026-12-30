@@ -2,6 +2,7 @@ package com.skillroute;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 智学航线主服务入口（02 D1：Spring Boot 3 单体四层）。
@@ -9,6 +10,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @WebMvcTest 切片一并执行，而切片无 SqlSessionFactory 会启动失败）。
  */
 @SpringBootApplication
+@EnableScheduling
 public class SkillRouteApplication {
 
     public static void main(String[] args) {

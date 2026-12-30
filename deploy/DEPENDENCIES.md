@@ -17,6 +17,8 @@
 | mysql-connector-j | 8.3.0 | JDBC 驱动 |
 | Knife4j | 4.5.0（knife4j-openapi3-jakarta-spring-boot-starter） | 接口文档 /doc.html |
 | jjwt | 0.12.6 | 双端独立 JWT 签发/验签 |
+| Apache POI | 5.2.5（poi-ooxml） | Excel 导入导出（批 2 B-B2-05~07，表头按列名识别） |
+| aliyun-sdk-oss | 3.17.4 | 阿里云 OSS 文件存储（B 站封面转存 / 通用上传，2026-12-27） |
 
 ## 2. 智能体服务 agent/（Python 3.12 + FastAPI，锁文件 = agent/uv.lock）
 

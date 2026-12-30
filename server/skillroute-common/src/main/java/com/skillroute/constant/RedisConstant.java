@@ -44,4 +44,14 @@ public interface RedisConstant {
 
     /** 幂等键：{@code zxhx:idem:{bizPath}:{Idempotency-Key}} → 首次载荷，TTL 5 分钟；同 key 异载荷 → 409 30009 */
     String IDEMPOTENCY_PREFIX = "zxhx:idem:";
+
+    // ---- 导入预检批次（BilibiliImportBatchManager，B-B2-05/06 设计口径） ----
+
+    /** 导入批次键：{@code zxhx:import:bili:{batchId}} → 预检结果 JSON，TTL 30 分钟，commit 按批次落库 */
+    String IMPORT_BATCH_BILI_PREFIX = "zxhx:import:bili:";
+
+    // ---- 定时失效检测通知（BilibiliRecheckJob → 管理端进入轻提示，2026-12-28） ----
+
+    /** 检测通知键：{@code zxhx:notice:bili:recheck} → value=失效视频数，TTL 24h；管理端读取即清 */
+    String NOTICE_BILI_RECHECK = "zxhx:notice:bili:recheck";
 }

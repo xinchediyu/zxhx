@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">
+  <!-- 默认课程封面占位（2026-12-27）：B 站封面缺失/加载失败时使用，风格对齐原型米色 covers -->
+  <rect width="320" height="180" fill="#EDE6D6"/>
+  <g stroke="#E2D9C5" stroke-width="1">
+    <path d="M0 45H320M0 90H320M0 135H320M80 0V180M160 0V180M240 0V180"/>
+  </g>
+  <g fill="none" stroke="#A89778" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="118" y="52" width="84" height="76" rx="10"/>
+  </g>
+  <polygon points="148,78 148,102 172,90" fill="#A89778"/>
+  <path d="M132 140H188" stroke="#C4B495" stroke-width="4" stroke-linecap="round"/>
+</svg>

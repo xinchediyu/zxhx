@@ -2,7 +2,7 @@ package com.skillroute.handler;
 
 import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
-import com.skillroute.exception.BizException;
+import com.skillroute.exception.BaseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,9 +26,9 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /** 业务异常（04 附录 A 各码自带状态码；携带 fieldErrors 时逐字段返回） */
-    @ExceptionHandler(BizException.class)
-    public ResponseEntity<R<Void>> handleBiz(BizException ex) {
+    /** 业务异常（04 附录 A 各码自带状态码；携带 fieldErrors 时逐字段返回）——场景化子类统一走基类分派 */
+    @ExceptionHandler(BaseException.class)
+    public ResponseEntity<R<Void>> handleBiz(BaseException ex) {
         R<Void> body = ex.getFieldErrors() != null
                 ? R.fail(ex.getCode(), ex.getMessage(), ex.getFieldErrors())
                 : R.fail(ex.getCode(), ex.getMessage());

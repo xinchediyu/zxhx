@@ -1,8 +1,6 @@
 package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.Student;
 import com.skillroute.mapper.InterviewSessionMapper;
@@ -20,7 +18,6 @@ import com.skillroute.domain.dto.LoginDto;
 import com.skillroute.domain.dto.RegisterDto;
 import com.skillroute.domain.vo.StudentLoginVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +31,14 @@ import com.skillroute.domain.vo.StudentBriefVo;
 import com.skillroute.domain.vo.StudentLoginVo;
 import com.skillroute.domain.vo.StudentProfileVo;
 import com.skillroute.domain.vo.StudentStatsVo;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.constant.MessageConstant;
+import com.skillroute.exception.AccountDisabledException;
+import com.skillroute.exception.CredentialsException;
+import com.skillroute.exception.DuplicateException;
+import com.skillroute.exception.OldPasswordException;
+import com.skillroute.exception.TokenInvalidException;
+import com.skillroute.exception.ValidationException;
 
 /**
  * A1 账号与认证（C 端）：注册 / 登录 / 登出 / 当前用户 / 修改密码。
@@ -65,20 +70,19 @@ public class StudentAuthServiceImpl implements StudentAuthService {
         rateLimit(ip, request.getUsername());
 
         if (!Boolean.TRUE.equals(request.getAgreed())) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("agreed", "须阅读并同意用户协议")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("agreed", AuthMessageConstant.AGREED_REQUIRED)));
         }
         long activeCount = studentMapper.selectCount(new QueryWrapper<Student>()
                 .eq("username", request.getUsername()).eq("deleted", 0));
         if (activeCount > 0) {
-            throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "用户名已被占用");
+            throw new DuplicateException(AuthMessageConstant.USERNAME_TAKEN);
         }
         String email = request.getEmail() == null || request.getEmail().isBlank() ? null : request.getEmail().trim();
         if (email != null) {
             long emailCount = studentMapper.selectCount(new QueryWrapper<Student>()
                     .eq("email", email).eq("deleted", 0));
             if (emailCount > 0) {
-                throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "邮箱已被占用");
+                throw new DuplicateException(AuthMessageConstant.EMAIL_TAKEN);
             }
         }
 
@@ -109,10 +113,10 @@ public class StudentAuthServiceImpl implements StudentAuthService {
         if (student == null || !passwordEncoder.matches(request.getPassword(), student.getPasswordHash())) {
             loginLockManager.recordFailure(JwtService.SIDE_STUDENT, request.getUsername());
             // 统一提示不区分（防枚举，04 C-A1-02）
-            throw new BizException(ErrorCode.CREDENTIALS_ERROR, HttpStatus.UNAUTHORIZED, "账号或密码错误");
+            throw new CredentialsException(AuthMessageConstant.CREDENTIALS_ERROR);
         }
         if ("disabled".equals(student.getStatus())) {
-            throw new BizException(ErrorCode.ACCOUNT_DISABLED, HttpStatus.FORBIDDEN, "账号已禁用");
+            throw new AccountDisabledException(AuthMessageConstant.ACCOUNT_DISABLED);
         }
 
         loginLockManager.reset(JwtService.SIDE_STUDENT, request.getUsername());
@@ -140,7 +144,7 @@ public class StudentAuthServiceImpl implements StudentAuthService {
     public StudentProfileVo profile(Long studentId) {
         Student student = studentMapper.selectById(studentId);
         if (student == null || student.getDeleted() != null && student.getDeleted() != 0) {
-            throw new BizException(ErrorCode.TOKEN_INVALID, HttpStatus.UNAUTHORIZED, "token 无效或已过期");
+            throw new TokenInvalidException(AuthMessageConstant.TOKEN_INVALID);
         }
         long practiceCount = practiceSessionMapper.countSubmittedByStudent(studentId);
         long interviewCount = interviewSessionMapper.countCompletedByStudent(studentId);
@@ -163,11 +167,10 @@ public class StudentAuthServiceImpl implements StudentAuthService {
     public void changePassword(Long studentId, String oldPassword, String newPassword) {
         Student student = studentMapper.selectById(studentId);
         if (student == null || student.getDeleted() != null && student.getDeleted() != 0) {
-            throw new BizException(ErrorCode.TOKEN_INVALID, HttpStatus.UNAUTHORIZED, "token 无效或已过期");
+            throw new TokenInvalidException(AuthMessageConstant.TOKEN_INVALID);
         }
         if (!passwordEncoder.matches(oldPassword, student.getPasswordHash())) {
-            throw new BizException(ErrorCode.OLD_PASSWORD_ERROR, HttpStatus.BAD_REQUEST, "原密码错误",
-                    List.of(new R.FieldErrorItem("old_password", "原密码错误")));
+            throw new OldPasswordException(AuthMessageConstant.OLD_PASSWORD_ERROR, List.of(new R.FieldErrorItem("old_password", AuthMessageConstant.FIELD_OLD_PASSWORD)));
         }
         student.setPasswordHash(passwordEncoder.encode(newPassword));
         studentMapper.updateById(student);

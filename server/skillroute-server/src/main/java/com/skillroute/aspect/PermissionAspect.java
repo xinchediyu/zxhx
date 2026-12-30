@@ -1,15 +1,15 @@
 package com.skillroute.aspect;
 
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.redis.AdminContextCacheManager;
 import com.skillroute.context.AuthUser;
 import com.skillroute.context.UserContext;
 import com.skillroute.annotation.RequirePermission;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.exception.NoPermissionException;
+import com.skillroute.exception.NotLoginException;
 
 /**
  * 按钮级 RBAC 切面（04 §2.6，X2）：
@@ -30,18 +30,18 @@ public class PermissionAspect {
      * 校验 @RequirePermission 声明的权限码（经 AdminContextCacheManager 缓存读取）。
      *
      * @param requirePermission 方法上的权限注解（如 user:create）
-     * @throws BizException 未登录 401 code=10001；无权限 403 code=40001
+     * @throws BaseException 未登录 401 code=10001；无权限 403 code=40001
      */
     @Before("@annotation(requirePermission)")
     public void checkPermission(RequirePermission requirePermission) {
         AuthUser user = UserContext.get();
         if (user == null) {
-            throw new BizException(ErrorCode.NOT_LOGIN, HttpStatus.UNAUTHORIZED, "未登录");
+            throw new NotLoginException(AuthMessageConstant.NOT_LOGIN);
         }
         boolean hasPermission = adminContextCache.get(user.userId())
                 .permissionCodes().contains(requirePermission.value());
         if (!hasPermission) {
-            throw new BizException(ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN, "无接口权限");
+            throw new NoPermissionException(AuthMessageConstant.NO_PERMISSION);
         }
     }
 }

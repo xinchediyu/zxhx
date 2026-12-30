@@ -2,14 +2,13 @@ package com.skillroute.redis;
 
 import com.skillroute.constant.RedisConstant;
 
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.exception.AccountLockedException;
 
 /**
  * 登录失败锁定（04 §2.6，X2）：双端同规则——连错 5 次锁 5 分钟（423 10004），成功清零。
@@ -35,8 +34,7 @@ public class LoginLockManager {
         Long ttl = redis.getExpire(lockKey);
         if (ttl != null && ttl > 0) {
             long minutes = (ttl + 59) / 60; // 向上取整，至少提示 1 分钟
-            throw new BizException(ErrorCode.ACCOUNT_LOCKED, HttpStatus.LOCKED,
-                    "账号已锁定，请 " + minutes + " 分钟后重试");
+            throw new AccountLockedException(String.format(AuthMessageConstant.ACCOUNT_LOCKED, minutes));
         }
     }
 

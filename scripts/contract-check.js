@@ -17,14 +17,17 @@ const DOC = fs.readFileSync(path.join(ROOT, 'docs/design/04.API接口设计.md')
 const CTRL_DIR = path.join(ROOT, 'server/skillroute-server/src/main/java/com/skillroute/controller');
 
 // 本批覆盖的接口编号（阶段 2 批 1：A1 注册改密 + B12 用户/角色/菜单 01~19；
-// B-B12-20~25 日志/设置不属本批。批次推进时在此追加，如 B-B3、C-A4）
-const BATCH_PREFIXES = ['C-A1-01', 'C-A1-02', 'C-A1-03', 'C-A1-04', 'C-A1-07', 'B-B12-0', 'B-B12-1'];
+// 批 2：C-A2-01 首页 + C-A3 路线课程 + B-B1 内容管理 + B-B2 B 站课程库；
+// B-B12-20~25 日志/设置、C-A2-02/03（P1 归批 6）不属本批。批次推进时在此追加）
+const BATCH_PREFIXES = ['C-A1-01', 'C-A1-02', 'C-A1-03', 'C-A1-04', 'C-A1-07',
+  'B-B12-0', 'B-B12-1', 'C-A2-01', 'C-A3-', 'B-B1-', 'B-B2-'];
 
 // ---------- 1. 解析契约接口块头 ----------
 // 形如：**C-A1-01 注册** `POST /api/student/auth/register`｜匿名（IP+账号频控）｜P0｜FR-AUTH-01
 //       **B-B12-06 用户新增** `POST /api/admin/users`｜`user:create`｜P0｜BR-SYS-01
+//       **B-B2-05 批量导入预检** `POST .../import/preview`（multipart）｜`bili:add`｜P0（反引号后可有中缀说明）
 const contract = new Map();
-const headerRe = /\*\*([CB]-[A-Z0-9-]+)\s[^*]*\*\*\s*`(GET|POST|PUT|DELETE|PATCH)\s+([^`]+)`｜([^｜\n]*)/g;
+const headerRe = /\*\*([CB]-[A-Z0-9-]+)\s[^*]*\*\*\s*`(GET|POST|PUT|DELETE|PATCH)\s+([^`]+)`[^｜\n]*｜([^｜\n]*)/g;
 let m;
 while ((m = headerRe.exec(DOC)) !== null) {
   const [, id, method, rawPath, permBlock] = m;

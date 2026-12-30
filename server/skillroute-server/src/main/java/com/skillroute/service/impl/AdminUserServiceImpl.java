@@ -2,8 +2,6 @@ package com.skillroute.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.skillroute.exception.BizException;
-import com.skillroute.constant.ErrorCode;
 import com.skillroute.result.R;
 import com.skillroute.domain.entity.SysRole;
 import com.skillroute.domain.entity.SysUser;
@@ -18,7 +16,6 @@ import com.skillroute.context.AuthUser;
 import com.skillroute.security.JwtService;
 import com.skillroute.service.AdminUserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +29,12 @@ import com.skillroute.domain.dto.UpdateUserDto;
 import com.skillroute.result.PageResult;
 import com.skillroute.domain.vo.AdminUserVo;
 import com.skillroute.domain.vo.RoleRefVo;
+import com.skillroute.constant.AuthMessageConstant;
+import com.skillroute.constant.MessageConstant;
+import com.skillroute.exception.DuplicateException;
+import com.skillroute.exception.ResourceNotFoundException;
+import com.skillroute.exception.StateNotAllowedException;
+import com.skillroute.exception.ValidationException;
 
 /**
  * B12 用户管理（B-B12-05~10，BR-SYS-01）：
@@ -68,7 +71,8 @@ public class AdminUserServiceImpl implements AdminUserService {
     public PageResult<AdminUserVo> list(String keyword, String status,
                                                                long page, long pageSize) {
         QueryWrapper<SysUser> wrapper = new QueryWrapper<SysUser>()
-                .orderByDesc("create_time");
+                // 用户列表展示「最后登录」列，按其倒序（未登录过的 NULL 排末尾）
+                .orderByDesc("last_login_at");
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like("username", keyword).or().like("nickname", keyword));
         }
@@ -97,7 +101,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         long taken = sysUserMapper.selectCount(new QueryWrapper<SysUser>()
                 .eq("username", request.getUsername()));
         if (taken > 0) {
-            throw new BizException(ErrorCode.DUPLICATE, HttpStatus.CONFLICT, "用户名已被占用");
+            throw new DuplicateException(AuthMessageConstant.USERNAME_TAKEN);
         }
         List<SysRole> roles = requireRoles(request.getRoleIds());
 
@@ -169,11 +173,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         requireConfirm(confirm);
         SysUser user = requireUser(id);
         if (user.getId().equals(operator.userId())) {
-            throw new BizException(ErrorCode.STATE_NOT_ALLOWED, HttpStatus.CONFLICT, "不允许删除自己的账号");
+            throw new StateNotAllowedException(AuthMessageConstant.DELETE_SELF_FORBIDDEN);
         }
         if (hasSuperAdminRole(user.getId())) {
-            throw new BizException(ErrorCode.STATE_NOT_ALLOWED, HttpStatus.CONFLICT,
-                    "不允许删除超级管理员账号");
+            throw new StateNotAllowedException(AuthMessageConstant.DELETE_SUPER_ADMIN_FORBIDDEN);
         }
         user.setDeleted(1);
         sysUserMapper.updateById(user);
@@ -199,10 +202,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
         SysUser user = sysUserMapper.selectById(id);
         if (user == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "资源不存在或不可见");
+            throw new ResourceNotFoundException(MessageConstant.RESOURCE_NOT_FOUND);
         }
         if (user.getDeleted() == null || user.getDeleted() == 0) {
-            throw new BizException(ErrorCode.STATE_NOT_ALLOWED, HttpStatus.CONFLICT, "该用户未处于删除状态");
+            throw new StateNotAllowedException(AuthMessageConstant.USER_NOT_DELETED_STATE);
         }
         user.setDeleted(0);
         sysUserMapper.updateById(user);
@@ -244,7 +247,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     private SysUser requireUser(Long id) {
         SysUser user = sysUserMapper.selectById(id);
         if (user == null || (user.getDeleted() != null && user.getDeleted() != 0)) {
-            throw new BizException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "资源不存在或不可见");
+            throw new ResourceNotFoundException(MessageConstant.RESOURCE_NOT_FOUND);
         }
         return user;
     }
@@ -255,8 +258,7 @@ public class AdminUserServiceImpl implements AdminUserService {
      */
     private void requireConfirm(String confirm) {
         if (!"true".equalsIgnoreCase(confirm)) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("confirm", "须二次确认后执行")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("confirm", MessageConstant.CONFIRM_REQUIRED)));
         }
     }
 
@@ -268,14 +270,12 @@ public class AdminUserServiceImpl implements AdminUserService {
      */
     private List<SysRole> requireRoles(List<Long> roleIds) {
         if (roleIds == null || roleIds.isEmpty()) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("role_ids", "至少指定一个角色")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("role_ids", AuthMessageConstant.FIELD_ROLE_IDS_REQUIRED)));
         }
         List<SysRole> roles = sysRoleMapper.selectList(new QueryWrapper<SysRole>()
                 .in("id", roleIds).eq("deleted", 0));
         if (roles.size() != roleIds.stream().distinct().count()) {
-            throw new BizException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "参数校验失败",
-                    List.of(new R.FieldErrorItem("role_ids", "角色不存在")));
+            throw new ValidationException(MessageConstant.PARAM_INVALID, List.of(new R.FieldErrorItem("role_ids", AuthMessageConstant.FIELD_ROLE_NOT_FOUND)));
         }
         return roles;
     }

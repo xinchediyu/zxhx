@@ -15,6 +15,25 @@
       <div>首次登录提示修改密码；重置密码统一为 <b>123456</b>。</div>
     </div>
 
+    <!-- 统计卡（B-B12-05 三个轻请求取 total，pageSize=1 不拉列表） -->
+    <div class="stat-grid mb-16">
+      <div class="card stat-card chart-card">
+        <div class="stat-label">用户总数</div>
+        <div class="stat-value num">{{ stats.total }}</div>
+        <div class="stat-foot">全部后台系统用户</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">正常</div>
+        <div class="stat-value num cyan">{{ stats.active }}</div>
+        <div class="stat-foot">可正常登录后台</div>
+      </div>
+      <div class="card stat-card chart-card">
+        <div class="stat-label">已禁用</div>
+        <div class="stat-value num red">{{ stats.disabled }}</div>
+        <div class="stat-foot">禁用后无法登录</div>
+      </div>
+    </div>
+
     <!-- 筛选（契约 B-B12-05：keyword/status；变更后页码重置第 1 页） -->
     <div class="card card-pad mb-16">
       <div class="filter-bar">
@@ -107,17 +126,22 @@
       description="没有匹配的用户——调整筛选条件，或点击右上角「新建用户」添加后台账号"
     />
 
-    <!-- 分页（04 §2.3：page 从 1 起，默认 10） -->
-    <div v-if="total > pageSize" class="pagination">
-      <button class="page-btn" :disabled="page <= 1" @click="goto(page - 1)">上一页</button>
-      <button
-        v-for="p in pageList"
-        :key="p"
-        class="page-btn"
-        :class="{ active: p === page }"
-        @click="goto(p)"
-      >{{ p }}</button>
-      <button class="page-btn" :disabled="page >= pageCount" @click="goto(page + 1)">下一页</button>
+    <!-- 分页（EP 完整分页，服务端分页接通：翻页/改每页条数真实请求） -->
+    <el-pagination
+      v-if="total > 0"
+      v-model:current-page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :page-sizes="[10, 20, 30, 50]"
+      layout="total, sizes, prev, pager, next, jumper"
+      @current-change="load"
+      @size-change="onSizeChange"
+    />
+
+    <!-- 页脚注记（对齐原型） -->
+    <div class="foot-note">
+      <span>智学航线 SkillRoute AI · 管理后台</span>
+      <span>需求口径：BR-SYS-01 用户管理</span>
     </div>
 
     <!-- 新建 / 编辑弹窗 -->
@@ -165,7 +189,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   listUsers,
@@ -191,23 +215,15 @@ const ROLE_BADGE = {
 const rows = ref([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 10
+const pageSize = ref(10)
 const filters = reactive({ keyword: '', status: '' })
 const roleOptions = ref([])
+const stats = reactive({ total: 0, active: 0, disabled: 0 })
 
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editing = ref(null)
 const form = reactive({ username: '', nickname: '', roleIds: [] })
-
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
-const pageList = computed(() => {
-  const list = []
-  const start = Math.max(1, page.value - 2)
-  const end = Math.min(pageCount.value, start + 4)
-  for (let i = start; i <= end; i++) list.push(i)
-  return list
-})
 
 function hasPerm(code) {
   return store.permissionCodes.includes(code)
@@ -218,10 +234,27 @@ async function load() {
     keyword: filters.keyword || undefined,
     status: filters.status || undefined,
     page: page.value,
-    pageSize,
+    pageSize: pageSize.value,
   })
   rows.value = data.list
-  total.value = data.total
+  // 契约 Long→String（精度安全）；el-pagination total 需 Number
+  total.value = Number(data.total)
+}
+
+/** 统计卡：三个轻请求只取 total（pageSize=1 不拉列表数据） */
+async function loadStats() {
+  try {
+    const [all, active, disabled] = await Promise.all([
+      listUsers({ page: 1, pageSize: 1 }),
+      listUsers({ status: 'active', page: 1, pageSize: 1 }),
+      listUsers({ status: 'disabled', page: 1, pageSize: 1 }),
+    ])
+    stats.total = all.total
+    stats.active = active.total
+    stats.disabled = disabled.total
+  } catch {
+    /* 统计失败不阻塞列表 */
+  }
 }
 
 function reload() {
@@ -229,8 +262,9 @@ function reload() {
   load()
 }
 
-function goto(p) {
-  page.value = p
+/** 每页条数变化：回第 1 页再请求（EP size-change 时机 page 已同步） */
+function onSizeChange() {
+  page.value = 1
   load()
 }
 
@@ -245,15 +279,26 @@ function formatTime(value) {
   return value.replace('T', ' ').slice(0, 16)
 }
 
-function openCreate() {
+/** 零缓存规定（2026-12-26）：角色选项打开弹框时实时拉取，不挂在页面挂载期 */
+async function loadRoleOptions() {
+  try {
+    roleOptions.value = await listRoles()
+  } catch {
+    roleOptions.value = []
+  }
+}
+
+async function openCreate() {
   editing.value = null
+  await loadRoleOptions()
   dialogVisible.value = true
 }
 
-function openEdit(user) {
+async function openEdit(user) {
   editing.value = user
   form.username = user.username
   form.nickname = user.nickname
+  await loadRoleOptions()
   form.roleIds = (user.roles || []).map((r) => {
     const opt = roleOptions.value.find((o) => o.role_code === r.role_code)
     return opt?.id
@@ -291,6 +336,7 @@ async function onSubmit() {
     }
     dialogVisible.value = false
     load()
+    loadStats()
   } catch (err) {
     ElMessage.error(err.message || '保存失败')
   } finally {
@@ -315,6 +361,7 @@ async function onToggle(user) {
     await updateUser(user.id, { status: disabling ? 'disabled' : 'active' })
     ElMessage.success(disabling ? '用户已禁用' : '用户已启用')
     load()
+    loadStats()
   } catch (err) {
     ElMessage.error(err.message || '操作失败')
   }
@@ -334,6 +381,7 @@ async function onDelete(user) {
     await deleteUser(user.id, 'true')
     ElMessage.success('已删除：该用户不可登录，操作已留痕')
     load()
+    loadStats()
   } catch (err) {
     ElMessage.error(err.message || '删除失败')
   }
@@ -344,6 +392,7 @@ async function onRestore(user) {
     await restoreUser(user.id, `restore-${user.id}-${Date.now()}`)
     ElMessage.success('用户已恢复，可正常登录')
     load()
+    loadStats()
   } catch (err) {
     ElMessage.error(err.message || '恢复失败')
   }
@@ -369,11 +418,8 @@ async function onReset(user) {
 
 onMounted(async () => {
   load()
-  try {
-    roleOptions.value = await listRoles()
-  } catch {
-    roleOptions.value = []
-  }
+  loadStats()
+  // 角色选项不在挂载期缓存，打开新增/编辑弹框时实时拉取（零缓存规定 2026-12-26）
 })
 </script>
 

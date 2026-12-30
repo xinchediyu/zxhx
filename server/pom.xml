@@ -31,6 +31,7 @@
     <knife4j.version>4.5.0</knife4j.version>
     <jjwt.version>0.12.6</jjwt.version>
     <swagger-annotations.version>2.2.19</swagger-annotations.version>
+    <poi.version>5.2.5</poi.version>
   </properties>
 
   <dependencyManagement>
