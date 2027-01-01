@@ -15,42 +15,42 @@
 -- 申诉工单（2）
 -- ----------------------------
 INSERT INTO appeal (id, student_id, source_type, source_id, question_id, original_score, appeal_reason, status, review_result, final_score, review_reason, reviewer_id, reviewed_at, deleted, create_time, update_time) VALUES
-(1, 101, 'interview', 19, 44, 5.5, '第 4 题我完整说明了并发容器的分段锁与弱一致性迭代，判 5.5 偏低，申请复核。', 'reviewed', 'rescored', 6.5, '复核确认要点覆盖过半（分段锁、弱一致迭代器），原判 5.5 低于应得，改判 6.5 并联动重算面试报告。', 3, '2026-12-05 06:30:00.000', 0, '2026-12-04 09:20:00.000', '2026-12-05 06:30:00.000'),
-(2, 101, 'practice', 13, 16, 2.0, '简答题第 16 题我答了两类原因和排查方向，感觉给分偏低，希望人工再看一下。', 'pending', NULL, NULL, NULL, NULL, NULL, 0, '2026-12-09 03:10:00.000', '2026-12-09 03:10:00.000');
+(1, 101, 'interview', 19, 44, 5.5, '第 4 题我完整说明了并发容器的分段锁与弱一致性迭代，判 5.5 偏低，申请复核。',2,2, 6.5, '复核确认要点覆盖过半（分段锁、弱一致迭代器），原判 5.5 低于应得，改判 6.5 并联动重算面试报告。', 3, '2026-12-05 06:30:00.000', 0, '2026-12-04 09:20:00.000', '2026-12-05 06:30:00.000'),
+(2, 101, 'practice', 13, 16, 2.0, '简答题第 16 题我答了两类原因和排查方向，感觉给分偏低，希望人工再看一下。',1, NULL, NULL, NULL, NULL, NULL, 0, '2026-12-09 03:10:00.000', '2026-12-09 03:10:00.000');
 
 -- ----------------------------
 -- 操作日志（12；只读留痕）
 -- ----------------------------
 INSERT INTO sys_oper_log (id, module, action, method, url, request_params, operator_type, operator_id, operator_name, ip, duration_ms, exec_status, error_msg, create_time) VALUES
-(1,  'content',    'create',  'POST', '/api/admin/routes',                  '{"routeName":"Java 开发"}',                        'admin', 2, '运营专员',   '10.20.1.15', 85,    'success', NULL, '2026-11-15 02:10:00.000'),
-(2,  'question',   'create',  'POST', '/api/admin/questions',               '{"title":"HashMap 扩容机制","type":"short_answer"}', 'admin', 2, '运营专员',   '10.20.1.15', 120,   'success', NULL, '2026-11-18 02:20:00.000'),
-(3,  'content',    'update',  'PUT',  '/api/admin/courses/3',               '{"courseName":"RAG 检索增强实战"}',                'admin', 2, '运营专员',   '10.20.1.15', 60,    'success', NULL, '2026-11-19 06:00:00.000'),
-(4,  'question',   'publish', 'PUT',  '/api/admin/questions/24/publish',    '{}',                                             'admin', 3, '审核员',     '10.20.1.20', 45,    'success', NULL, '2026-11-21 05:30:00.000'),
-(5,  'interview',  'publish', 'PUT',  '/api/admin/interview-templates/1/publish', '{}',                                      'admin', 2, '运营专员',   '10.20.1.15', 70,    'success', NULL, '2026-11-24 03:30:00.000'),
-(6,  'interview',  'create',  'POST', '/api/admin/interview-templates',     '{"templateName":"Agent 开发 · 工程落地深挖"}',     'admin', 4, '导师',       '10.20.1.30', 150,   'success', NULL, '2026-11-27 02:20:00.000'),
-(7,  'student',    'reset',   'POST', '/api/admin/students/102/password',   '{"action":"reset"}',                             'admin', 1, '超级管理员', '10.20.1.10', 40,    'success', NULL, '2026-12-02 08:10:00.000'),
-(8,  'appeal',     'review',  'PUT',  '/api/admin/appeals/1',               '{"reviewResult":"rescored","finalScore":6.5}',   'admin', 3, '审核员',     '10.20.1.20', 220,   'success', NULL, '2026-12-05 06:30:00.000'),
-(9,  'question',   'update',  'PUT',  '/api/admin/questions/20/versions',   '{"action":"submit_v2"}',                         'admin', 2, '运营专员',   '10.20.1.15', 95,    'success', NULL, '2026-12-06 03:00:00.000'),
-(10, 'question',   'audit',   'PUT',  '/api/admin/question-versions/50/audit', '{"result":"rejected"}',                       'admin', 3, '审核员',     '10.20.1.20', 130,   'success', NULL, '2026-12-07 06:00:00.000'),
-(11, 'system',     'update',  'PUT',  '/api/admin/ai-config/grading',       '{"promptVersionId":2}',                          'admin', 1, '超级管理员', '10.20.1.10', 55,    'success', NULL, '2026-12-08 02:00:00.000'),
-(12, 'system',     'export',  'GET',  '/api/admin/students/101/report/export', '{"reportId":2}',                             'admin', 4, '导师',       '10.20.1.30', 30050, 'failure', '导出超时：报表生成超过 30s 限制', '2026-12-09 07:00:00.000');
+(1,  'content',    'create',  'POST', '/api/admin/routes',                  '{"routeName":"Java 开发"}',                        'admin', 2, '运营专员',   '10.20.1.15', 85,1, NULL, '2026-11-15 02:10:00.000'),
+(2,  'question',   'create',  'POST', '/api/admin/questions',               '{"title":"HashMap 扩容机制","type":"short_answer"}', 'admin', 2, '运营专员',   '10.20.1.15', 120,1, NULL, '2026-11-18 02:20:00.000'),
+(3,  'content',    'update',  'PUT',  '/api/admin/courses/3',               '{"courseName":"RAG 检索增强实战"}',                'admin', 2, '运营专员',   '10.20.1.15', 60,1, NULL, '2026-11-19 06:00:00.000'),
+(4,  'question',   'publish', 'PUT',  '/api/admin/questions/24/publish',    '{}',                                             'admin', 3, '审核员',     '10.20.1.20', 45,1, NULL, '2026-11-21 05:30:00.000'),
+(5,  'interview',  'publish', 'PUT',  '/api/admin/interview-templates/1/publish', '{}',                                      'admin', 2, '运营专员',   '10.20.1.15', 70,1, NULL, '2026-11-24 03:30:00.000'),
+(6,  'interview',  'create',  'POST', '/api/admin/interview-templates',     '{"templateName":"Agent 开发 · 工程落地深挖"}',     'admin', 4, '导师',       '10.20.1.30', 150,1, NULL, '2026-11-27 02:20:00.000'),
+(7,  'student',    'reset',   'POST', '/api/admin/students/102/password',   '{"action":"reset"}',                             'admin', 1, '超级管理员', '10.20.1.10', 40,1, NULL, '2026-12-02 08:10:00.000'),
+(8,  'appeal',     'review',  'PUT',  '/api/admin/appeals/1',               '{"reviewResult":"rescored","finalScore":6.5}',   'admin', 3, '审核员',     '10.20.1.20', 220,1, NULL, '2026-12-05 06:30:00.000'),
+(9,  'question',   'update',  'PUT',  '/api/admin/questions/20/versions',   '{"action":"submit_v2"}',                         'admin', 2, '运营专员',   '10.20.1.15', 95,1, NULL, '2026-12-06 03:00:00.000'),
+(10, 'question',   'audit',   'PUT',  '/api/admin/question-versions/50/audit', '{"result":"rejected"}',                       'admin', 3, '审核员',     '10.20.1.20', 130,1, NULL, '2026-12-07 06:00:00.000'),
+(11, 'system',     'update',  'PUT',  '/api/admin/ai-config/grading',       '{"promptVersionId":2}',                          'admin', 1, '超级管理员', '10.20.1.10', 55,1, NULL, '2026-12-08 02:00:00.000'),
+(12, 'system',     'export',  'GET',  '/api/admin/students/101/report/export', '{"reportId":2}',                             'admin', 4, '导师',       '10.20.1.30', 30050,2, '导出超时：报表生成超过 30s 限制', '2026-12-09 07:00:00.000');
 
 -- ----------------------------
 -- AI 调用日志（12；覆盖 success/timeout/rejected/mock/failure 五种结果）
 -- ----------------------------
 INSERT INTO ai_call_log (id, function_code, action, model_name, prompt_version_id, duration_ms, result, retry_count, operator_type, operator_id, operator_name, related_type, related_id, error_msg, create_time) VALUES
-(1,  'grading',        '判分',     'qwen-max', 1, 1180,  'success',  0, 'student', 101,  'stu_demo', 'answer',            4,  NULL, '2026-11-22 02:06:35.000'),
-(2,  'grading',        '判分',     'qwen-max', 1, 10000, 'timeout',  1, 'student', 101,  'stu_demo', 'answer',            12, '两次调用均超 10s 阈值，降级按评分要点兜底判分', '2026-11-26 02:03:10.000'),
-(3,  'interview_chat', '提问',     'qwen-max', 3, 1450,  'success',  0, 'student', 101,  'stu_demo', 'interview_session', 1,  NULL, '2026-11-23 11:40:10.000'),
-(4,  'interview_chat', '追问',     'qwen-max', 3, 1320,  'success',  0, 'student', 101,  'stu_demo', 'interview_session', 1,  NULL, '2026-11-23 11:47:25.000'),
-(5,  'grading',        '判分',     'qwen-max', 2, 10200, 'success',  1, 'student', 101,  'stu_demo', 'answer',            13, '首次调用超时，自动重试 1 次后成功', '2026-11-26 02:05:10.000'),
-(6,  'interview_chat', '提问',     'qwen-max', 3, 1290,  'success',  0, 'student', 101,  'stu_demo', 'interview_session', 2,  NULL, '2026-11-26 12:15:20.000'),
-(7,  'interview_chat', '追问',     'qwen-max', 3, 800,   'rejected', 0, 'student', 101,  'stu_demo', 'interview_session', 2,  '检测到提示词注入特征（诱导忽略系统指令），拒绝执行并留痕', '2026-11-26 12:33:40.000'),
-(8,  'report_gen',     '生成报告', 'qwen-max', 4, 5600,  'success',  0, 'system',  NULL, 'system',   'report',            2,  NULL, '2026-11-26 12:48:02.000'),
-(9,  'recommendation', '推荐',     'qwen-max', 5, 2100,  'success',  0, 'system',  NULL, 'system',   'report',            2,  NULL, '2026-11-26 12:48:10.000'),
-(10, 'report_gen',     '生成报告', 'qwen-max', 4, 2150,  'success',  0, 'system',  NULL, 'system',   'report',            1,  NULL, '2026-11-23 11:58:35.000'),
-(11, 'report_gen',     '生成报告', 'qwen-max', 4, 180,   'mock',     0, 'system',  NULL, 'system',   'report',            3,  '模型网关限流，Mock 降级生成报告骨架', '2026-11-20 13:18:05.000'),
-(12, 'grading',        '判分',     'qwen-max', 2, 10000, 'failure',  1, 'student', 101,  'stu_demo', 'answer',            15, '模型返回 429 限流，重试 1 次后仍失败，按评分要点兜底判分', '2026-11-26 02:12:15.000');
+(1,  'grading',        '判分',     'qwen-max', 1, 1180,1,  0, 'student', 101,  'stu_demo', 'answer',            4,  NULL, '2026-11-22 02:06:35.000'),
+(2,  'grading',        '判分',     'qwen-max', 1, 10000,3,  1, 'student', 101,  'stu_demo', 'answer',            12, '两次调用均超 10s 阈值，降级按评分要点兜底判分', '2026-11-26 02:03:10.000'),
+(3,  'interview_chat', '提问',     'qwen-max', 3, 1450,1,  0, 'student', 101,  'stu_demo', 'interview_session', 1,  NULL, '2026-11-23 11:40:10.000'),
+(4,  'interview_chat', '追问',     'qwen-max', 3, 1320,1,  0, 'student', 101,  'stu_demo', 'interview_session', 1,  NULL, '2026-11-23 11:47:25.000'),
+(5,  'grading',        '判分',     'qwen-max', 2, 10200,1,  1, 'student', 101,  'stu_demo', 'answer',            13, '首次调用超时，自动重试 1 次后成功', '2026-11-26 02:05:10.000'),
+(6,  'interview_chat', '提问',     'qwen-max', 3, 1290,1,  0, 'student', 101,  'stu_demo', 'interview_session', 2,  NULL, '2026-11-26 12:15:20.000'),
+(7,  'interview_chat', '追问',     'qwen-max', 3, 800,4, 0, 'student', 101,  'stu_demo', 'interview_session', 2,  '检测到提示词注入特征（诱导忽略系统指令），拒绝执行并留痕', '2026-11-26 12:33:40.000'),
+(8,  'report_gen',     '生成报告', 'qwen-max', 4, 5600,1,  0, 'system',  NULL, 'system',   'report',            2,  NULL, '2026-11-26 12:48:02.000'),
+(9,  'recommendation', '推荐',     'qwen-max', 5, 2100,1,  0, 'system',  NULL, 'system',   'report',            2,  NULL, '2026-11-26 12:48:10.000'),
+(10, 'report_gen',     '生成报告', 'qwen-max', 4, 2150,1,  0, 'system',  NULL, 'system',   'report',            1,  NULL, '2026-11-23 11:58:35.000'),
+(11, 'report_gen',     '生成报告', 'qwen-max', 4, 180,5,     0, 'system',  NULL, 'system',   'report',            3,  '模型网关限流，Mock 降级生成报告骨架', '2026-11-20 13:18:05.000'),
+(12, 'grading',        '判分',     'qwen-max', 2, 10000,2,  1, 'student', 101,  'stu_demo', 'answer',            15, '模型返回 429 限流，重试 1 次后仍失败，按评分要点兜底判分', '2026-11-26 02:12:15.000');
 
 -- ----------------------------
 -- 行为埋点流水（24；时间对齐演示时间线，知识点标签为 JSON 数组）

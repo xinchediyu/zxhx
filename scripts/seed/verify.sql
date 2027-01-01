@@ -198,6 +198,6 @@ SELECT 'appeal_rescored_link',
        (SELECT COUNT(*) FROM appeal ap
         JOIN interview_question iq ON iq.id=ap.source_id AND ap.source_type='interview'
         JOIN interview_report r ON r.session_id=iq.session_id
-        WHERE ap.review_result='rescored' AND r.is_rescored<>1) UNION ALL
+        WHERE ap.review_result=2 AND r.is_rescored<>1) UNION ALL
 SELECT 'wq_mastered_streak',
-       (SELECT COUNT(*) FROM wrong_question WHERE mastery_status='mastered' AND correct_streak<3);
+       (SELECT COUNT(*) FROM wrong_question WHERE mastery_status=2 AND correct_streak<3);
