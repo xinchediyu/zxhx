@@ -30,7 +30,7 @@ def run():
         page.wait_for_load_state("networkidle")
         inputs = page.locator("input")
         inputs.nth(0).fill("admin")
-        inputs.nth(1).fill("123456")
+        inputs.nth(1).fill("1234567")
         page.locator("button[type=submit], button:has-text('登录')").first.click()
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(800)

@@ -10,9 +10,13 @@ const adminHttp = axios.create({
   timeout: 15000,
 })
 
+/** 匿名认证接口：永不携带 Authorization（同学员端，防过期旧 token 顶掉首次登录，2027-01-01） */
+const ANONYMOUS_AUTH_PATHS = ['/admin/auth/login']
+
 adminHttp.interceptors.request.use((config) => {
   const token = getAdminToken()
-  if (token) {
+  const isAnonymousAuth = ANONYMOUS_AUTH_PATHS.some((p) => (config.url || '').startsWith(p))
+  if (token && !isAnonymousAuth) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config

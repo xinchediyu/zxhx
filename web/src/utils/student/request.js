@@ -10,9 +10,20 @@ const studentHttp = axios.create({
   timeout: 15000,
 })
 
+/** 匿名认证接口（04 §2.6 放行清单中的登录/注册/找回密码）：永不携带 Authorization ——
+ * 存储中的过期/失效旧 token 若附带在登录请求上，会被后端过滤器验签拒绝（401 10002），
+ * 导致「首次点登录报 token 无效、再点才成功」（2027-01-01 修复） */
+const ANONYMOUS_AUTH_PATHS = [
+  '/student/auth/login',
+  '/student/auth/register',
+  '/student/auth/password/code',
+  '/student/auth/password/reset',
+]
+
 studentHttp.interceptors.request.use((config) => {
   const token = getStudentToken()
-  if (token) {
+  const isAnonymousAuth = ANONYMOUS_AUTH_PATHS.some((p) => (config.url || '').startsWith(p))
+  if (token && !isAnonymousAuth) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
