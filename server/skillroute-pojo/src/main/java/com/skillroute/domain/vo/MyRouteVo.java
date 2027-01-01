@@ -36,13 +36,7 @@ public class MyRouteVo {
     @Schema(description = "学习进度（失效隐藏课程不计分母）")
     private Progress progress;
 
-    /**
-     * 路线摘要
-     *
-     * @param id 路线 ID
-     * @param routeName 路线名称
-     * @param coverUrl 路线封面
-     */
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -56,13 +50,7 @@ public class MyRouteVo {
         private String coverUrl;
     }
 
-    /**
-     * 进度统计
-     *
-     * @param completedCount 已学完课程数
-     * @param totalCount 可见课程总数（失效隐藏不计）
-     * @param rate 完成率（0~1，保留两位小数）
-     */
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

@@ -28,6 +28,12 @@ public class StudentStageVo {
     /** 排序号 */
     @Schema(description = "排序号")
     private Integer sortOrder;
+    /** 所属学科 ID */
+    @Schema(description = "所属学科 ID")
+    private Long subjectId;
+    /** 所属学科名称（阶段头展示，2026-12-30） */
+    @Schema(description = "所属学科名称")
+    private String subjectName;
     /** 阶段下可见课程（published 且视频正常，失效隐藏 FR-ROUTE-06） */
     @Schema(description = "阶段下可见课程（published 且视频正常）")
     private List<StudentCourseVo> courses;

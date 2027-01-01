@@ -22,6 +22,13 @@ spring:
     # 全新空库不受影响，仍从 V1 起跑。种子数据不入迁移链（02 §5 要点 8）
     baseline-on-migrate: true
 
+  servlet:
+    multipart:
+      # 头像上传 C-A1-06 契约 ≤2MB：容器限制须略大于业务上限（默认 1MB 会把 2MB 内文件
+      # 在进代码前就拒掉变成 500），设 3MB 放行到代码层做精确 20002 校验
+      max-file-size: 3MB
+      max-request-size: 4MB
+
   data:
     redis:
       host: "${REDIS_HOST:<your_vm_ip>}"

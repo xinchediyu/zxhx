@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
@@ -83,6 +84,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<R<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(R.fail(ErrorCode.VALIDATION_ERROR, "请求方法不支持"));
+    }
+
+    /** 上传超出容器大小限制（>3MB）：400 / 20002 指向 file（契约 C-A1-06：大小不符 20002，不能落 500） */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<R<Void>> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        R.FieldErrorItem item = new R.FieldErrorItem("file", "文件大小超出限制");
+        return ResponseEntity.badRequest()
+                .body(R.fail(ErrorCode.FILE_INVALID, "文件大小超出限制", List.of(item)));
     }
 
     /** 兜底：500 / 50001，记录日志但不外泄细节（api-rules 5.3） */

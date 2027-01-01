@@ -32,6 +32,7 @@ import com.skillroute.domain.vo.StudentRouteDetailVo;
 import com.skillroute.domain.vo.StudentRouteVo;
 import com.skillroute.domain.vo.StudentStageVo;
 import com.skillroute.domain.vo.StudentVideoVo;
+import com.skillroute.domain.entity.Subject;
 import com.skillroute.mapper.BilibiliVideoMapper;
 import com.skillroute.mapper.CourseKnowledgeRelMapper;
 import com.skillroute.mapper.CourseMapper;
@@ -41,6 +42,7 @@ import com.skillroute.mapper.RouteMapper;
 import com.skillroute.mapper.RouteStageMapper;
 import com.skillroute.mapper.StageMapper;
 import com.skillroute.mapper.StudentRouteRelMapper;
+import com.skillroute.mapper.SubjectMapper;
 import com.skillroute.mapper.UserBehaviorLogMapper;
 import com.skillroute.result.PageResult;
 import com.skillroute.service.StudentRouteService;
@@ -74,6 +76,7 @@ public class StudentRouteServiceImpl implements StudentRouteService {
     private final RouteMapper routeMapper;
     private final RouteStageMapper routeStageMapper;
     private final StageMapper stageMapper;
+    private final SubjectMapper subjectMapper;
     private final CourseMapper courseMapper;
     private final BilibiliVideoMapper bilibiliVideoMapper;
     private final KnowledgePointMapper knowledgePointMapper;
@@ -141,7 +144,9 @@ public class StudentRouteServiceImpl implements StudentRouteService {
                 .eq("route_id", id).orderByAsc("sort_order"));
         Map<Long, Integer> sortOrderOf = refs.stream().collect(Collectors.toMap(
                 RouteStage::getStageId, RouteStage::getSortOrder, (a, b) -> a));
-        Map<Long, Stage> stages = stageMapper.selectList(new QueryWrapper<Stage>()
+        // 空集合守卫：路线未编排阶段时跳过查询（MP 空 in 会生成 IN () 非法 SQL）
+        Map<Long, Stage> stages = refs.isEmpty() ? Map.of()
+                : stageMapper.selectList(new QueryWrapper<Stage>()
                         .in("id", refs.stream().map(RouteStage::getStageId).toList())
                         .eq("status", ContentStatus.PUBLISHED).eq("deleted", 0))
                 .stream().collect(Collectors.toMap(Stage::getId, s -> s));
@@ -150,6 +155,15 @@ public class StudentRouteServiceImpl implements StudentRouteService {
         if (!stages.isEmpty()) {
             List<Long> stageIds = stages.keySet().stream().sorted(
                     Comparator.comparingInt(sortOrderOf::get)).toList();
+            // 批量查学科名（阶段头展示归属学科，2026-12-30）
+            Set<Long> subjectIds = stages.values().stream()
+                    .map(Stage::getSubjectId).filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            Map<Long, String> subjectNames = subjectIds.isEmpty() ? Map.of()
+                    : subjectMapper.selectList(new QueryWrapper<Subject>()
+                            .in("id", subjectIds))
+                            .stream().collect(Collectors.toMap(
+                                    Subject::getId, Subject::getSubjectName, (a, b) -> a));
             Map<Long, Course> visibleCourses = visibleCoursesOfStages(stageIds);
             Map<Long, List<StudentProgressVo>> progressByCourse = user == null ? Map.of()
                     : progressMap(user.userId(),
@@ -163,7 +177,9 @@ public class StudentRouteServiceImpl implements StudentRouteService {
                         .map(c -> toStudentCourse(c, user, progressByCourse, kpCache)).toList();
                 courseIdsByStage.put(stageId, courses.stream().map(Course::getId).toList());
                 stageVos.add(new StudentStageVo(stage.getId(), stage.getStageName(),
-                        stage.getDescription(), sortOrderOf.get(stageId), courseVos));
+                        stage.getDescription(), sortOrderOf.get(stageId),
+                        stage.getSubjectId(),
+                        subjectNames.get(stage.getSubjectId()), courseVos));
             }
         }
         Object joinStatus = user == null ? new LoginRequiredVo()
@@ -595,13 +611,13 @@ public class StudentRouteServiceImpl implements StudentRouteService {
                         .in("course_id", visibleCourseIds)).stream()
                 .map(CourseProgress::getCourseId).collect(Collectors.toSet());
         Map<Long, Set<Long>> byRoute = new HashMap<>();
-        for (RouteStage ref : refs) {
-        }
         // stage→courses 归属：按可见课程的 stage 归入各路线
         Map<Long, List<Long>> stagesByRoute = refs.stream().collect(
                 Collectors.groupingBy(RouteStage::getRouteId,
                         Collectors.mapping(RouteStage::getStageId, Collectors.toList())));
-        Map<Long, Long> stageOfCourse = courseMapper.selectList(new QueryWrapper<Course>()
+        // 空集合守卫：一门未学完时跳过查询（MP 空 in 会生成 IN () 非法 SQL，2027-01-01 线上 500）
+        Map<Long, Long> stageOfCourse = completed.isEmpty() ? Map.of()
+                : courseMapper.selectList(new QueryWrapper<Course>()
                         .in("id", completed)).stream()
                 .collect(Collectors.toMap(Course::getId, Course::getStageId));
         stagesByRoute.forEach((routeId, stages) -> {
