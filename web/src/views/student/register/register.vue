@@ -26,81 +26,49 @@
         <h2 class="box-title mt-12">创建账号</h2>
         <p class="muted mt-8 box-sub">注册成功后自动登录，无需再次登录</p>
 
-        <form class="mt-24" autocomplete="off" @submit.prevent="onSubmit">
-          <div class="form-item" :class="{ 'has-error': errors.username }">
-            <label class="form-label">账号<span class="req">*</span></label>
-            <input
-              v-model="form.username"
-              class="input"
-              :class="{ error: errors.username }"
-              placeholder="5-50 位，登录与展示同一字段"
-              @input="errors.username = ''"
-              @blur="validateField('username')"
-            >
-            <div class="form-hint">登录凭证，注册后不可修改（FR-AUTH-01 拍板：账号=用户名）</div>
-            <div class="form-error">请输入账号</div>
-          </div>
+        <el-form
+          ref="registerFormRef"
+          class="mt-24"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          autocomplete="off"
+          @submit.prevent="onSubmit"
+        >
+          <el-form-item label="账号" prop="username">
+            <el-input v-model="form.username" placeholder="5-50 位，登录与展示同一字段" />
+          </el-form-item>
 
-          <div class="form-item" :class="{ 'has-error': errors.password }">
-            <label class="form-label">密码<span class="req">*</span></label>
-            <input
-              v-model="form.password"
-              class="input"
-              :class="{ error: errors.password }"
-              type="password"
-              placeholder="6-20 位密码"
-              @input="onPasswordInput"
-              @blur="validateField('password')"
-            >
+          <el-form-item label="密码" prop="password">
+            <el-input v-model="form.password" type="password" placeholder="6-20 位密码" show-password />
             <div class="pw-strength" :class="pwStrength.level"><i></i><i></i><i></i></div>
             <div class="pw-strength-label" :class="pwStrength.level">{{ pwStrength.label }}</div>
-            <div class="form-error">请输入密码</div>
-          </div>
+          </el-form-item>
 
-          <div class="form-item" :class="{ 'has-error': errors.confirmPassword }">
-            <label class="form-label">确认密码<span class="req">*</span></label>
-            <input
-              v-model="form.confirmPassword"
-              class="input"
-              :class="{ error: errors.confirmPassword }"
-              type="password"
-              placeholder="再次输入密码"
-              @input="errors.confirmPassword = ''"
-              @blur="validateField('confirmPassword')"
-            >
-            <div class="form-error">两次输入的密码不一致</div>
-          </div>
+          <el-form-item label="确认密码" prop="confirmPassword">
+            <el-input v-model="form.confirmPassword" type="password" placeholder="再次输入密码" show-password />
+          </el-form-item>
 
-          <div class="form-item" :class="{ 'has-error': errors.email }">
-            <label class="form-label">邮箱（选填）</label>
-            <input
-              v-model="form.email"
-              class="input"
-              :class="{ error: errors.email }"
-              placeholder="用于找回密码，全局唯一"
-              @input="errors.email = ''"
-              @blur="validateField('email')"
-            >
-            <div class="form-error">邮箱格式不正确或已被绑定</div>
-          </div>
+          <el-form-item label="邮箱（选填）" prop="email">
+            <el-input v-model="form.email" placeholder="用于找回密码，全局唯一" />
+          </el-form-item>
 
-          <label class="checkbox-row">
-            <input v-model="form.agreed" type="checkbox" @change="errors.agreed = ''">
-            <span>
-              我已阅读并同意
-              <a class="link-btn" href="javascript:void(0)" @click.stop.prevent="showTerms">《用户协议》</a>
-              与
-              <a class="link-btn" href="javascript:void(0)" @click.stop.prevent="showPrivacy">《隐私政策》</a>
-            </span>
-          </label>
-          <div v-if="errors.agreed" class="form-error" style="display: block">
-            {{ errors.agreed }}
-          </div>
+          <el-form-item prop="agreed">
+            <label class="checkbox-row">
+              <input v-model="form.agreed" type="checkbox">
+              <span>
+                我已阅读并同意
+                <a class="link-btn" href="javascript:void(0)" @click.stop.prevent="showTerms">《用户协议》</a>
+                与
+                <a class="link-btn" href="javascript:void(0)" @click.stop.prevent="showPrivacy">《隐私政策》</a>
+              </span>
+            </label>
+          </el-form-item>
 
           <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" :disabled="loading">
             {{ loading ? '提交中…' : '注 册' }}
           </button>
-        </form>
+        </el-form>
 
         <div class="flex-center gap-8 mt-16" style="font-size: 13px">
           <span class="muted">已有账号？</span>
@@ -135,13 +103,53 @@ const form = reactive({
   email: '',
   agreed: false,
 })
-const errors = reactive({
-  username: '',
-  password: '',
-  confirmPassword: '',
-  email: '',
-  agreed: '',
-})
+const registerFormRef = ref()
+
+/** 严格邮箱格式（本地域 + 域名 + ≥2 字母顶级域，2026-12-31 拍板） */
+const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']，提交 validate() 兜底） */
+const rules = {
+  username: [
+    { required: true, message: '请输入账号', trigger: ['change'] },
+    { min: 5, max: 50, message: '账号长度须为 5-50 位', trigger: ['change'] },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '密码需为 6-20 位', trigger: ['change'] },
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '确认密码长度须为 6-20 位', trigger: ['change'] },
+    {
+      validator: (rule, value, callback) => {
+        if (value && value !== form.password) {
+          callback(new Error('两次输入的密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: ['change'],
+    },
+  ],
+  email: [
+    // 选填：空值时 async-validator 跳过非 required 规则
+    { pattern: EMAIL_RE, message: '邮箱格式不正确', trigger: ['change'] },
+  ],
+  agreed: [
+    // async-validator 无 checkbox 类型（type:'checkbox' 会抛 Unknown rule type 异常被 EP 吞掉，导致不勾选也能提交），改用自定义 validator
+    {
+      validator: (rule, value, callback) => {
+        if (!value) {
+          callback(new Error('请先阅读并勾选《用户协议》与《隐私政策》'))
+        } else {
+          callback()
+        }
+      },
+      trigger: ['change'],
+    },
+  ],
+}
 
 // 密码强度（对齐原型 pwLevel 口径）
 const pwStrength = computed(() => {
@@ -159,47 +167,9 @@ const pwStrength = computed(() => {
   return { level: 'strong', label: '密码强度：强' }
 })
 
-function onPasswordInput() {
-  errors.password = ''
-}
-
-function validateField(field) {
-  const v = typeof form[field] === 'string' ? form[field].trim() : form[field]
-  if (field === 'username') {
-    errors.username = v ? '' : '请输入账号'
-  } else if (field === 'password') {
-    if (!v) {
-      errors.password = '请输入密码'
-    } else if (v.length < 6 || v.length > 20) {
-      errors.password = '密码需为 6-20 位'
-    } else {
-      errors.password = ''
-    }
-  } else if (field === 'confirmPassword') {
-    errors.confirmPassword = v === form.password ? '' : '两次输入的密码不一致'
-  } else if (field === 'email') {
-    if (!v) {
-      errors.email = '' // 选填留空不报错
-    } else if (!/^\S+@\S+\.\S+$/.test(v)) {
-      errors.email = '邮箱格式不正确'
-    } else {
-      errors.email = ''
-    }
-  }
-}
-
-function validateAll() {
-  validateField('username')
-  validateField('password')
-  validateField('confirmPassword')
-  validateField('email')
-  errors.agreed = form.agreed ? '' : '请先阅读并勾选《用户协议》与《隐私政策》'
-  return !errors.username && !errors.password && !errors.confirmPassword
-    && !errors.email && !errors.agreed
-}
-
 async function onSubmit() {
-  if (loading.value || !validateAll()) return
+  const valid = await registerFormRef.value?.validate().catch(() => false)
+  if (!valid || loading.value) return
   loading.value = true
   try {
     await store.register({

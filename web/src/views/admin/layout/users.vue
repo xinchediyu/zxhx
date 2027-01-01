@@ -150,20 +150,21 @@
       :title="editing ? '编辑用户' : '新建用户'"
       width="480px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetForm"
     >
-      <el-form :model="form" label-position="top">
-        <el-form-item label="用户名" required>
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+        <el-form-item label="用户名" prop="username">
           <el-input
             v-model="form.username"
             placeholder="登录用户名（全局唯一）"
             :disabled="!!editing"
           />
         </el-form-item>
-        <el-form-item label="姓名" required>
+        <el-form-item label="姓名" prop="nickname">
           <el-input v-model="form.nickname" placeholder="真实姓名 / 昵称" />
         </el-form-item>
-        <el-form-item label="角色" required>
+        <el-form-item label="角色" prop="roleIds">
           <el-select v-model="form.roleIds" multiple placeholder="请选择角色" style="width: 100%">
             <el-option
               v-for="r in roleOptions"
@@ -311,13 +312,20 @@ function resetForm() {
   form.nickname = ''
   form.roleIds = []
   editing.value = null
+  formRef.value?.clearValidate()
+}
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']） */
+const formRef = ref()
+const rules = {
+  username: [{ required: true, whitespace: true, message: '请输入用户名', trigger: ['change'] }],
+  nickname: [{ required: true, whitespace: true, message: '请输入姓名', trigger: ['change'] }],
+  roleIds: [{ required: true, type: 'array', message: '请选择角色', trigger: ['change'] }],
 }
 
 async function onSubmit() {
-  if (!form.username.trim() || !form.nickname.trim() || !form.roleIds.length) {
-    ElMessage.warning('请完善必填项：用户名、姓名、角色')
-    return
-  }
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   saving.value = true
   try {
     if (editing.value) {

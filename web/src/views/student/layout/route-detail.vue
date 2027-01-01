@@ -63,6 +63,7 @@
         <div class="stage-head-left">
           <span class="stage-no">{{ i + 1 }}</span>
           <b>{{ st.stage_name }}</b>
+          <span v-if="st.subject_name" class="subject-tag">{{ st.subject_name }}</span>
           <span class="muted" style="font-size: 12px">
             阶段完成度 {{ stagePercent(st) }}%（{{ stageDone(st) }}/{{ st.courses.length }} 门课程）
           </span>
@@ -413,6 +414,16 @@ onMounted(load)
   justify-content: center;
   font-size: 13px;
   font-weight: 700;
+}
+.subject-tag {
+  background: var(--cyan-tint);
+  border: 1px solid rgba(15, 143, 168, 0.35);
+  color: var(--cyan-2);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 .stage-track {
   width: 180px;

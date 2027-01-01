@@ -191,20 +191,19 @@
       :title="editing ? `编辑 · ${editing.bv_code}` : '手工录入 B 站课程'"
       width="520px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetForm"
     >
-      <el-form label-position="top">
-        <el-form-item label="BV 号" required>
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+        <el-form-item label="BV 号" prop="bvCode">
           <el-input
             v-model="form.bvCode"
             placeholder="格式：BV + 10 位字母数字，如 BV1xx411c7mD"
             :disabled="!!editing"
-            @blur="checkBvFormat"
           />
           <div class="muted" style="font-size: 12px">
-            失焦自动校验格式；以 BV 号为唯一键，重复入库将被拒绝。入库时自动拉取 B 站元数据（封面 / 时长 / UP 主）。
+            以 BV 号为唯一键，重复入库将被拒绝。入库时自动拉取 B 站元数据（封面 / 时长 / UP 主）。
           </div>
-          <div v-if="bvError" style="color: #ce4b34; font-size: 12px">{{ bvError }}</div>
         </el-form-item>
         <el-form-item v-if="editing" label="名称（可手工修正元数据）">
           <el-input v-model="form.title" placeholder="请输入课程名称" />
@@ -448,7 +447,15 @@ const editVisible = ref(false)
 const saving = ref(false)
 const editing = ref(null)
 const form = reactive({ bvCode: '', title: '', coverUrl: '', durationSec: null, upName: '' })
-const bvError = ref('')
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']；BV 格式与后端 ^BV[0-9A-Za-z]{10}$ 同口径） */
+const formRef = ref()
+const rules = {
+  bvCode: [
+    { required: true, whitespace: true, message: '请输入 BV 号', trigger: ['change'] },
+    { pattern: /^BV[0-9A-Za-z]{10}$/, message: 'BV 号格式非法，应为 BV + 10 位字母数字', trigger: ['change'] },
+  ],
+}
 
 const previewVisible = ref(false)
 const previewRow = ref(null)
@@ -559,7 +566,6 @@ function openCreate() {
   form.coverUrl = ''
   form.durationSec = null
   form.upName = ''
-  bvError.value = ''
   editVisible.value = true
 }
 
@@ -570,31 +576,17 @@ function openEdit(v) {
   form.coverUrl = v.cover_url || ''
   form.durationSec = v.duration_sec
   form.upName = v.up_name || ''
-  bvError.value = ''
   editVisible.value = true
 }
 
 function resetForm() {
   editing.value = null
-  bvError.value = ''
-}
-
-function checkBvFormat() {
-  bvError.value = form.bvCode && !/^BV[0-9A-Za-z]{10}$/.test(form.bvCode.trim())
-    ? 'BV 号格式非法，应为 BV + 10 位字母数字'
-    : ''
+  formRef.value?.clearValidate()
 }
 
 async function onSubmit() {
-  checkBvFormat()
-  if (bvError.value) {
-    ElMessage.error('请检查必填项与 BV 号格式')
-    return
-  }
-  if (!form.bvCode.trim()) {
-    ElMessage.error('请检查必填项与 BV 号格式')
-    return
-  }
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   saving.value = true
   try {
     if (editing.value) {

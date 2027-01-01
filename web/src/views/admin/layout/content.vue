@@ -215,11 +215,12 @@
       :title="previewMode ? `预览 · ${editingName}` : editing ? `编辑 · ${editingName}` : `新增${activeLabel}`"
       width="520px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetForm"
     >
-      <el-form label-position="top">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <!-- 知识点：层级 radio -->
-        <el-form-item v-if="activeTab === 'knowledge'" label="层级" required>
+        <el-form-item v-if="activeTab === 'knowledge'" label="层级" prop="kpLevel">
           <el-radio-group v-model="form.kpLevel" :disabled="!!editing" @change="onKpLevelChange">
             <el-radio :value="1">知识域（父级）</el-radio>
             <el-radio :value="2">最小标签（子级）</el-radio>
@@ -231,34 +232,40 @@
         <!-- 知识域：先选学科 → 再选阶段（新增可选；编辑回显不可改，契约 B-B1-16），名称=阶段名 -->
         <el-form-item
           v-if="activeTab === 'knowledge' && form.kpLevel === 1"
-          label="关联阶段"
+          label="关联学科"
+          prop="domainSubjectId"
           required
         >
-          <div style="display: flex; gap: 8px; width: 100%">
-            <el-select
-              v-model="form.domainSubjectId"
-              placeholder="先选学科"
-              style="width: 180px"
-              :disabled="previewMode || !!editing"
-              @change="onDomainSubjectChange"
-            >
-              <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
-            </el-select>
-            <el-select
-              v-model="form.domainStageId"
-              :disabled="previewMode || !!editing || !form.domainSubjectId"
-              :placeholder="form.domainSubjectId ? '选择还未创建知识域的阶段' : '请先选择学科'"
-              style="flex: 1"
-              @change="onDomainStageChange"
-            >
-              <el-option
-                v-for="st in domainStageOptions"
-                :key="st.id"
-                :label="st.stage_name"
-                :value="st.id"
-              />
-            </el-select>
-          </div>
+          <el-select
+            v-model="form.domainSubjectId"
+            placeholder="先选学科"
+            style="width: 100%"
+            :disabled="previewMode || !!editing"
+            @change="onDomainSubjectChange"
+          >
+            <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-if="activeTab === 'knowledge' && form.kpLevel === 1"
+          label="关联阶段"
+          prop="domainStageId"
+          required
+        >
+          <el-select
+            v-model="form.domainStageId"
+            :disabled="previewMode || !!editing || !form.domainSubjectId"
+            :placeholder="form.domainSubjectId ? '选择还未创建知识域的阶段' : '请先选择学科'"
+            style="width: 100%"
+            @change="onDomainStageChange"
+          >
+            <el-option
+              v-for="st in domainStageOptions"
+              :key="st.id"
+              :label="st.stage_name"
+              :value="st.id"
+            />
+          </el-select>
           <div class="muted" style="font-size: 12px">
             {{ editing
               ? '归属层级与学科不可修改（B-B1-16），此处仅回显；名称可修改，保存后将同步修改对应阶段名。'
@@ -269,17 +276,18 @@
         <el-form-item
           v-if="!(activeTab === 'knowledge' && form.kpLevel === 1 && !editing)"
           :label="nameFieldLabel"
+          prop="name"
           required
         >
           <el-input v-model="form.name" :placeholder="`请输入${nameFieldLabel}`" :disabled="previewMode" />
         </el-form-item>
         <!-- 归属 -->
-        <el-form-item v-if="activeTab === 'stage'" label="归属学科" required>
+        <el-form-item v-if="activeTab === 'stage'" label="归属学科" prop="parentId" required>
           <el-select v-model="form.parentId" placeholder="请选择归属学科" style="width: 100%" :disabled="previewMode">
             <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="activeTab === 'course'" label="归属学科" required>
+        <el-form-item v-if="activeTab === 'course'" label="归属学科" prop="subjectId" required>
           <el-select
             v-model="form.subjectId"
             placeholder="请选择归属学科"
@@ -290,7 +298,7 @@
             <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="activeTab === 'course'" label="归属阶段" required>
+        <el-form-item v-if="activeTab === 'course'" label="归属阶段" prop="parentId" required>
           <el-select
             v-model="form.parentId"
             :disabled="previewMode || !form.subjectId"
@@ -309,33 +317,39 @@
         <!-- 最小标签：先选学科 → 再选该学科下已建知识域的阶段（与知识域创建同款级联） -->
         <el-form-item
           v-if="activeTab === 'knowledge' && form.kpLevel === 2"
-          label="所属知识域"
+          label="所属学科"
+          prop="kpSubjectId"
           required
         >
-          <div style="display: flex; gap: 8px; width: 100%">
-            <el-select
-              v-model="form.kpSubjectId"
-              placeholder="先选学科"
-              style="width: 180px"
-              :disabled="previewMode || !!editing"
-              @change="form.parentId = null"
-            >
-              <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
-            </el-select>
-            <el-select
-              v-model="form.parentId"
-              :disabled="previewMode || !!editing || !form.kpSubjectId"
-              :placeholder="form.kpSubjectId ? '请选择所属知识域' : '请先选择学科'"
-              style="flex: 1"
-            >
-              <el-option
-                v-for="k in kpDomainOptions"
-                :key="k.id"
-                :label="k.kp_name"
-                :value="k.id"
-              />
-            </el-select>
-          </div>
+          <el-select
+            v-model="form.kpSubjectId"
+            placeholder="先选学科"
+            style="width: 100%"
+            :disabled="previewMode || !!editing"
+            @change="form.parentId = null"
+          >
+            <el-option v-for="s in subjectOptions" :key="s.id" :label="s.subject_name" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-if="activeTab === 'knowledge' && form.kpLevel === 2"
+          label="所属知识域"
+          prop="parentId"
+          required
+        >
+          <el-select
+            v-model="form.parentId"
+            :disabled="previewMode || !!editing || !form.kpSubjectId"
+            :placeholder="form.kpSubjectId ? '请选择所属知识域' : '请先选择学科'"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="k in kpDomainOptions"
+              :key="k.id"
+              :label="k.kp_name"
+              :value="k.id"
+            />
+          </el-select>
           <div class="muted" style="font-size: 12px">
             {{ editing
               ? '归属不可修改（B-B1-16），此处仅回显。'
@@ -343,7 +357,7 @@
           </div>
         </el-form-item>
         <!-- 课程：视频 + 知识点标签 -->
-        <el-form-item v-if="activeTab === 'course'" label="关联 B 站视频" required>
+        <el-form-item v-if="activeTab === 'course'" label="关联 B 站视频" prop="videoId" required>
           <el-select
             v-model="form.videoId"
             filterable
@@ -512,6 +526,59 @@ const form = reactive({
   domainStageId: null,    // 知识域：所选阶段（名称=阶段名）
   kpSubjectId: null,      // 最小标签：所属知识域级联的学科
 })
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']；多 tab 条件字段按 tab 传入 validate） */
+const formRef = ref()
+
+const rules = {
+  kpLevel: [{ required: true, message: '请选择层级', trigger: ['change'] }],
+  // 注意：required 键必须显式带上——el-form-item 的 required 属性在 rules 无 required 键时
+  // 会让 EP 追加一条无 message/trigger 的裸 {required:true} 规则，blur 时吐 async-validator 默认英文
+  name: [
+    {
+      required: true,
+      validator: (rule, value, callback) => {
+        if (value && value.trim()) callback()
+        else callback(new Error(`${nameFieldLabel.value}不能为空`))
+      },
+      trigger: ['change'],
+    },
+  ],
+  parentId: [
+    {
+      required: true,
+      validator: (rule, value, callback) => {
+        if (value) return callback()
+        if (activeTab.value === 'stage') callback(new Error('请选择归属学科'))
+        else if (activeTab.value === 'course') callback(new Error('请选择归属阶段'))
+        else callback(new Error('请选择所属知识域'))
+      },
+      trigger: ['change'],
+    },
+  ],
+  subjectId: [{ required: true, message: '请选择归属学科', trigger: ['change'] }],
+  videoId: [{ required: true, message: '请选择关联视频', trigger: ['change'] }],
+  domainSubjectId: [{ required: true, message: '请先选择学科', trigger: ['change'] }],
+  domainStageId: [{ required: true, message: '请选择还未创建知识域的阶段', trigger: ['change'] }],
+  kpSubjectId: [{ required: true, message: '请先选择学科', trigger: ['change'] }],
+}
+
+/** 当前 tab 需要校验的字段（隐藏项不参与，避免误报） */
+function tabFields() {
+  const t = activeTab.value
+  if (t === 'subject') return ['name']
+  if (t === 'stage') return ['name', 'parentId']
+  if (t === 'course') return ['name', 'subjectId', 'parentId', 'videoId']
+  if (t === 'knowledge') {
+    if (form.kpLevel === 1) {
+      // 知识域新增：名称由所选阶段自动带出，不校验 name
+      return editing.value ? ['name'] : ['domainSubjectId', 'domainStageId']
+    }
+    return ['name', 'kpSubjectId', 'parentId']
+  }
+  if (t === 'route') return ['name']
+  return []
+}
 
 const activeLabel = computed(() => TABS.find((t) => t.key === activeTab.value)?.label || '')
 const editingName = computed(() => (editing.value ? nameOf(editing.value) : ''))
@@ -1085,6 +1152,7 @@ async function loadCourseKpPool() {
 function resetForm() {
   editing.value = null
   previewMode.value = false
+  formRef.value?.clearValidate()
 }
 
 function toggleKp(id) {
@@ -1111,28 +1179,9 @@ function moveStage(i, dir) {
 }
 
 async function onSubmit() {
-  // 知识域创建：名称由所选阶段带出，先校验阶段
-  const domainCreate = activeTab.value === 'knowledge' && form.kpLevel === 1 && !editing.value
-  if (domainCreate && !form.domainStageId) {
-    ElMessage.error('请选择还未创建知识域的阶段')
-    return
-  }
-  if (!form.name.trim()) {
-    ElMessage.error(`${nameFieldLabel.value}不能为空`)
-    return
-  }
-  if (activeTab.value === 'stage' && !form.parentId) {
-    ElMessage.error('请选择归属学科')
-    return
-  }
-  if (activeTab.value === 'course' && (!form.subjectId || !form.parentId || !form.videoId)) {
-    ElMessage.error('请选择归属学科、归属阶段与关联视频')
-    return
-  }
-  if (activeTab.value === 'knowledge' && form.kpLevel === 2 && !form.parentId) {
-    ElMessage.error('请选择所属知识域')
-    return
-  }
+  // EP 按 tab 校验条件字段（validateField=字段级；路线编排列表为自定义组件，保留原生检查）
+  const valid = await formRef.value?.validateField(tabFields()).catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   if (activeTab.value === 'route' && !form.stages.length) {
     ElMessage.error('请至少加入一个阶段')
     return

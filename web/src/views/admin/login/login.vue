@@ -41,39 +41,33 @@
         <h2 class="box-title mt-12">管理后台登录</h2>
         <p class="muted mt-8 box-sub">请使用管理员账号登录后台控制台</p>
 
-        <form class="mt-24" autocomplete="off" @submit.prevent="onSubmit">
-          <div class="form-item" :class="{ 'has-error': errors.account }">
-            <label class="form-label">账号<span class="req">*</span></label>
-            <input
-              v-model="form.username"
-              class="input"
-              :class="{ error: errors.account }"
-              placeholder="请输入管理员账号"
-              @input="errors.account = ''"
-              @blur="validateField('account')"
-            >
-            <div class="form-error">请输入管理员账号</div>
-          </div>
+        <el-form
+          ref="loginFormRef"
+          class="mt-24"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          autocomplete="off"
+          @submit.prevent="onSubmit"
+        >
+          <el-form-item label="账号" prop="username">
+            <el-input v-model="form.username" placeholder="请输入管理员账号" />
+          </el-form-item>
 
-          <div class="form-item" :class="{ 'has-error': errors.password }">
-            <label class="form-label">密码<span class="req">*</span></label>
-            <div class="pw-wrap">
-              <input
-                v-model="form.password"
-                class="input"
-                :class="{ error: errors.password }"
-                :type="passwordVisible ? 'text' : 'password'"
-                placeholder="请输入密码"
-                @input="errors.password = ''"
-                @blur="validateField('password')"
-                @keyup.enter="onSubmit"
-              >
-              <button type="button" class="pw-toggle" @click="passwordVisible = !passwordVisible">
-                {{ passwordVisible ? '隐藏' : '显示' }}
-              </button>
-            </div>
-            <div class="form-error">请输入密码</div>
-          </div>
+          <el-form-item label="密码" prop="password">
+            <el-input
+              v-model="form.password"
+              :type="passwordVisible ? 'text' : 'password'"
+              placeholder="请输入密码"
+              @keyup.enter="onSubmit"
+            >
+              <template #suffix>
+                <button type="button" class="pw-toggle" @click="passwordVisible = !passwordVisible">
+                  {{ passwordVisible ? '隐藏' : '显示' }}
+                </button>
+              </template>
+            </el-input>
+          </el-form-item>
 
           <div class="flex-between">
             <label class="checkbox-row">
@@ -84,7 +78,7 @@
           <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" :disabled="loading">
             {{ loading ? '登录中…' : '登 录' }}
           </button>
-        </form>
+        </el-form>
 
         <!-- 演示账号卡（seed 真实账号，点击快速填入） -->
         <div class="demo-accounts">
@@ -122,7 +116,19 @@ const store = useAdminStore()
 const loading = ref(false)
 const passwordVisible = ref(false)
 const form = reactive({ username: '', password: '', remember: true })
-const errors = reactive({ account: '', password: '' })
+const loginFormRef = ref()
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']） */
+const rules = {
+  username: [
+    { required: true, message: '请输入管理员账号', trigger: ['change'] },
+    { min: 5, max: 50, message: '账号长度须为 5-50 位', trigger: ['change'] },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '密码需为 6-20 位', trigger: ['change'] },
+  ],
+}
 
 // seed 4 账号（scripts/seed/01_system.sql，密码均 123456）
 const demoAccounts = [
@@ -132,26 +138,14 @@ const demoAccounts = [
   { name: 'mentor', desc: '导师 · 申诉复核' },
 ]
 
-function validateField(field) {
-  // errors 键名与表单字段名不同：account → form.username
-  const value = field === 'account' ? form.username : form.password
-  errors[field] = value.trim() ? '' : field === 'account' ? '请输入管理员账号' : '请输入密码'
-}
-
-function validateAll() {
-  validateField('account')
-  validateField('password')
-  return !errors.account && !errors.password
-}
-
 function fillAccount(name) {
   form.username = name
-  errors.account = ''
 }
 
 async function onSubmit() {
   if (loading.value) return
-  if (!validateAll()) return
+  const valid = await loginFormRef.value?.validate().catch(() => false)
+  if (!valid) return
 
   loading.value = true
   try {

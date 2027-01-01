@@ -26,39 +26,33 @@
         <h2 class="box-title mt-12">欢迎回来</h2>
         <p class="muted mt-8 box-sub">登录后继续你的学习航线</p>
 
-        <form class="mt-24" autocomplete="off" @submit.prevent="onSubmit">
-          <div class="form-item" :class="{ 'has-error': errors.username }">
-            <label class="form-label">账号<span class="req">*</span></label>
-            <input
-              v-model="form.username"
-              class="input"
-              :class="{ error: errors.username }"
-              placeholder="请输入账号"
-              @input="errors.username = ''"
-              @blur="validateField('username')"
-            >
-            <div class="form-error">请输入账号</div>
-          </div>
+        <el-form
+          ref="loginFormRef"
+          class="mt-24"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          autocomplete="off"
+          @submit.prevent="onSubmit"
+        >
+          <el-form-item label="账号" prop="username">
+            <el-input v-model="form.username" placeholder="请输入账号" />
+          </el-form-item>
 
-          <div class="form-item" :class="{ 'has-error': errors.password }">
-            <label class="form-label">密码<span class="req">*</span></label>
-            <div class="pw-wrap">
-              <input
-                v-model="form.password"
-                class="input"
-                :class="{ error: errors.password }"
-                :type="passwordVisible ? 'text' : 'password'"
-                placeholder="6-20 位密码"
-                @input="errors.password = ''"
-                @blur="validateField('password')"
-                @keyup.enter="onSubmit"
-              >
-              <button type="button" class="pw-toggle" @click="passwordVisible = !passwordVisible">
-                {{ passwordVisible ? '隐藏' : '显示' }}
-              </button>
-            </div>
-            <div class="form-error">请输入密码</div>
-          </div>
+          <el-form-item label="密码" prop="password">
+            <el-input
+              v-model="form.password"
+              :type="passwordVisible ? 'text' : 'password'"
+              placeholder="6-20 位密码"
+              @keyup.enter="onSubmit"
+            >
+              <template #suffix>
+                <button type="button" class="pw-toggle" @click="passwordVisible = !passwordVisible">
+                  {{ passwordVisible ? '隐藏' : '显示' }}
+                </button>
+              </template>
+            </el-input>
+          </el-form-item>
 
           <div class="flex-between">
             <label class="checkbox-row">
@@ -70,7 +64,7 @@
           <button class="btn btn-primary btn-lg btn-block mt-24" type="submit" :disabled="loading">
             {{ loading ? '登录中…' : '登 录' }}
           </button>
-        </form>
+        </el-form>
 
         <div class="flex-center gap-8 mt-16" style="font-size: 13px">
           <span class="muted">还没有账号？</span>
@@ -100,17 +94,24 @@ const store = useStudentStore()
 
 const loading = ref(false)
 const passwordVisible = ref(false)
+const loginFormRef = ref()
 const form = reactive({ username: '', password: '', remember: true })
-const errors = reactive({ username: '', password: '' })
 
-function validateField(field) {
-  errors[field] = form[field].trim() ? '' : `请输入${field === 'username' ? '账号' : '密码'}`
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']，提交 validate() 兜底） */
+const rules = {
+  username: [
+    { required: true, message: '请输入账号', trigger: ['change'] },
+    { min: 5, max: 50, message: '账号长度须为 5-50 位', trigger: ['change'] },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '密码需为 6-20 位', trigger: ['change'] },
+  ],
 }
 
 async function onSubmit() {
-  validateField('username')
-  validateField('password')
-  if (errors.username || errors.password || loading.value) return
+  const valid = await loginFormRef.value?.validate().catch(() => false)
+  if (!valid || loading.value) return
 
   loading.value = true
   try {

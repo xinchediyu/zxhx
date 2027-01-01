@@ -128,9 +128,10 @@
       :title="editing ? '编辑菜单节点' : '新建菜单节点'"
       width="520px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetForm"
     >
-      <el-form :model="form" label-position="top">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="上级节点" required>
           <el-tree-select
             v-model="form.parentId"
@@ -143,10 +144,10 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="菜单名称" required>
+        <el-form-item label="菜单名称" prop="menuName">
           <el-input v-model="form.menuName" placeholder="如 内容管理 / 新增内容" />
         </el-form-item>
-        <el-form-item label="类型" required>
+        <el-form-item label="类型" prop="menuType">
           <el-radio-group v-model="form.menuType">
             <el-radio value="directory">目录</el-radio>
             <el-radio value="menu">菜单</el-radio>
@@ -217,6 +218,13 @@ const form = reactive({
   visible: true,
   status: 1,
 })
+
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']；上级节点不入 rules——0=根节点会被 required 误伤） */
+const formRef = ref()
+const rules = {
+  menuName: [{ required: true, whitespace: true, message: '请输入菜单名称', trigger: ['change'] }],
+  menuType: [{ required: true, message: '请选择类型', trigger: ['change'] }],
+}
 
 /** 树 → 扁平行（深度缩进） */
 const flatRows = computed(() => {
@@ -333,13 +341,12 @@ function openEdit(node) {
 
 function resetForm() {
   editing.value = null
+  formRef.value?.clearValidate()
 }
 
 async function onSubmit() {
-  if (!form.menuName.trim()) {
-    ElMessage.warning('菜单名称不能为空')
-    return
-  }
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   saving.value = true
   const payload = {
     parent_id: form.parentId,

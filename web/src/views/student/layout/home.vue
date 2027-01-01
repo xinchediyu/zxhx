@@ -95,8 +95,13 @@
             </div>
           </template>
           <div v-else class="empty-block">
-            <div>还没有学习记录</div>
-            <button class="btn btn-ghost btn-sm" @click="$router.push('/student/routes')">
+            <div>还没有学习记录，快去学习吧</div>
+            <!-- 已选路线（在学非空）只差开始学，不再引导去选路线 -->
+            <button
+              v-if="!myRoutes.length"
+              class="btn btn-ghost btn-sm"
+              @click="$router.push('/student/routes')"
+            >
               去选路线
             </button>
           </div>
@@ -130,7 +135,7 @@
 <!-- 右上：待复习错题（对齐原型：大数字 + 去复习 + ⏰今日复习 notice） -->
         <div class="card card-pad">
           <div class="kicker">Review · 待复习错题</div>
-          <template v-if="wrongReview && wrongReview.today_count > 0">
+          <template v-if="wrongReview && Number(wrongReview.today_count) > 0">
             <div class="review-head">
               <div>
                 <div class="stat-value amber" style="font-size: 34px">
@@ -311,7 +316,7 @@ const recommendations = computed(() => {
 })
 const publicRoutes = computed(() => home.value?.public_routes || [])
 const totalCourses = computed(() =>
-  publicRoutes.value.reduce((n, r) => n + (r.course_count || 0), 0))
+  publicRoutes.value.reduce((n, r) => n + Number(r.course_count || 0), 0))
 
 /** 继续学习对应路线的进度（hero 文案 % + 继续学习卡进度条） */
 const continueRouteStat = computed(() => {

@@ -113,20 +113,21 @@
       :title="editing ? '编辑角色' : '新建角色'"
       width="480px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetForm"
     >
-      <el-form :model="form" label-position="top">
-        <el-form-item label="角色编码" required>
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+        <el-form-item label="角色编码" prop="roleCode">
           <el-input
             v-model="form.roleCode"
             placeholder="如 custom_editor（全局唯一，创建后不可改）"
             :disabled="!!editing"
           />
         </el-form-item>
-        <el-form-item label="角色名称" required>
+        <el-form-item label="角色名称" prop="roleName">
           <el-input v-model="form.roleName" placeholder="如 内容编辑" />
         </el-form-item>
-        <el-form-item label="数据范围" required>
+        <el-form-item label="数据范围" prop="dataScope">
           <el-radio-group v-model="form.dataScope">
             <el-radio value="all">全部（all）</el-radio>
             <el-radio value="own">仅本人相关（own）</el-radio>
@@ -226,7 +227,7 @@ const assignVisible = ref(false)
 const assigning = ref(null)
 const checkedKeys = ref([])
 
-const totalUsers = computed(() => all.value.reduce((sum, r) => sum + r.user_count, 0))
+const totalUsers = computed(() => all.value.reduce((sum, r) => sum + Number(r.user_count || 0), 0))
 const ownScopeCount = computed(() => all.value.filter((r) => r.data_scope === 'own').length)
 
 const filtered = computed(() =>
@@ -264,6 +265,14 @@ function openEdit(role) {
   dialogVisible.value = true
 }
 
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']） */
+const formRef = ref()
+const rules = {
+  roleCode: [{ required: true, whitespace: true, message: '请输入角色编码', trigger: ['change'] }],
+  roleName: [{ required: true, whitespace: true, message: '请输入角色名称', trigger: ['change'] }],
+  dataScope: [{ required: true, message: '请选择数据范围', trigger: ['change'] }],
+}
+
 function resetForm() {
   form.roleCode = ''
   form.roleName = ''
@@ -271,13 +280,12 @@ function resetForm() {
   form.description = ''
   form.active = 1
   editing.value = null
+  formRef.value?.clearValidate()
 }
 
 async function onSubmit() {
-  if (!form.roleCode.trim() || !form.roleName.trim()) {
-    ElMessage.warning('请完善必填项：角色编码、角色名称')
-    return
-  }
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   saving.value = true
   try {
     if (editing.value) {

@@ -36,7 +36,12 @@
         <div class="st-user">
           <template v-if="store.isLoggedIn">
             <div class="st-avatar">
-              {{ (store.profile?.nickname || store.profile?.username || '?').charAt(0) }}
+              <img
+                v-if="store.profile?.avatar_url"
+                :src="store.profile.avatar_url"
+                alt="头像"
+              >
+              <span v-else>{{ (store.profile?.nickname || store.profile?.username || '?').charAt(0) }}</span>
             </div>
             <div class="st-username">
               {{ store.profile?.nickname || store.profile?.username }}
@@ -76,6 +81,7 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useStudentStore } from '@/stores/student'
@@ -84,9 +90,16 @@ const route = useRoute()
 const router = useRouter()
 const store = useStudentStore()
 
+// 任意页面刷新时补载 profile（store 刷新即空；原仅首页加载 → 其它页头像显示「?」，2026-12-30 修）
+onMounted(() => {
+  if (store.isLoggedIn && !store.profile) {
+    store.loadProfile().catch(() => {})
+  }
+})
+
 /** 用户下拉菜单（对齐原型 NAV_USER_MENU；path=null 表示功能页面未做，点击占位） */
 const userMenu = [
-  { text: '个人中心', path: null },
+  { text: '个人中心', path: '/student/profile' },
   { text: '我的记录', path: null },
   { text: '我的错题', path: null },
   { text: '面试记录', path: null },
@@ -197,6 +210,12 @@ async function onLogout() {
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
+  overflow: hidden;
+}
+.st-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .st-username {
   font-size: 13px;

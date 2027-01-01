@@ -40,12 +40,15 @@
         <b class="topbar-title">{{ currentTitle }}</b>
         <div class="topbar-right">
           <span class="role-badge" v-if="primaryRole">{{ primaryRole }}</span>
+          <!-- 用户区：hover 展开下拉（对齐学员端 st-menu 设计） -->
           <div class="user">
             <div class="avatar">{{ avatarText }}</div>
             <span class="username">{{ displayName }}</span>
+            <div class="user-menu">
+              <div class="user-menu-item" @click="pwdDialogVisible = true">修改密码</div>
+              <div class="user-menu-item danger" @click="onLogout">退出登录</div>
+            </div>
           </div>
-          <button class="change-pwd" @click="pwdDialogVisible = true">修改密码</button>
-          <button class="logout" @click="onLogout">退出登录</button>
         </div>
       </header>
       <main class="content">
@@ -59,10 +62,11 @@
       title="修改密码"
       width="440px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="resetPwdForm"
     >
-      <el-form :model="pwdForm" label-position="top">
-        <el-form-item label="原密码" required>
+      <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top">
+        <el-form-item label="原密码" prop="oldPassword">
           <el-input
             v-model="pwdForm.oldPassword"
             type="password"
@@ -70,7 +74,7 @@
             placeholder="请输入原密码"
           />
         </el-form-item>
-        <el-form-item label="新密码" required>
+        <el-form-item label="新密码" prop="newPassword">
           <el-input
             v-model="pwdForm.newPassword"
             type="password"
@@ -78,7 +82,7 @@
             placeholder="6-20 位"
           />
         </el-form-item>
-        <el-form-item label="确认新密码" required>
+        <el-form-item label="确认新密码" prop="confirmPassword">
           <el-input
             v-model="pwdForm.confirmPassword"
             type="password"
@@ -265,6 +269,34 @@ const forcePwdVisible = ref(false)
 const pwdSaving = ref(false)
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 
+/** EP 表单校验（2026-12-31 拍板：trigger 统一 ['change']，提交 validate() 兜底） */
+const pwdFormRef = ref()
+
+const pwdRules = {
+  oldPassword: [
+    { required: true, message: '请输入原密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '原密码长度须为 6-20 位', trigger: ['change'] },
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '新密码长度须为 6-20 位', trigger: ['change'] },
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: ['change'] },
+    { min: 6, max: 20, message: '确认新密码长度须为 6-20 位', trigger: ['change'] },
+    {
+      validator: (rule, value, callback) => {
+        if (value && value !== pwdForm.newPassword) {
+          callback(new Error('两次输入的新密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: ['change'],
+    },
+  ],
+}
+
 function goChangePassword() {
   forcePwdVisible.value = false
   pwdDialogVisible.value = true
@@ -274,21 +306,12 @@ function resetPwdForm() {
   pwdForm.oldPassword = ''
   pwdForm.newPassword = ''
   pwdForm.confirmPassword = ''
+  pwdFormRef.value?.clearValidate()
 }
 
 async function onChangePassword() {
-  if (!pwdForm.oldPassword || !pwdForm.newPassword) {
-    ElMessage.warning('请输入原密码与新密码')
-    return
-  }
-  if (pwdForm.newPassword.length < 6 || pwdForm.newPassword.length > 20) {
-    ElMessage.warning('新密码长度须为 6-20 位')
-    return
-  }
-  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
-    ElMessage.warning('两次输入的新密码不一致')
-    return
-  }
+  const valid = await pwdFormRef.value?.validate().catch(() => false)
+  if (!valid) return // EP form-item 红字反馈
   pwdSaving.value = true
   try {
     await changePassword({
@@ -449,9 +472,11 @@ async function onChangePassword() {
   white-space: nowrap;
 }
 .user {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+  cursor: pointer;
 }
 .avatar {
   width: 30px;
@@ -472,39 +497,55 @@ async function onChangePassword() {
   font-weight: 600;
   color: var(--ink);
 }
-.logout {
-  height: 30px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 5px;
-  background: var(--red);
-  color: #fff;
-  font-family: var(--font);
-  font-size: 12.5px;
-  font-weight: 600;
+/* 用户下拉（对齐学员端 .st-menu：hover 展开 + 桥接区防闪 + 过渡） */
+.user-menu {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 8px);
+  box-shadow: 0 12px 28px rgba(18, 40, 63, 0.14);
+  min-width: 148px;
+  padding: 6px;
+  z-index: 50;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: all 0.15s;
+}
+.user-menu::before {
+  /* 桥接触发区与菜单的间隙，保证鼠标移入不消失 */
+  content: '';
+  position: absolute;
+  top: -14px;
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+.user:hover .user-menu,
+.user-menu:hover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.user-menu-item {
+  padding: 9px 12px;
+  font-size: 13.5px;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.18s ease;
-}
-.logout:hover {
-  background: #b23a26;
-}
-.change-pwd {
-  height: 30px;
-  padding: 0 12px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 5px;
-  background: transparent;
   color: var(--ink);
-  font-family: var(--font);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.18s ease;
 }
-.change-pwd:hover {
-  border-color: var(--cyan);
-  color: var(--cyan-2);
+.user-menu-item:hover {
   background: var(--cyan-tint);
+  color: var(--cyan-2);
+}
+.user-menu-item.danger {
+  color: var(--red);
+}
+.user-menu-item.danger:hover {
+  background: rgba(214, 69, 45, 0.08);
+  color: var(--red);
 }
 
 /* ---------- 内容区：暖纸底 + 子页面卡片对齐原型 .card ---------- */

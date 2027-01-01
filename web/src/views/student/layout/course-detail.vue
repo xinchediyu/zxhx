@@ -273,7 +273,6 @@ async function markComplete() {
   try {
     await markCourseComplete(course.value.id)
     ElMessage.success('已标记学完')
-    setTimeout(() => ElMessage.success('进度已联动，回到路线详情可查看完成度更新'), 800)
     const doneProgress = {
       status: 2,
       start_time: course.value.progress?.start_time || new Date().toISOString(),
