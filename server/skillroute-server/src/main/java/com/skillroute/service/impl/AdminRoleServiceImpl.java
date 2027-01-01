@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import com.skillroute.domain.dto.CreateRoleDto;
 import com.skillroute.domain.dto.UpdateRoleDto;
@@ -61,13 +62,6 @@ public class AdminRoleServiceImpl implements AdminRoleService {
         }
         List<Long> roleIds = roles.stream().map(SysRole::getId).toList();
 
-        // 分组聚合一次取 counts，避免 N+1
-        Map<Long, Long> menuCounts = sysRoleMenuMapper.selectMaps(
-                        new QueryWrapper<SysRoleMenu>().select("role_id", "count(*) as cnt")
-                                .in("role_id", roleIds).groupBy("role_id"))
-                .stream().collect(Collectors.toMap(
-                        m -> ((Number) m.get("role_id")).longValue(),
-                        m -> ((Number) m.get("cnt")).longValue()));
         Map<Long, Long> userCounts = sysUserRoleMapper.selectMaps(
                         new QueryWrapper<SysUserRole>().select("user_id", "role_id")
                                 .in("role_id", roleIds))
@@ -79,6 +73,13 @@ public class AdminRoleServiceImpl implements AdminRoleService {
                         new QueryWrapper<SysRoleMenu>().in("role_id", roleIds))
                 .stream().collect(Collectors.groupingBy(SysRoleMenu::getRoleId,
                         Collectors.mapping(SysRoleMenu::getMenuId, Collectors.toList())));
+
+        // menu_count 叶子口径（2027-01-01 拍板：与用户实际勾选的最小单元一致，
+        // 级联自动带入的父级目录/菜单不计数，避免「勾 9 显示 14」）
+        Set<Long> parentIds = parentMenuIds();
+        Map<Long, Long> menuCounts = new java.util.HashMap<>();
+        menuIdsByRole.forEach((rid, ids) -> menuCounts.put(rid,
+                ids.stream().filter(id -> !parentIds.contains(id)).count()));
 
         return roles.stream().map(r -> new AdminRoleVo(
                 r.getId(), r.getRoleCode(), r.getRoleName(), r.getDataScope(),
@@ -136,6 +137,12 @@ public class AdminRoleServiceImpl implements AdminRoleService {
             role.setDescription(request.getDescription());
         }
         if (request.getStatus() != null) {
+            // 系统内置超管禁停（2027-01-01：停用会导致全部后台接口无权限）
+            if (request.getStatus() == EnableStatus.DISABLED
+                    && "super_admin".equals(role.getRoleCode())) {
+                throw new ValidationException(MessageConstant.SUPER_ROLE_CANNOT_DISABLE,
+                        List.of(new R.FieldErrorItem("status", MessageConstant.SUPER_ROLE_CANNOT_DISABLE)));
+            }
             role.setStatus(request.getStatus());
         }
         sysRoleMapper.updateById(role);
@@ -201,7 +208,8 @@ public class AdminRoleServiceImpl implements AdminRoleService {
         adminContextCache.evictUsersByRole(role.getId());
         operLogService.success("system", "role_assign_menus",
                 "{\"role_id\":" + id + ",\"menu_count\":" + distinctIds.size() + "}", operator);
-        return new AssignMenusVo(role.getId(), distinctIds.size());
+        long leafCount = distinctIds.stream().filter(mid -> !parentMenuIds().contains(mid)).count();
+        return new AssignMenusVo(role.getId(), leafCount);
     }
 
     /**
@@ -230,12 +238,29 @@ public class AdminRoleServiceImpl implements AdminRoleService {
     }
 
     /**
-     * 统计角色绑定的菜单数（角色列表 menu_count 计算字段的数据来源）
+     * 统计角色绑定的菜单数（叶子口径：级联自动带入的父级目录/菜单不计，
+     * 与用户实际勾选的最小单元一致，2027-01-01 拍板）
      * @param roleId 角色 ID
-     * @return 绑定菜单数（sys_role_menu 计数）
+     * @return 绑定菜单数（仅叶子节点）
      */
     private long menuCount(Long roleId) {
-        return sysRoleMenuMapper.selectCount(new QueryWrapper<SysRoleMenu>().eq("role_id", roleId));
+        List<Long> ids = menuIdsOf(roleId);
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        Set<Long> parentIds = parentMenuIds();
+        return ids.stream().filter(id -> !parentIds.contains(id)).count();
+    }
+
+    /**
+     * 全部非叶子菜单 ID（在 sys_menu 中作为父级出现过的，deleted=0 口径）
+     * @return 父级菜单 ID 集合
+     */
+    private Set<Long> parentMenuIds() {
+        return sysMenuMapper.selectMaps(new QueryWrapper<SysMenu>()
+                        .select("parent_id").gt("parent_id", 0).eq("deleted", 0))
+                .stream().map(m -> ((Number) m.get("parent_id")).longValue())
+                .collect(Collectors.toSet());
     }
 
     /**

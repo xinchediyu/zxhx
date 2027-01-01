@@ -14,4 +14,6 @@ public interface MessageConstant {
     String CONFIRM_REQUIRED = "须二次确认后执行";
     /** 幂等票据冲突（30009） */
     String IDEMPOTENCY_CONFLICT = "请求票据冲突，请刷新后重试";
+    /** 系统内置超级管理员不可停用（B-B12-13 防护，2027-01-01） */
+    String SUPER_ROLE_CANNOT_DISABLE = "系统内置超级管理员不可停用";
 }
