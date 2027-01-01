@@ -146,7 +146,6 @@ import {
   UserFilled,
   Bell,
   Key,
-  Menu,
   Notebook,
   DataAnalysis,
 } from '@element-plus/icons-vue'
@@ -204,7 +203,6 @@ const menuTree = [
     items: [
       { title: '用户管理', path: '/admin/users', icon: User },
       { title: '角色管理', path: '/admin/roles', icon: Key },
-      { title: '菜单管理', path: '/admin/menus', icon: Menu },
       { title: '操作日志', path: '/admin/logs', icon: Notebook },
       { title: 'AI 调用日志', path: '/admin/logs#ai', icon: DataAnalysis },
       { title: '系统设置', path: '/admin/system-settings', icon: Setting },
@@ -446,6 +444,10 @@ async function onChangePassword() {
   background: rgba(246, 242, 233, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
+  /* backdrop-filter 形成层叠上下文但自身无 z-index 时，后续绘制的 .content
+     会整层压住顶栏内 z-index 下拉（2027-01-01 修复：用户菜单被内容区覆盖） */
+  position: relative;
+  z-index: 100;
 }
 .topbar-title {
   font-size: 15.5px;

@@ -142,13 +142,22 @@
           />
         </el-form-item>
         <el-form-item v-if="editing" label="状态">
+          <!-- 系统内置超管禁停（2027-01-01：停用会导致全部后台接口无权限，后端同款防护） -->
           <el-switch
             v-model="form.active"
             active-text="正常"
             inactive-text="停用"
             :active-value="1"
             :inactive-value="2"
+            :disabled="editing.role_code === 'super_admin'"
           />
+          <div
+            v-if="editing.role_code === 'super_admin'"
+            class="form-hint"
+            style="font-size: 12px; color: var(--ink-soft); margin-top: 6px"
+          >
+            系统内置角色，不可停用
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -159,12 +168,15 @@
       </template>
     </el-dialog>
 
-    <!-- 分配权限弹窗（menu_ids 全量覆盖，回显自 B-B12-11 menu_ids） -->
+    <!-- 分配权限弹窗（menu_ids 全量覆盖，回显自 B-B12-11 menu_ids）
+         destroy-on-close：el-tree 的 default-checked-keys 只在挂载时生效，
+         不销毁则二次打开仍是上个角色的勾选态（2027-01-01 修复） -->
     <el-dialog
       v-model="assignVisible"
       title="分配菜单权限"
       width="520px"
       :close-on-click-modal="false"
+      destroy-on-close
       @closed="checkedKeys = []"
     >
       <div class="muted mb-8" style="font-size: 12.5px">
@@ -333,9 +345,26 @@ async function onDelete(role) {
   }
 }
 
+/** 树中叶子节点（无 children）id 集合——用户实际勾选的最小单元 */
+function leafIdSet() {
+  const leaves = new Set()
+  const walk = (nodes) => {
+    for (const n of nodes || []) {
+      if (n.children && n.children.length) walk(n.children)
+      else leaves.add(String(n.id))
+    }
+  }
+  walk(menuTreeData.value)
+  return leaves
+}
+
 function openAssign(role) {
   assigning.value = role
-  checkedKeys.value = [...(role.menu_ids || [])]
+  // 只回显叶子：父级由树级联自然推导（半勾保持半勾）。
+  // 若把半勾父级目录直接进 default-checked-keys，会级联误勾其未分配的全部子分支
+  // （2027-01-01 修复：导师「内容 Content」被整支打勾）；计数也随之=实际勾选数
+  const leaves = leafIdSet()
+  checkedKeys.value = (role.menu_ids || []).filter((id) => leaves.has(String(id)))
   assignVisible.value = true
 }
 
@@ -344,6 +373,9 @@ async function onAssign() {
   const checked = treeRef.value.getCheckedKeys(false)
   const halfChecked = treeRef.value.getHalfCheckedKeys()
   const menuIds = [...new Set([...checked, ...halfChecked])]
+  // 提示按叶子口径（与弹框计数、表列 menu_count 一致）
+  const leaves = leafIdSet()
+  const leafCount = menuIds.filter((id) => leaves.has(String(id))).length
   saving.value = true
   try {
     await assignRoleMenus(
@@ -351,7 +383,7 @@ async function onAssign() {
       menuIds,
       `assign-${assigning.value.id}-${Date.now()}`
     )
-    ElMessage.success(`已分配 ${menuIds.length} 项菜单权限`)
+    ElMessage.success(`已分配 ${leafCount} 项菜单权限`)
     assignVisible.value = false
     load()
   } catch (err) {

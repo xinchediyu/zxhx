@@ -165,7 +165,8 @@
           <el-input v-model="form.nickname" placeholder="真实姓名 / 昵称" />
         </el-form-item>
         <el-form-item label="角色" prop="roleIds">
-          <el-select v-model="form.roleIds" multiple placeholder="请选择角色" style="width: 100%">
+          <!-- 2027-01-01 拍板：单角色，一人一角色 -->
+          <el-select v-model="form.roleIds" placeholder="请选择角色" clearable style="width: 100%">
             <el-option
               v-for="r in roleOptions"
               :key="r.id"
@@ -224,7 +225,7 @@ const stats = reactive({ total: 0, active: 0, disabled: 0 })
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editing = ref(null)
-const form = reactive({ username: '', nickname: '', roleIds: [] })
+const form = reactive({ username: '', nickname: '', roleIds: '' })
 
 function hasPerm(code) {
   return store.permissionCodes.includes(code)
@@ -300,17 +301,19 @@ async function openEdit(user) {
   form.username = user.username
   form.nickname = user.nickname
   await loadRoleOptions()
-  form.roleIds = (user.roles || []).map((r) => {
-    const opt = roleOptions.value.find((o) => o.role_code === r.role_code)
-    return opt?.id
-  }).filter(Boolean)
+  // 单角色口径：存量多角色用户取第一个展示，保存后收敛为一个
+  const firstRole = (user.roles || [])[0]
+  const opt = firstRole
+    ? roleOptions.value.find((o) => o.role_code === firstRole.role_code)
+    : null
+  form.roleIds = opt?.id ?? ''
   dialogVisible.value = true
 }
 
 function resetForm() {
   form.username = ''
   form.nickname = ''
-  form.roleIds = []
+  form.roleIds = ''
   editing.value = null
   formRef.value?.clearValidate()
 }
@@ -320,7 +323,7 @@ const formRef = ref()
 const rules = {
   username: [{ required: true, whitespace: true, message: '请输入用户名', trigger: ['change'] }],
   nickname: [{ required: true, whitespace: true, message: '请输入姓名', trigger: ['change'] }],
-  roleIds: [{ required: true, type: 'array', message: '请选择角色', trigger: ['change'] }],
+  roleIds: [{ required: true, message: '请选择角色', trigger: ['change'] }],
 }
 
 async function onSubmit() {
@@ -331,14 +334,14 @@ async function onSubmit() {
     if (editing.value) {
       await updateUser(editing.value.id, {
         nickname: form.nickname.trim(),
-        role_ids: form.roleIds,
+        role_ids: [form.roleIds],
       })
       ElMessage.success('用户信息已更新')
     } else {
       await createUser({
         username: form.username.trim(),
         nickname: form.nickname.trim(),
-        role_ids: form.roleIds,
+        role_ids: [form.roleIds],
       })
       ElMessage.success('用户已创建，初始密码 123456，首次登录提示修改')
     }

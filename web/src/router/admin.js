@@ -15,7 +15,6 @@ import Students from '@/views/admin/layout/students.vue'
 import Appeals from '@/views/admin/layout/appeals.vue'
 import Users from '@/views/admin/layout/users.vue'
 import Roles from '@/views/admin/layout/roles.vue'
-import Menus from '@/views/admin/layout/menus.vue'
 import Logs from '@/views/admin/layout/logs.vue'
 import SystemSettings from '@/views/admin/layout/system-settings.vue'
 
@@ -44,7 +43,6 @@ export default [
       { path: 'appeals', name: 'admin-appeals', component: Appeals, meta: { title: '申诉复核' } },
       { path: 'users', name: 'admin-users', component: Users, meta: { title: '用户管理' } },
       { path: 'roles', name: 'admin-roles', component: Roles, meta: { title: '角色管理' } },
-      { path: 'menus', name: 'admin-menus', component: Menus, meta: { title: '菜单管理' } },
       { path: 'logs', name: 'admin-logs', component: Logs, meta: { title: '操作日志' } },
       { path: 'system-settings', name: 'admin-system-settings', component: SystemSettings, meta: { title: '系统设置' } },
       { path: ':pathMatch(.*)*', redirect: '/admin/dashboard' },
